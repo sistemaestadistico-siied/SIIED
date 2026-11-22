@@ -216,6 +216,15 @@ def delegado_mis_indicadores(request):
     elif request.user.is_staff:
         indicadores = Indicador.objects.filter(activo=True).order_by('codigo_indicador')
 
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        indicadores = indicadores.filter(
+            Q(nombre__icontains=q) | Q(codigo_indicador__icontains=q))
+
+    # Paginar ANTES de calcular estados — la consulta de última carga
+    # por indicador solo corre para los elementos de la página.
+    page_obj = Paginator(indicadores, 25).get_page(request.GET.get('page'))
+
     # Agregar estado de última carga a cada indicador
     indicadores_con_estado = []
     now = timezone.now()
@@ -257,6 +266,8 @@ def delegado_mis_indicadores(request):
     context = {
         'organismo': organismo,
         'indicadores_con_estado': indicadores_con_estado,
+        'page_obj': page_obj,
+        'q': q,
     }
     return render(request, 'delegado/mis_indicadores.html', context)
 
@@ -1639,11 +1650,15 @@ def delegado_actualizar_existente(request):
             Q(nombre__icontains=q)
         )
 
-    indicadores = indicadores.order_by('codigo_indicador')[:50]
-    conjuntos_datos = conjuntos_datos.order_by('nombre')[:50]
+    indicadores = indicadores.order_by('codigo_indicador')
+    conjuntos_datos = conjuntos_datos.order_by('nombre')
+
+    paginator = Paginator(indicadores, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'delegado/actualizar_existente.html', {
-        'indicadores': indicadores,
-        'conjuntos_datos': conjuntos_datos,
+        'indicadores': page_obj,
+        'conjuntos_datos': conjuntos_datos[:50],
+        'total_conjuntos_datos': conjuntos_datos.count(),
         'q': q,
     })

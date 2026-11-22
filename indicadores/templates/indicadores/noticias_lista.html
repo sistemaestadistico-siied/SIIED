@@ -4,14 +4,11 @@
 {% block title %}Archivo de Noticias - {{ block.super }}{% endblock %}
 
 {% block content %}
-<!-- Encabezado — sistema claro del home -->
-<div class="relative overflow-hidden">
-    <div class="absolute -top-24 -right-24 w-96 h-96 bg-cyan-100/60 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-32 -left-24 w-96 h-96 bg-blue-100/50 rounded-full blur-3xl pointer-events-none"></div>
-
-    <div class="relative container mx-auto px-4 pt-14 pb-10">
+<div class="page-canvas">
+<!-- Encabezado editorial -->
+<div class="container mx-auto px-4 pt-14 pb-10">
         <div class="text-center">
-            <span class="eyebrow acc-cyan">Archivo</span>
+            <span class="eyebrow">Archivo</span>
             <h1 class="sect-title">
                 Noticias Institucionales
             </h1>
@@ -34,7 +31,6 @@
             </div>
         </form>
     </div>
-</div>
 
 <!-- Listado de noticias -->
 <div class="py-14">
@@ -43,11 +39,11 @@
         {% if q %}
         <div class="mb-8 flex items-center justify-between flex-wrap gap-3">
             <p class="text-slate-600">
-                <i class="fas fa-filter mr-1 text-cyan-600"></i>
+                <i class="fas fa-filter mr-1" style="color:var(--siied-blue)"></i>
                 {{ total }} resultado{{ total|pluralize }} para <strong>"{{ q }}"</strong>
             </p>
             <a href="{% url 'indicadores:noticias_lista' %}"
-               class="inline-flex items-center text-sm text-cyan-600 hover:text-cyan-700 font-medium">
+               class="inline-flex items-center text-sm font-medium" style="color:var(--siied-blue)">
                 <i class="fas fa-times mr-1"></i> Limpiar búsqueda
             </a>
         </div>
@@ -63,8 +59,8 @@
                          class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
                 </div>
                 {% else %}
-                <div class="h-32 bg-cyan-100 flex items-center justify-center">
-                    <i class="fas fa-newspaper text-4xl text-cyan-600"></i>
+                <div class="h-32 acc-sky flex items-center justify-center">
+                    <i class="fas fa-newspaper text-4xl"></i>
                 </div>
                 {% endif %}
 
@@ -103,8 +99,8 @@
                     {% if noticia.estadisticas.all %}
                     <div class="flex flex-wrap gap-x-4 gap-y-1 pt-2">
                         {% for estadistica in noticia.estadisticas.all|slice:":3" %}
-                        <span class="inline-flex items-center text-xs text-cyan-700">
-                            <i class="fas fa-check-circle mr-1 text-cyan-500"></i>
+                        <span class="inline-flex items-center text-xs" style="color:var(--siied-blue)">
+                            <i class="fas fa-check-circle mr-1"></i>
                             {{ estadistica.titulo }}: <strong class="ml-1">{{ estadistica.valor }}</strong>
                         </span>
                         {% endfor %}
@@ -115,7 +111,7 @@
                     <div class="flex items-center justify-between pt-4 border-t border-slate-100 mt-auto">
                         {% if noticia.enlace_principal %}
                         <a href="{{ noticia.enlace_principal }}" target="_blank" rel="noopener"
-                           class="inline-flex items-center text-cyan-600 hover:text-cyan-700 font-semibold text-sm transition-colors">
+                           class="inline-flex items-center font-semibold text-sm transition-colors" style="color:var(--siied-blue)">
                             <i class="fas fa-external-link-alt mr-2"></i>
                             {{ noticia.texto_enlace_principal|default:"Leer más" }}
                         </a>
@@ -149,7 +145,7 @@
 
             {% for num in page_obj.paginator.page_range %}
                 {% if num == page_obj.number %}
-                <span class="w-10 h-10 flex items-center justify-center rounded-full bg-cyan-500 text-white font-semibold">{{ num }}</span>
+                <span class="w-10 h-10 flex items-center justify-center rounded-full text-white font-semibold" style="background:var(--siied-blue)">{{ num }}</span>
                 {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
                 <a href="?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}"
                    class="w-10 h-10 flex items-center justify-center rounded-full bg-white border border-slate-200 text-slate-600 hover:border-cyan-400 hover:text-cyan-800 transition-colors">{{ num }}</a>
@@ -192,5 +188,6 @@
         </div>
         {% endif %}
     </div>
+</div>
 </div>
 {% endblock %}

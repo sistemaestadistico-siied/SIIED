@@ -51,8 +51,8 @@
         </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;750;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" href="{% static 'indicadores/css/siied_theme.css' %}">
     <link rel="stylesheet" href="https://unpkg.com/swiper/swiper-bundle.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.7.1/dist/leaflet.css">
@@ -71,32 +71,22 @@
     <script src="https://unpkg.com/swiper/swiper-bundle.min.js"></script>
     <style>
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f7fafc;
+            font-family: var(--siied-sans, 'Inter', sans-serif);
+            background-color: #f7f6f2;   /* --siied-paper */
+            color: #17232e;               /* --siied-ink */
         }
 
-        /* === Capa Apple Design === */
-        /* §1 Response: feedback al presionar, no al soltar */
+        /* Feedback al presionar, no al soltar */
         a[href], button, [type="button"], [type="submit"], [type="reset"], [role="button"], summary, .sw-btn {
             -webkit-tap-highlight-color: transparent;
-            transition: transform 150ms ease-out;
-        }
-        a[href]:active, button:active, [type="button"]:active, [type="submit"]:active,
-        [type="reset"]:active, [role="button"]:active, summary:active {
-            transform: scale(0.97);
-            transition-duration: 100ms;
         }
 
-        /* §15 Tipografía: tracking específico por tamaño */
-        h1, h2 { letter-spacing: -0.02em; }
-        h3 { letter-spacing: -0.01em; }
-
-        /* §12 Materials: nav sticky como capa translúcida */
+        /* Nav sticky como capa translúcida */
         .nav-chrome {
-            background: rgba(255, 255, 255, 0.72);
-            -webkit-backdrop-filter: blur(20px) saturate(180%);
-            backdrop-filter: blur(20px) saturate(180%);
-            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06), 0 6px 16px -10px rgba(15, 23, 42, 0.12);
+            background: rgba(255, 255, 255, 0.78);
+            -webkit-backdrop-filter: blur(16px) saturate(160%);
+            backdrop-filter: blur(16px) saturate(160%);
+            box-shadow: 0 1px 0 rgba(23, 35, 46, 0.07);
         }
         @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
             .nav-chrome { background: #ffffff; }
@@ -105,23 +95,28 @@
             .nav-chrome { background: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
         }
 
-        /* §14 Reduced motion: reemplazo global por transiciones casi instantáneas */
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-                scroll-behavior: auto !important;
-            }
+        /* Skip link: oculto hasta recibir foco de teclado */
+        .skip-link {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            z-index: 2000;
+            padding: 0.75rem 1.25rem;
+            background: var(--siied-blue, #1a5b9e);
+            color: #fff;
+            font-weight: 600;
+            border-radius: 0 0 8px 0;
+            text-decoration: none;
         }
-        /* === fin capa Apple Design === */
+        .skip-link:focus-visible { left: 0; }
+
         #map { height: 75vh; }
         .leaflet-container { z-index: 1 !important; }
 
-        /* Animaciones y efectos */
+        /* Subrayado de nav: dibuja desde la izquierda, ease-out fuerte */
         .nav-link {
             position: relative;
-            transition: color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, outline-color 0.3s ease, opacity 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease, fill 0.3s ease, stroke 0.3s ease;
+            transition: color 180ms cubic-bezier(0.23, 1, 0.32, 1);
         }
         .nav-link::after {
             content: '';
@@ -130,87 +125,55 @@
             height: 2px;
             bottom: -4px;
             left: 0;
-            background-color: #4299e1;
-            transition: width 0.3s ease;
+            background-color: #1a5b9e;
+            transition: width 180ms cubic-bezier(0.23, 1, 0.32, 1);
         }
         .nav-link:hover::after, .nav-link.active::after {
             width: 100%;
         }
 
-
-        
-        /* Floating chat icon */
+        /* Chat flotante: estático — nada se mueve sin propósito */
         .floating-chat {
             position: fixed;
             bottom: 20px;
             left: 20px;
             z-index: 1000;
-            transition: color 0.3s ease-out, background-color 0.3s ease-out, border-color 0.3s ease-out, outline-color 0.3s ease-out, opacity 0.3s ease-out, box-shadow 0.3s ease-out, transform 0.3s ease-out, fill 0.3s ease-out, stroke 0.3s ease-out;
-            animation: float 3s ease-in-out infinite;
         }
-        
+        /* En móvil la burbuja a la derecha: a la izquierda tapaba la
+           tarjeta del héroe (donde el contenido arranca). */
+        @media (max-width: 768px) {
+            .floating-chat { left: auto; right: 16px; bottom: 16px; }
+        }
         .floating-chat a {
-            display: block;
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            box-shadow: 0 4px 20px rgba(66, 153, 225, 0.3);
             display: flex;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
             align-items: center;
             justify-content: center;
-            transition: color 0.3s ease-out, background-color 0.3s ease-out, border-color 0.3s ease-out, outline-color 0.3s ease-out, opacity 0.3s ease-out, box-shadow 0.3s ease-out, transform 0.3s ease-out, fill 0.3s ease-out, stroke 0.3s ease-out;
-            position: relative;
+            background: #ffffff;
+            box-shadow: 0 2px 10px rgba(23, 35, 46, 0.16), 0 0 0 1px rgba(23, 35, 46, 0.05);
             overflow: hidden;
+            transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1);
         }
-        
         .floating-chat img {
             width: 100%;
             height: 100%;
             object-fit: contain;
-            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
-            transition: color 0.3s ease-out, background-color 0.3s ease-out, border-color 0.3s ease-out, outline-color 0.3s ease-out, opacity 0.3s ease-out, box-shadow 0.3s ease-out, transform 0.3s ease-out, fill 0.3s ease-out, stroke 0.3s ease-out;
         }
-        
-        .floating-chat a::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(255,255,255,0.1);
-            transform: scale(0);
-            border-radius: 50%;
-            transition: transform 0.5s ease-out;
-        }
-        
-        .floating-chat a:hover {
-            transform: translateY(-5px) scale(1.05);
-            box-shadow: 0 8px 25px rgba(66, 153, 225, 0.4);
-        }
-        
-        .floating-chat a:hover::before {
-            transform: scale(2);
-            opacity: 0;
-        }
-        
-        .floating-chat a:hover img {
-            transform: rotate(10deg) scale(1.1);
-        }
-        
-        @keyframes float {
-            0%, 100% {
-                transform: translateY(0);
-            }
-            50% {
-                transform: translateY(-10px);
+        @media (hover: hover) and (pointer: fine) {
+            .floating-chat a:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 6px 18px rgba(23, 35, 46, 0.22), 0 0 0 1px rgba(23, 35, 46, 0.05);
             }
         }
+        .floating-chat a:active { transform: scale(0.96); }
     </style>
     
     {% block extra_css %}{% endblock %}
 </head>
 <body class="bg-slate-50">
+    <a href="#contenido" class="skip-link">Saltar al contenido</a>
     {% block floating_chat %}
     <div class="floating-chat">
         <a href="{% url 'indicadores:chat' %}" title="Chatea con Don Datico">
@@ -252,13 +215,12 @@
                         </a>
                     </div>
                     <div class="h-10 sm:h-12 md:h-14 w-px bg-sky-900 flex-shrink-0"></div>
-    
-                nav cre
+
                     <!-- Nombre de la plataforma -->
                     <div class="flex items-center space-x-4">
                         <div>
-                            <h1 class="text-xl md:text-2xl font-bold text-sky-900 leading-tight">Sistema Integrado</h1>
-                            <h1 class="text-xl md:text-2xl font-bold text-sky-900 leading-tight">de Información Estadística Distrital</h1>
+                            <h1 class="text-2xl md:text-3xl font-bold leading-tight" style="font-family:'Source Serif 4',Georgia,serif;color:#16324f">SIIED</h1>
+                            <p class="text-xs md:text-sm font-bold leading-tight mt-0.5" style="font-family:'Source Serif 4',Georgia,serif;color:#42505f">Sistema Integrado de<br>Información Estadística Distrital</p>
                         </div>
                     </div>
                 </div>
@@ -270,9 +232,9 @@
                             <i class="fas fa-magic text-sky-500"></i>
                         </div>
                         <input type="text" id="header-semantic-search-input" 
-                               class="w-full pl-10 pr-12 py-2.5 rounded-full border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-sm shadow-sm bg-slate-50 text-slate-800 transition-all" 
-                               placeholder="Buscador Inteligente de Indicadores...">
-                        <button id="header-semantic-search-btn" class="absolute right-1 top-1/2 -translate-y-1/2 bg-sky-600 hover:bg-sky-700 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors">
+                               class="w-full pl-10 pr-12 py-2.5 rounded-full border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-sm shadow-sm bg-slate-50 text-slate-800 transition" 
+                               placeholder="Busca un indicador — ej: desempleo, cobertura escolar">
+                        <button id="header-semantic-search-btn" aria-label="Buscar" class="absolute right-1 top-1/2 -translate-y-1/2 bg-sky-600 hover:bg-sky-700 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors">
                             <i class="fas fa-search text-sm"></i>
                         </button>
                     </div>
@@ -282,7 +244,7 @@
                         <div class="p-3 border-b bg-slate-50 flex justify-between items-center text-slate-800">
                             <h4 class="font-semibold text-sm">Resultados IA</h4>
                             <span id="header-search-status" class="text-xs text-slate-500"></span>
-                            <button id="header-search-close" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+                            <button id="header-search-close" aria-label="Cerrar resultados de búsqueda" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
                         </div>
                         <div id="header-results-container" class="overflow-y-auto p-2 space-y-2 text-slate-800 text-sm max-h-[60vh] custom-scrollbar">
                             <!-- Resultados aquí -->
@@ -314,7 +276,9 @@
                         Catálogos
                     </a>
                 </li>
-                <li class="py-4">
+                <!-- 'Sistemas de Consulta' pasa a 'Más' en móvil: la fila
+                     principal queda en una sola línea (Inicio · Indicadores · Más) -->
+                <li class="py-4 nav-extra hidden md:block">
                     <a href="{% url 'indicadores:sistemas_informacion' %}" class="nav-link px-3 py-2 text-slate-700 hover:text-primary-600 font-medium {% if page_context == 'sistemas' %}text-primary-600 active{% endif %}">
                         Sistemas de Consulta
                     </a>
@@ -360,7 +324,7 @@
         }
     </script>
     <!-- Contenido principal con más espacio y padding -->
-    <main class="container mx-auto px-4 py-8">
+    <main id="contenido" tabindex="-1" class="container mx-auto px-4 py-8">
         {% block content %}
         {% endblock %}
     </main>
@@ -438,8 +402,10 @@
                     <h3 class="text-xl font-bold mb-4">Enlaces</h3>
                     <ul class="space-y-2">
                         <li><a href="{% url 'indicadores:home' %}" class="text-blue-100 hover:text-white transition duration-300">Inicio</a></li>
-                        <li><a href="#" class="text-blue-100 hover:text-white transition duration-300">Política de Privacidad</a></li>
-                        <li><a href="#" class="text-blue-100 hover:text-white transition duration-300">Términos de Uso</a></li>
+                        <li><a href="{% url 'indicadores:documentacion' %}" class="text-blue-100 hover:text-white transition duration-300">Documentación</a></li>
+                        <li><a href="{% url 'indicadores:api_documentation' %}" class="text-blue-100 hover:text-white transition duration-300">API abierta</a></li>
+                        <li><a href="https://www.cali.gov.co/" target="_blank" rel="noopener noreferrer" class="text-blue-100 hover:text-white transition duration-300">Alcaldía de Cali</a></li>
+                        <li><a href="https://www.gov.co/" target="_blank" rel="noopener noreferrer" class="text-blue-100 hover:text-white transition duration-300">gov.co</a></li>
                     </ul>
                 </div>
             </div>

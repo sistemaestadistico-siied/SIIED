@@ -1,0 +1,63 @@
+{# Fragmento lazy-load: tabla de indicadores de un subtema en el dashboard de Reportes #}
+<div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-100">
+        <thead class="bg-slate-50">
+            <tr>
+                <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase">Código</th>
+                <th class="px-4 py-2 text-left text-xs font-medium text-slate-500 uppercase">Indicador</th>
+                <th class="px-4 py-2 text-center text-xs font-medium text-slate-500 uppercase">Datos</th>
+                <th class="px-4 py-2 text-center text-xs font-medium text-slate-500 uppercase">Rango Años</th>
+                <th class="px-4 py-2 text-center text-xs font-medium text-slate-500 uppercase">Metadatos</th>
+                <th class="px-4 py-2 text-center text-xs font-medium text-slate-500 uppercase">Estado</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for ind in indicadores %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2 text-xs text-slate-600 font-mono">{{ ind.codigo }}</td>
+                <td class="px-4 py-2 text-xs text-slate-800">
+                    <a href="{% url 'indicadores:subtema_detalle' dominio_slug tema_slug subtema_slug %}?indicador={{ ind.id }}" class="text-blue-600 hover:text-blue-800 hover:underline flex items-center" target="_blank" title="Ver en visor estándar">
+                        {{ ind.nombre }}
+                        <i class="fas fa-external-link-alt ml-1 text-[10px] text-slate-400"></i>
+                    </a>
+                    <a href="{% url 'indicadores:subtema_detalle_3d' dominio_slug tema_slug subtema_slug %}?indicador={{ ind.id }}" class="text-cyan-600 hover:text-cyan-800 hover:underline flex items-center mt-1" target="_blank" title="Ver en visor 3D">
+                        <span class="text-[10px] font-semibold">Ver en 3D</span>
+                        <i class="fas fa-cube ml-1 text-[10px]"></i>
+                    </a>
+                </td>
+                <td class="px-4 py-2 text-center">
+                    {% if ind.tiene_datos %}
+                        <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded-full">{{ ind.total_datos }}</span>
+                    {% else %}
+                        <span class="text-xs text-slate-400">-</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-2 text-center text-xs">
+                    {% if ind.tiene_datos %}
+                        <span class="text-slate-700 font-semibold">{{ ind.fecha_min|date:"Y" }}</span>
+                        <span class="text-slate-400 mx-1">-</span>
+                        <span class="text-emerald-600 font-semibold">{{ ind.fecha_max|date:"Y" }}</span>
+                    {% else %}
+                        <span class="text-slate-400 italic">Sin datos</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-2 text-center">
+                    <div class="flex items-center justify-center">
+                        <div class="w-12 bg-slate-200 rounded-full h-1.5 mr-2">
+                            <div class="{% if ind.porcentaje_metadatos > 80 %}bg-emerald-600{% elif ind.porcentaje_metadatos > 50 %}bg-yellow-500{% else %}bg-red-500{% endif %} h-1.5 rounded-full" style="width: {{ ind.porcentaje_metadatos }}%"></div>
+                        </div>
+                        <span class="text-xs font-semibold text-slate-700">{{ ind.porcentaje_metadatos }}%</span>
+                    </div>
+                </td>
+                <td class="px-4 py-2 text-center">
+                    {% if ind.tiene_datos %}
+                        <i class="fas fa-check-circle text-emerald-600" title="Con datos"></i>
+                    {% else %}
+                        <i class="fas fa-exclamation-circle text-yellow-500" title="Sin datos"></i>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

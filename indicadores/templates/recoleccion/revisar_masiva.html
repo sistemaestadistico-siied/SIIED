@@ -50,7 +50,7 @@
   <!-- RESUMEN DE DETECCIÓN -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
     <div class="bg-white rounded-xl shadow p-4 text-center">
-      <div class="text-3xl font-bold text-emerald-600">{{ indicadores|length }}</div>
+      <div class="text-3xl font-bold text-emerald-700">{{ indicadores|length }}</div>
       <div class="text-sm text-slate-500">Indicadores válidos</div>
     </div>
     <div class="bg-white rounded-xl shadow p-4 text-center">
@@ -67,10 +67,10 @@
   <div class="bg-white rounded-xl shadow p-4 mb-6">
     <h3 class="font-semibold text-slate-700 mb-3">Columnas detectadas automáticamente</h3>
     <div class="flex flex-wrap gap-3 text-sm">
-      <span class="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full font-medium">
+      <span class="px-3 py-1 bg-emerald-50 text-emerald-800 rounded-full font-medium">
         Fecha: <strong>{{ col_fecha|default:"No detectada ⚠️" }}</strong>
       </span>
-      <span class="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full font-medium">
+      <span class="px-3 py-1 bg-emerald-50 text-emerald-800 rounded-full font-medium">
         Valor: <strong>{{ col_valor|default:"No detectada ⚠️" }}</strong>
       </span>
     </div>
@@ -92,7 +92,7 @@
                    value="geografica"
                    {% if dom.tipo_sugerido == 'geografica' %}checked{% endif %}
                    class="accent-green-600">
-            <span class="text-xs font-medium text-green-700">Geográfica</span>
+            <span class="text-xs font-medium text-emerald-700">Geográfica</span>
           </label>
           <label class="inline-flex items-center gap-1 cursor-pointer">
             <input type="radio" name="tipo_dominio_{{ forloop.counter0 }}"
@@ -153,7 +153,7 @@
             <td class="p-2 text-right text-slate-600">{{ ind.registros|default:"—" }}</td>
             <td class="p-2 text-center">
               {% if ind.metadata_actualizada %}
-              <span class="text-emerald-500">✓</span>
+              <span class="text-emerald-600">✓</span>
               {% else %}
               <span class="text-slate-300">—</span>
               {% endif %}
@@ -163,6 +163,19 @@
         </tbody>
       </table>
     </div>
+    {% if indicadores.has_other_pages %}
+    <div class="mt-4 flex items-center justify-between">
+      <p class="text-sm text-slate-500">Página {{ indicadores.number }} de {{ indicadores.paginator.num_pages }} — {{ indicadores.paginator.count }} indicadores</p>
+      <div class="flex gap-2">
+        {% if indicadores.has_previous %}
+        <a href="?page={{ indicadores.previous_page_number }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">← Anterior</a>
+        {% endif %}
+        {% if indicadores.has_next %}
+        <a href="?page={{ indicadores.next_page_number }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">Siguiente →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <!-- INDICADORES NO ENCONTRADOS -->
@@ -171,9 +184,12 @@
     <h3 class="font-semibold text-red-700 mb-2">Indicadores no encontrados en el sistema</h3>
     <p class="text-xs text-red-600 mb-2">Estos códigos no serán procesados. Verifique que estén creados previamente.</p>
     <div class="flex flex-wrap gap-2">
-      {% for codigo in indicadores_no_encontrados %}
+      {% for codigo in indicadores_no_encontrados|slice:":40" %}
       <span class="px-2 py-1 bg-red-200 text-red-800 rounded text-xs font-mono">{{ codigo }}</span>
       {% endfor %}
+      {% if indicadores_no_encontrados|length > 40 %}
+      <span class="px-2 py-1 bg-red-100 text-red-600 rounded text-xs font-mono">+{{ indicadores_no_encontrados|length|add:"-40" }} más</span>
+      {% endif %}
     </div>
   </div>
   {% endif %}
@@ -188,7 +204,7 @@
       </button>
     </form>
 
-    <button type="submit" form="form-continuar" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow transition"
+    <button type="submit" form="form-continuar" class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-lg shadow transition"
             {% if not indicadores %}disabled{% endif %}>
       Continuar → Configurar gráficos
     </button>

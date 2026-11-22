@@ -1,0 +1,165 @@
+/* ============================================================
+   SIIED · Chrome común de módulos internos
+   Un patrón de navegación para Recolección, Delegado, Reportes,
+   Validación, Analítica y Editorial. El acento de cada módulo
+   se expresa con --siied-accent; la forma es una sola.
+   ============================================================ */
+
+:root {
+    --siied-accent: #059669;            /* emerald: módulos de datos */
+    --siied-accent-h: #047857;
+    --siied-accent-soft: #d1fae5;
+    --siied-accent-ink: #065f46;
+}
+
+/* ---------- Navegación de módulo ---------- */
+.mnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    align-items: center;
+}
+.mnav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .5rem 1rem;
+    border-radius: .65rem;
+    font-size: .875rem;
+    font-weight: 500;
+    color: #475569;
+    text-decoration: none;
+    transition: color .18s ease-out, background-color .18s ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+    .mnav-link:hover {
+        background: var(--siied-accent-soft);
+        color: var(--siied-accent-ink);
+    }
+}
+.mnav-link.on {
+    background: var(--siied-accent);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(5, 150, 105, .30);
+}
+.mnav-sep {
+    width: 1px;
+    align-self: stretch;
+    background: #e2e8f0;
+    margin: 0 .5rem;
+    flex: 0 0 auto;
+}
+
+/* Variante compacta para barras de herramientas agrupadas */
+.mnav-link-sm {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .25rem .625rem;
+    border-radius: .5rem;
+    font-size: .75rem;
+    font-weight: 500;
+    color: #64748b;
+    text-decoration: none;
+    transition: color .18s ease-out, background-color .18s ease-out, box-shadow .18s ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+    .mnav-link-sm:hover {
+        background: #fff;
+        color: #17232e;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+    }
+}
+.mnav-link-sm.on {
+    background: #fff;
+    color: #17232e;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 0 0 1px #e2e8f0;
+}
+
+/* ---------- Cabecera de tarjeta sobria ---------- */
+/* Sustituye las bandas saturadas (bg-green-500, bg-slate-600...) por un
+   encabezado editorial: texto tinta sobre blanco con borde hilo. */
+.mhead {
+    border-bottom: 1px solid #e2e8f0;
+}
+.mhead h2, .mhead h3, .mhead h4 {
+    color: #17232e;
+    font-weight: 700;
+}
+.mhead .mhead-sub { color: #64748b; font-size: .875rem; }
+
+/* ---------- Icono en chip suave (métricas, secciones) ---------- */
+.mico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: .75rem;
+    background: var(--siied-accent-soft);
+    color: var(--siied-accent-ink);
+    flex-shrink: 0;
+}
+.mico svg { color: var(--siied-accent-ink); }
+
+/* ---------- Tabla de listado calmada ---------- */
+.mtable { border-collapse: separate; border-spacing: 0; width: 100%; }
+.mtable thead th {
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: .625rem 1.25rem;
+    text-align: left;
+}
+.mtable tbody td {
+    padding: .875rem 1.25rem;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: .875rem;
+    color: #475569;
+    vertical-align: top;
+}
+.mtable tbody tr:last-child td { border-bottom: 0; }
+@media (hover: hover) and (pointer: fine) {
+    .mtable tbody tr:hover { background: #f8fafc; }
+}
+.mtable .mt-num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* ---------- Acciones de fila sobrias ---------- */
+.mact {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--siied-accent-ink);
+    text-decoration: none;
+    white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+    .mact:hover { text-decoration: underline; }
+}
+
+/* ---------- Fila-tarjeta para vista móvil de listados ---------- */
+.mrow {
+    display: block;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: .75rem;
+    padding: .875rem 1rem;
+}
+.mrow + .mrow { margin-top: .5rem; }
+
+/* En móvil: fila desplazable, nunca 4 líneas apiladas */
+@media (max-width: 639.98px) {
+    .mnav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: .25rem;
+    }
+    .mnav::-webkit-scrollbar { display: none; }
+    .mnav-link { white-space: nowrap; flex: 0 0 auto; }
+}

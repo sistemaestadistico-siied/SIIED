@@ -2,6 +2,27 @@
 {% load static %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'indicadores/css/siied_paginas.css' %}">
+<style>
+    /* Pista de bienvenida: solo visible mientras no hay indicador seleccionado */
+    .welcome-hint { display: none; }
+    #graficos-container:empty ~ .welcome-hint { display: block; }
+
+    /* Ficha técnica colapsable; se oculta completa si no hay metadatos */
+    .meta-fold summary {
+        cursor: pointer; list-style: none; display: flex; align-items: center;
+        gap: .5rem; color: var(--siied-text-soft); font-weight: 650; font-size: .9rem;
+        padding: .75rem 1rem; border: 1px solid var(--siied-border); border-radius: .75rem;
+        background: #fff;
+    }
+    .meta-fold summary::-webkit-details-marker { display: none; }
+    .meta-fold summary::after {
+        content: '\f078'; font-family: 'Font Awesome 6 Free'; font-weight: 900;
+        margin-left: auto; font-size: .7rem; transition: transform .18s ease;
+    }
+    .meta-fold[open] summary::after { transform: rotate(180deg); }
+    .meta-fold:has(#metadatos-container:empty),
+    .meta-fold:has(#metadatos-container.hidden) { display: none; }
+</style>
 {% endblock %}
 {% block content %}
 
@@ -39,10 +60,10 @@
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-8">
         <!-- Columna Izquierda (Sidebar de Indicadores) -->
         <aside class="lg:col-span-1">
-            <div class="bg-white rounded-lg shadow-md p-4 lg:p-6 lg:sticky lg:top-8">
+            <div class="pbox p-4 lg:p-6 lg:sticky lg:top-8">
                 <!-- Icono y nombre del subtema -->
                 <div class="text-center mb-6">
-                    <div class="w-24 h-24 rounded-full bg-cyan-600 flex items-center justify-center mx-auto mb-4">
+                    <div class="porb w-24 h-24 mx-auto mb-4" style="background:var(--siied-blue)">
                         {% if subtema_actual.imagen_url %}
                             <img src="{{ subtema_actual.imagen_url }}" alt="{{ subtema_actual.nombre }}" class="h-16 w-16 object-contain">
                         {% elif subtema_actual.icono %}
@@ -53,17 +74,24 @@
                             </svg>
                         {% endif %}
                     </div>
-                    <h2 class="text-lg font-bold text-blue-800">{{ subtema_actual.nombre }}</h2>
+                    <h2 class="text-lg font-bold" style="color:var(--siied-ink);font-family:var(--siied-serif)">{{ subtema_actual.nombre }}</h2>
                 </div>
 
 
 
                 <!-- Navegación de Indicadores -->
-                <h3 class="text-md font-semibold text-left text-slate-800 mb-3 border-b pb-2">Indicadores</h3>
-                <nav id="indicadores-nav" class="flex flex-col space-y-1 text-left">
+                <h3 class="text-md font-semibold text-left text-slate-800 mb-3 border-b pb-2">
+                    Indicadores
+                    <span class="text-xs font-normal text-slate-400 ml-1">{{ indicadores|length }}</span>
+                </h3>
+                {% if indicadores|length > 7 %}
+                <input type="search" id="nav-buscar" placeholder="Filtrar indicadores..."
+                       class="w-full mb-3 px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[var(--siied-blue)]">
+                {% endif %}
+                <nav id="indicadores-nav" class="pnav flex flex-col space-y-1 text-left">
                     {% for indicador in indicadores %}
                         <a href="#" data-indicador-id="{{ indicador.id }}" data-indicador-nombre="{{ indicador.nombre }}" data-mostrar-mapa="{{ indicador.mostrar_mapa|yesno:'true,false' }}"
-                           class="indicador-link px-3 py-2 rounded-md text-sm font-medium transition-colors text-slate-700 hover:bg-slate-100 hover:text-slate-900 flex items-center gap-2">
+                           class="indicador-link flex items-center gap-2">
                             {% include 'indicadores/_sello_badge.html' with sello=indicador.sello_calidad size='sm' titulo=indicador.get_sello_calidad_display %}
                             <span>{{ indicador.nombre }}</span>
                         </a>
@@ -71,26 +99,40 @@
                         <p class="text-sm text-slate-500 px-3 py-2">No hay indicadores disponibles.</p>
                     {% endfor %}
                 </nav>
+                {% if indicadores|length > 7 %}
+                <script>
+                (function () {
+                    var inp = document.getElementById('nav-buscar');
+                    if (!inp) return;
+                    inp.addEventListener('input', function () {
+                        var q = this.value.trim().toLowerCase();
+                        document.querySelectorAll('#indicadores-nav .indicador-link').forEach(function (a) {
+                            a.style.display = a.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+                        });
+                    });
+                })();
+                </script>
+                {% endif %}
             </div>
         </aside>
 
         <!-- Columna Derecha (Contenido Principal) -->
         <main class="lg:col-span-3">
-            <div class="bg-white rounded-lg shadow-md p-4 lg:p-6">
+            <div class="pbox p-4 lg:p-6">
                 <!-- Título del indicador seleccionado -->
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
-                    <h1 id="indicador-titulo" class="text-xl lg:text-2xl font-bold text-cyan-800">Selecciona un indicador</h1>
-                    <button id="conjunto-datos-access-btn" disabled class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed transition-colors duration-200 text-sm lg:text-base">
+                    <h1 id="indicador-titulo" class="text-xl lg:text-2xl font-bold" style="font-family:var(--siied-serif);color:var(--siied-ink)">Selecciona un indicador</h1>
+                    <button id="conjunto-datos-access-btn" disabled class="sbtn sbtn-solid disabled:opacity-60 disabled:cursor-not-allowed text-sm lg:text-base">
                         <i class="fas fa-table mr-2"></i>
                         Acceder a Agregaciones de Conjunto de datos
                     </button>
                 </div>
-                <div class="border-b-2 border-primary-200 pb-2 mb-6"></div>
+                <div class="pb-2 mb-6" style="border-bottom:2px solid var(--siied-border)"></div>
 
                 <!-- Filtros globales de Desagregaciones (colapsables) -->
                 <div class="mb-6">
                     <button id="toggle-filtros-globales" type="button"
-                            class="flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium">
+                            class="sbtn sbtn-outline text-sm">
                         <i class="fas fa-filter"></i>
                         Filtros globales
                         <i id="toggle-filtros-icon" class="fas fa-chevron-down transition-transform duration-200"></i>
@@ -119,10 +161,10 @@
                     </div>
                     
                     <div class="mt-4 flex space-x-2">
-                        <button id="aplicar-filtros" class="px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500">
+                        <button id="aplicar-filtros" class="sbtn sbtn-solid">
                             Aplicar Filtros de Desagregaciones
                         </button>
-                        <button id="limpiar-filtros" class="px-4 py-2 bg-slate-300 text-slate-700 rounded-md hover:bg-slate-400 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-500">
+                        <button id="limpiar-filtros" class="sbtn sbtn-outline">
                             Limpiar Desagregaciones
                         </button>
                     </div>
@@ -132,12 +174,18 @@
                 <!-- Contenedor para los gráficos dinámicos -->
                 <div id="graficos-container" class="mt-4"></div>
 
-                <!-- Contenedor para metadatos del indicador -->
-                <div id="metadatos-container" class="mt-6"></div>
-                
+                <!-- Pista de bienvenida: se oculta sola al seleccionar un indicador -->
+                <div class="welcome-hint pbox p-8 text-center mt-4">
+                    <i class="fas fa-chart-line text-3xl mb-3" style="color:var(--siied-blue)"></i>
+                    <p class="text-slate-600 text-sm max-w-md mx-auto">
+                        Selecciona un indicador de la lista de la izquierda para ver sus series,
+                        comparar desagregaciones y explorar el mapa territorial.
+                    </p>
+                </div>
+
                 <!-- Botón para mostrar/ocultar mapa -->
                 <div class="mt-8">
-                    <button id="toggle-mapa-btn" class="flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors duration-200">
+                    <button id="toggle-mapa-btn" class="sbtn sbtn-solid">
                         <i class="fas fa-map mr-2"></i>
                         <span id="toggle-mapa-text">Mostrar Mapa Geográfico</span>
                     </button>
@@ -145,9 +193,9 @@
                 
                 <!-- Contenedor para mapa coroplético -->
                 <div id="mapa-container" class="mt-4 hidden">
-                    <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="pbox p-6">
                         <div class="flex items-center justify-between mb-4">
-                            <h3 class="text-xl font-bold text-cyan-800">Mapa Geográfico</h3>
+                            <h3 class="text-xl font-bold" style="font-family:var(--siied-serif);color:var(--siied-ink)">Mapa Geográfico</h3>
                             <div class="text-sm text-slate-600">
                                 <i class="fas fa-map text-primary-600 mr-1"></i>
                                 Distribución territorial del indicador
@@ -179,10 +227,10 @@
                                         <!-- Se llenarán dinámicamente -->
                                     </select>
                                     <div class="flex space-x-2">
-                                        <button id="mapa-aplicar-filtros" class="px-3 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600">
+                                        <button id="mapa-aplicar-filtros" class="sbtn sbtn-solid !min-h-0 !py-1.5 px-3 text-xs">
                                             Aplicar Filtros
                                         </button>
-                                        <button id="mapa-limpiar-filtros" class="px-3 py-1 text-xs bg-slate-500 text-white rounded hover:bg-slate-600">
+                                        <button id="mapa-limpiar-filtros" class="sbtn sbtn-outline !min-h-0 !py-1.5 px-3 text-xs">
                                             Limpiar Filtros
                                         </button>
                                     </div>
@@ -201,6 +249,12 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Ficha técnica del indicador (colapsable; se oculta si está vacía) -->
+                <details class="meta-fold mt-8">
+                    <summary><i class="fas fa-info-circle"></i> Ficha técnica y metadatos del indicador</summary>
+                    <div id="metadatos-container" class="mt-4"></div>
+                </details>
             </div>
         </main>
     </div>
@@ -395,13 +449,13 @@ document.addEventListener('DOMContentLoaded', function() {
         const cols = conjunto.columnas || [];
         const filas = conjunto.filas || [];
         const wrap = document.createElement('div');
-        wrap.className = 'grafico-item mb-10 bg-white rounded-lg shadow-sm border border-cyan-200 p-4';
+        wrap.className = 'grafico-item mb-10 bg-white rounded-lg shadow-sm border border-blue-200 p-4';
         wrap.innerHTML = `
             <div class="flex items-center justify-between mb-3 border-b pb-2">
                 <h3 class="text-lg font-bold text-slate-800">
-                    <i class="fas fa-book-open text-cyan-700 mr-2"></i>${_esc(conjunto.nombre)}
+                    <i class="fas fa-book-open text-blue-700 mr-2"></i>${_esc(conjunto.nombre)}
                 </h3>
-                <span class="text-xs px-2 py-1 bg-cyan-100 text-cyan-800 rounded font-medium">${_esc(conjunto.tipo_display || 'Catálogo de consulta')}</span>
+                <span class="text-xs px-2 py-1 bg-blue-100 text-blue-800 rounded font-medium">${_esc(conjunto.tipo_display || 'Catálogo de consulta')}</span>
             </div>
             <p class="text-sm text-slate-600 mb-4">
                 Este indicador se resuelve como <strong>cuadro de consulta</strong> del catálogo:
@@ -409,8 +463,8 @@ document.addEventListener('DOMContentLoaded', function() {
             </p>
             <div class="flex flex-col sm:flex-row gap-3 mb-3">
                 <input type="text" id="cuadro-consulta-buscar" placeholder="Buscar en el cuadro..."
-                       class="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300">
-                <a href="${_esc(conjunto.url)}" class="px-4 py-2 bg-cyan-700 text-white rounded-md text-sm font-medium hover:bg-cyan-800 transition-colors whitespace-nowrap text-center">
+                       class="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
+                <a href="${_esc(conjunto.url)}" class="px-4 py-2 bg-blue-700 text-white rounded-md text-sm font-medium hover:bg-blue-800 transition-colors whitespace-nowrap text-center">
                     <i class="fas fa-external-link-alt mr-1"></i>Ver en catálogo de consulta
                 </a>
             </div>
@@ -429,7 +483,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const count = wrap.querySelector('#cuadro-consulta-count');
         function pintarFilas(lista) {
             tbody.innerHTML = lista.map(f =>
-                `<tr class="hover:bg-cyan-50">${cols.map(c => `<td class="px-3 py-2 text-slate-700 whitespace-nowrap">${_esc(f[c]) || '—'}</td>`).join('')}</tr>`
+                `<tr class="hover:bg-blue-50">${cols.map(c => `<td class="px-3 py-2 text-slate-700 whitespace-nowrap">${_esc(f[c]) || '—'}</td>`).join('')}</tr>`
             ).join('');
             count.textContent = `${lista.length} registro(s)`;
         }
@@ -590,8 +644,8 @@ document.addEventListener('DOMContentLoaded', function() {
         temSel.forEach(id => params.append('desagregaciones_tematicas', id));
         if (params.toString()) url += '?' + params.toString();
 
-        nav.querySelectorAll('.indicador-link').forEach(l => l.classList.remove('bg-cyan-100', 'text-cyan-800', 'font-bold'));
-        indicadorLink.classList.add('bg-cyan-100', 'text-cyan-800', 'font-bold');
+        nav.querySelectorAll('.indicador-link').forEach(l => l.classList.remove('active'));
+        indicadorLink.classList.add('active');
         indicadorTitulo.textContent = indicadorNombre;
         if (conjuntoDatosAccessBtn) conjuntoDatosAccessBtn.disabled = false;
         graficosContainer.innerHTML = '<div class="text-center p-8"><p class="text-slate-600">Cargando gráficos...</p></div>';
@@ -884,8 +938,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const indicadorNombre = indicadorLink.dataset.indicadorNombre;
         
         // Resaltar el indicador activo
-        nav.querySelectorAll('.indicador-link').forEach(l => l.classList.remove('bg-cyan-100', 'text-cyan-800', 'font-bold'));
-        indicadorLink.classList.add('bg-cyan-100', 'text-cyan-800', 'font-bold');
+        nav.querySelectorAll('.indicador-link').forEach(l => l.classList.remove('active'));
+        indicadorLink.classList.add('active');
         // Actualizar título
         indicadorTitulo.textContent = indicadorNombre;
         

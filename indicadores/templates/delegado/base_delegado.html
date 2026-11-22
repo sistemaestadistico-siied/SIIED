@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_modulos.css' %}">
 <style>
     .estado-borrador    { background:#FEF9C3; color:#854D0E; }
     .estado-enviado     { background:#D1FAE5; color:#065F46; }
@@ -41,129 +42,64 @@
         </div>
         
         {% if user.is_authenticated %}
-        <nav class="flex flex-wrap gap-1">
+        <nav class="mnav">
             <a href="{% url 'indicadores:delegado_dashboard' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_dashboard' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_dashboard' %}on{% endif %}">
                 Inicio
             </a>
             <a href="{% url 'indicadores:delegado_mis_indicadores' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_mis_indicadores' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_mis_indicadores' %}on{% endif %}">
                 Mis Indicadores
             </a>
             <a href="{% url 'indicadores:delegado_cargar_serie' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_cargar_serie' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_cargar_serie' %}on{% endif %}">
                 Cargar Serie
             </a>
             <a href="{% url 'indicadores:deconstruir_tabla' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'deconstruir_tabla' %}
-                          bg-indigo-500 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'deconstruir_tabla' %}on{% endif %}">
                 <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
                 </svg>
                 Deconstruir
             </a>
             <a href="{% url 'indicadores:delegado_cargar_conjunto_datos' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_cargar_conjunto_datos' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_cargar_conjunto_datos' %}on{% endif %}">
                 Cargar Conjuntos de datos
             </a>
             <a href="{% url 'indicadores:taller_wizard' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'taller_wizard' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'taller_wizard' %}on{% endif %}">
                 Taller de Gestión de Datos Institucionales
             </a>
             <a href="{% url 'indicadores:catalogo_datos' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'catalogo_datos' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'catalogo_datos' %}on{% endif %}">
                 Catálogo de Datos
             </a>
             <a href="{% url 'indicadores:delegado_historial' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_historial' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_historial' %}on{% endif %}">
                 Historial
             </a>
             <!-- Ingreso directo sin archivo -->
             <a href="{% url 'indicadores:delegado_cargar_serie_inline' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_cargar_serie_inline' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_cargar_serie_inline' %}on{% endif %}">
                 Datos Inline
             </a>
             <a href="{% url 'indicadores:delegado_cargar_metadata_form' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_cargar_metadata_form' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_cargar_metadata_form' %}on{% endif %}">
                 Metadata
             </a>
             <a href="{% url 'indicadores:delegado_cargar_variables_form' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_cargar_variables_form' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_cargar_variables_form' %}on{% endif %}">
                 Variables
             </a>
             <a href="{% url 'indicadores:delegado_plantillas' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_plantillas' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_plantillas' %}on{% endif %}">
                 <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                 </svg>
                 Plantillas
             </a>
             <a href="{% url 'indicadores:delegado_manual' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'delegado_manual' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'delegado_manual' %}on{% endif %}">
                 <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
                 </svg>
@@ -179,7 +115,7 @@
 <div class="container mx-auto px-6 py-4">
     {% for msg in messages %}
     <div class="mb-2 p-4 rounded-lg text-sm font-medium
-        {% if msg.tags == 'success' %}bg-emerald-50 text-emerald-800 border border-emerald-200
+        {% if msg.tags == 'success' %}bg-emerald-50 text-emerald-900 border border-green-100
         {% elif msg.tags == 'error' %}bg-red-50 text-red-800 border border-red-200
         {% elif msg.tags == 'warning' %}bg-amber-50 text-amber-800 border border-amber-200
         {% else %}bg-slate-50 text-slate-800 border border-slate-200{% endif %}">

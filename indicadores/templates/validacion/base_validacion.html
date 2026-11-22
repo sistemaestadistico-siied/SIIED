@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_modulos.css' %}">
 <style>
     /* ---------- Estados de carga ---------- */
     .estado-borrador    { background:#FEF9C3; color:#854D0E; }
@@ -25,9 +26,9 @@
     .sello-md i { font-size:.8rem; }
     .sello-lg { width:3.5rem; height:3.5rem; font-size:.6rem; }
     .sello-lg i { font-size:1rem; }
-    .sello-sistema   { background:radial-gradient(circle,#fbbf24,#b45309); color:#fff;
+    .sello-sistema   { background:radial-gradient(circle,#d97706,#9a5a10); color:#fff;
                       box-shadow:0 0 0 2px #fde68a, 0 2px 6px rgba(180,83,9,.4); }
-    .sello-organismo { background:radial-gradient(circle,#22d3ee,#0369a1); color:#fff;
+    .sello-organismo { background:radial-gradient(circle,#1a5b9e,#0f4479); color:#fff;
                       box-shadow:0 0 0 2px #a5f3fc, 0 2px 6px rgba(3,105,161,.35); }
     .sello-sin_sello { background:#f1f5f9; color:#94a3b8; border:2px dashed #cbd5e1; }
     .sello-txt { letter-spacing:.02em; }
@@ -42,12 +43,6 @@
         box-shadow:0 14px 28px -12px rgba(16,185,129,.28),
                    0 8px 16px -8px rgba(15,23,42,.08);
     }
-    .vnav { padding:.5rem 1rem; border-radius:.65rem; font-size:.875rem;
-            font-weight:500; transition: color .2s, background-color .2s, border-color .2s, outline-color .2s, opacity .2s, box-shadow .2s, transform .2s, fill .2s, stroke .2s; }
-    .vnav.on  { background:#059669; color:#fff; box-shadow:0 2px 8px rgba(5,150,105,.35); }
-    .vnav.off { color:#475569; }
-    .vnav.off:hover { background:#d1fae5; color:#065f46; }
-    .vnav-sep { width:1px; align-self:stretch; background:#e2e8f0; margin:0 .5rem; }
 </style>
 {% endblock %}
 
@@ -81,44 +76,44 @@
         </div>
 
         {% if user.is_authenticated %}
-        <nav class="flex flex-wrap items-center gap-1">
+        <nav class="mnav">
             <!-- Cola de validación -->
             <a href="{% url 'indicadores:validacion_dashboard' %}"
-               class="vnav {% if request.resolver_match.url_name == 'validacion_dashboard' %}on{% else %}off{% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'validacion_dashboard' %}on{% endif %}">
                 <i class="fas fa-inbox mr-1"></i> Cola
             </a>
             <a href="{% url 'indicadores:validacion_historial' %}"
-               class="vnav {% if request.resolver_match.url_name == 'validacion_historial' %}on{% else %}off{% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'validacion_historial' %}on{% endif %}">
                 <i class="fas fa-history mr-1"></i> Historial
             </a>
 
             <!-- Sellos de calidad: para ambos niveles de validador -->
             <a href="{% url 'indicadores:validacion_sellos' %}"
-               class="vnav {% if 'sellos' in request.resolver_match.url_name %}on{% else %}off{% endif %}">
+               class="mnav-link {% if 'sellos' in request.resolver_match.url_name %}on{% endif %}">
                 <i class="fas fa-award mr-1"></i> Sellos de calidad
             </a>
 
             <!-- Instrumentos de sistema: ocultos al validador del organismo -->
             {% if not es_validador_organismo %}
-            <span class="vnav-sep"></span>
+            <span class="mnav-sep"></span>
             <a href="{% url 'indicadores:validacion_conciliacion' %}"
-               class="vnav {% if 'conciliacion' in request.resolver_match.url_name %}on{% else %}off{% endif %}">
+               class="mnav-link {% if 'conciliacion' in request.resolver_match.url_name %}on{% endif %}">
                 <i class="fas fa-random mr-1"></i> Conciliación
             </a>
             <a href="{% url 'indicadores:validacion_normalizacion_identidad' %}"
-               class="vnav {% if 'normalizacion' in request.resolver_match.url_name or 'norm_' in request.resolver_match.url_name %}on{% else %}off{% endif %}">
+               class="mnav-link {% if 'normalizacion' in request.resolver_match.url_name or 'norm_' in request.resolver_match.url_name %}on{% endif %}">
                 <i class="fas fa-fingerprint mr-1"></i> Identidad
             </a>
             <a href="{% url 'indicadores:validacion_fuentes_taller' %}"
-               class="vnav {% if 'fuentes' in request.resolver_match.url_name %}on{% else %}off{% endif %}">
+               class="mnav-link {% if 'fuentes' in request.resolver_match.url_name %}on{% endif %}">
                 <i class="fas fa-database mr-1"></i> Fuentes del taller
             </a>
             <a href="{% url 'indicadores:gestion_catalogo_variables' %}"
-               class="vnav {% if 'catalogo' in request.resolver_match.url_name %}on{% else %}off{% endif %}">
+               class="mnav-link {% if 'catalogo' in request.resolver_match.url_name %}on{% endif %}">
                 <i class="fas fa-list-check mr-1"></i> Catálogo de variables
             </a>
             <a href="{% url 'indicadores:validacion_manual' %}"
-               class="vnav {% if request.resolver_match.url_name == 'validacion_manual' %}on{% else %}off{% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'validacion_manual' %}on{% endif %}">
                 <i class="fas fa-book mr-1"></i> Manual
             </a>
             {% endif %}
@@ -132,7 +127,7 @@
 <div class="container mx-auto px-6 pt-4">
     {% for msg in messages %}
     <div class="mb-2 p-4 rounded-lg text-sm font-medium
-        {% if msg.tags == 'success' %}bg-green-50 text-green-800 border border-green-200
+        {% if msg.tags == 'success' %}bg-emerald-50 text-emerald-800 border border-emerald-200
         {% elif msg.tags == 'error' %}bg-red-50 text-red-800 border border-red-200
         {% elif msg.tags == 'warning' %}bg-yellow-50 text-yellow-800 border border-yellow-200
         {% else %}bg-blue-50 text-blue-800 border border-blue-200{% endif %}">

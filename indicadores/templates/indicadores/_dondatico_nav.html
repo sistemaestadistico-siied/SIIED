@@ -1,0 +1,48 @@
+{% comment %}
+Navegación unificada de la familia Don Datico.
+Uso: {% include "indicadores/_dondatico_nav.html" with activo="chat|laboratorio|bi" %}
+- chat:        /chat/            — preguntar en lenguaje natural
+- laboratorio: /laboratorio/     — generar tableros con datos reales del SIIED
+- bi:          /analitica/superset/dondatico/ — consultas, análisis y tableros en Superset
+{% endcomment %}
+<style>
+    .dd-nav {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .35rem;
+        max-width: 46rem; margin: 0 auto .75rem; padding: .3rem .4rem;
+        background: var(--siied-panel, #fff);
+        border: 1px solid var(--siied-border, #e2e8f0);
+        border-radius: 999px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+    }
+    .dd-nav .dd-brand {
+        display: inline-flex; align-items: center; gap: .4rem;
+        font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        color: var(--siied-blue-h, #0d3a66); padding: .25rem .6rem .25rem .8rem;
+    }
+    .dd-nav a.dd-item {
+        display: inline-flex; align-items: center; gap: .4rem;
+        font-size: .78rem; font-weight: 600; text-decoration: none;
+        color: var(--lab-muted, #4a5568);
+        padding: .35rem .85rem; border-radius: 999px;
+        transition: background-color .15s, color .15s;
+    }
+    .dd-nav a.dd-item:hover { background: var(--siied-blue-soft, #eaf1f8); color: var(--siied-blue-h, #0d3a66); }
+    .dd-nav a.dd-item.activo { background: var(--siied-blue, #1a5b9e); color: #fff; }
+    .dd-nav a.dd-item.activo:hover { background: var(--siied-blue-h, #0d3a66); color: #fff; }
+</style>
+
+<nav class="dd-nav" role="navigation" aria-label="Superficies de Don Datico">
+    <span class="dd-brand"><i class="fas fa-flask"></i> Don Datico</span>
+    <a class="dd-item {% if activo == 'chat' %}activo{% endif %}"
+       href="{% url 'indicadores:chat' %}">
+        <i class="fas fa-comments"></i> Chat
+    </a>
+    <a class="dd-item {% if activo == 'laboratorio' %}activo{% endif %}"
+       href="{% url 'indicadores:laboratorio_home' %}">
+        <i class="fas fa-table-columns"></i> Consulta y Tableros
+    </a>
+    <a class="dd-item {% if activo == 'bi' %}activo{% endif %}"
+       href="{% url 'indicadores:analitica_dondatico' %}">
+        <i class="fas fa-chart-line"></i> BI (Superset)
+    </a>
+</nav>

@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_modulos.css' %}">
 <style>
     .estado-borrador    { background:#FEF9C3; color:#854D0E; }
     .estado-enviado     { background:#DBEAFE; color:#1E40AF; }
@@ -40,117 +41,57 @@
         </div>
         
         {% if user.is_authenticated %}
-        <nav class="flex flex-wrap gap-1">
+        <nav class="mnav">
             <a href="{% url 'indicadores:recoleccion_dashboard' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'recoleccion_dashboard' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'recoleccion_dashboard' %}on{% endif %}">
                 Dashboard
             </a>
             <a href="{% url 'indicadores:cargar_serie_indicador' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'cargar_serie_indicador' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'cargar_serie_indicador' %}on{% endif %}">
                 Cargar Serie
             </a>
             <a href="{% url 'indicadores:cargar_masiva_series' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'cargar_masiva_series' or request.resolver_match.url_name == 'configurar_graficos_masiva' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'cargar_masiva_series' or request.resolver_match.url_name == 'configurar_graficos_masiva' %}on{% endif %}">
                 Cargar Masiva
             </a>
             <a href="{% url 'indicadores:deconstruir_tabla' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'deconstruir_tabla' %}
-                          bg-indigo-500 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'deconstruir_tabla' %}on{% endif %}">
                 <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
                 </svg>
                 Deconstruir
             </a>
             <a href="{% url 'indicadores:cargar_conjunto_datos' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'cargar_conjunto_datos' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'cargar_conjunto_datos' %}on{% endif %}">
                 Cargar Conjunto de datos
             </a>
             <!-- Ingreso directo sin archivo -->
             <a href="{% url 'indicadores:cargar_serie_inline' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'cargar_serie_inline' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'cargar_serie_inline' %}on{% endif %}">
                 Datos Inline
             </a>
             <a href="{% url 'indicadores:cargar_metadata_form' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'cargar_metadata_form' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'cargar_metadata_form' %}on{% endif %}">
                 Metadata
             </a>
             <a href="{% url 'indicadores:cargar_variables_form' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'cargar_variables_form' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'cargar_variables_form' %}on{% endif %}">
                 Variables
             </a>
             <a href="{% url 'indicadores:historial_cargas_series' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'historial_cargas_series' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'historial_cargas_series' %}on{% endif %}">
                 Historial Series
             </a>
             <a href="{% url 'indicadores:historial_cargas_conjuntos_datos' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'historial_cargas_conjuntos_datos' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'historial_cargas_conjuntos_datos' %}on{% endif %}">
                 Historial Conjunto de datos
             </a>
             <a href="{% url 'indicadores:reportes_indicadores' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'reportes_indicadores' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'reportes_indicadores' %}on{% endif %}">
                 Reportes
             </a>
             <a href="{% url 'indicadores:recoleccion_manual' %}"
-               class="px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                      {% if request.resolver_match.url_name == 'recoleccion_manual' %}
-                          bg-emerald-600 text-white shadow-sm
-                      {% else %}
-                          text-slate-600 hover:bg-emerald-50 hover:text-emerald-800
-                      {% endif %}">
+               class="mnav-link {% if request.resolver_match.url_name == 'recoleccion_manual' %}on{% endif %}">
                 Manual
             </a>
         </nav>
@@ -163,7 +104,7 @@
 <div class="container mx-auto px-6 py-4">
     {% for msg in messages %}
     <div class="mb-2 p-4 rounded-lg text-sm font-medium
-        {% if msg.tags == 'success' %}bg-green-50 text-green-800 border border-green-200
+        {% if msg.tags == 'success' %}bg-emerald-50 text-emerald-800 border border-emerald-200
         {% elif msg.tags == 'error' %}bg-red-50 text-red-800 border border-red-200
         {% elif msg.tags == 'warning' %}bg-yellow-50 text-yellow-800 border border-yellow-200
         {% else %}bg-blue-50 text-blue-800 border border-blue-200{% endif %}">

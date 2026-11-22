@@ -1,86 +1,61 @@
 {% extends 'indicadores/base.html' %}
 {% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_paginas.css' %}">
+<style>
+    .mcp-code {
+        background: var(--siied-blue-soft); color: var(--siied-blue);
+        border: 1px solid var(--siied-border);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .82rem; border-radius: 8px; padding: .6rem .8rem;
+        overflow-x: auto; display: block; word-break: break-all;
+    }
+</style>
+{% endblock %}
 {% block content %}
+<div class="page-canvas">
+<div class="container mx-auto px-4 pt-10 pb-16 max-w-6xl">
 
-<!-- Hero -->
-<div class="relative bg-cyan-700 overflow-hidden">
-    <div class="absolute inset-0 opacity-10">
-        <div class="absolute inset-0" style="background-image: url('data:image/svg+xml,%3Csvg width=\"60\" height=\"60\" viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\"%3E%3Cg fill=\"%23ffffff\" fill-opacity=\"0.1\"%3E%3Cpath d=\"M30 0l30 30-30 30L0 30z\" fill=\"none\" stroke=\"%23374151\" stroke-width=\"1\"/%3E%3Ccircle cx=\"30\" cy=\"30\" r=\"10\" fill=\"none\" stroke=\"%23374151\" stroke-width=\"1\"/%3E%3C/g%3E%3C/svg%3E');"></div>
-    </div>
-    <div class="relative container mx-auto px-4 py-16">
-        <div class="grid lg:grid-cols-2 gap-12 items-center">
-            <div class="space-y-8">
-                <div class="flex justify-center lg:justify-start">
-                    <div class="w-80 h-32 flex items-center justify-center bg-white rounded-2xl border border-cyan-200 shadow-2xl">
-                        <div class="text-center px-6">
-                            <i class="fas fa-microchip text-5xl text-cyan-700"></i>
-                            <p class="mt-2 font-bold text-cyan-800 tracking-wide">SIIED · MCP Server</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="space-y-6">
-                    <h1 class="text-3xl lg:text-5xl font-bold text-white leading-tight">
-                        Servidor MCP
-                        <span class="block text-cyan-100">Model Context Protocol</span>
-                    </h1>
-                    <p class="text-xl text-white leading-relaxed">
-                        Conecta tu asistente de IA (Claude, Gemini, GPT u otro cliente MCP)
-                        a los datos abiertos del SIIED: indicadores, conjuntos de datos,
-                        catálogos y hoja de vida de los organismos —
-                        <span class="font-semibold text-cyan-100">directo desde el chat</span>.
-                    </p>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-white">
-                        <div class="flex items-center space-x-3">
-                            <div class="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                            <span class="font-medium">28 herramientas</span>
-                        </div>
-                        <div class="flex items-center space-x-3">
-                            <div class="w-2 h-2 bg-cyan-200 rounded-full animate-pulse"></div>
-                            <span class="font-medium">3 niveles de acceso</span>
-                        </div>
-                        <div class="flex items-center space-x-3">
-                            <div class="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                            <span class="font-medium">HTTP + stdio</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="space-y-8">
-                <div class="bg-white rounded-2xl p-8 border border-cyan-200 shadow-lg">
-                    <h3 class="text-2xl font-bold text-cyan-800 mb-6 text-center">Acceso Rápido</h3>
-                    <div class="mb-6">
-                        <label class="block text-sm font-medium text-cyan-700 mb-2">Endpoint (Streamable HTTP)</label>
-                        <div class="bg-cyan-50 border border-cyan-200 rounded-lg p-3 text-cyan-900 font-mono text-sm break-all">
-                            {{ mcp_url }}
-                        </div>
-                    </div>
-                    <div class="space-y-3">
-                        <a href="#conexion"
-                           class="flex-1 bg-cyan-700 text-white hover:bg-cyan-800 font-medium py-3 px-6 rounded-lg transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-1 text-center block">
-                            <i class="fas fa-plug mr-2"></i>Cómo conectar
-                        </a>
-                        <a href="#acceso"
-                           class="text-cyan-700 hover:text-cyan-900 transition-colors duration-300 underline text-center block">
-                            <i class="fas fa-key mr-2"></i>Niveles de acceso y token
-                        </a>
-                    </div>
-                </div>
+    <nav class="pcrumb mb-7">
+        <a href="{% url 'indicadores:home' %}"><i class="fas fa-house mr-1"></i>Inicio</a>
+        <span class="sep">/</span>
+        <span class="here">Servidor MCP</span>
+    </nav>
+
+    <div class="grid lg:grid-cols-3 gap-8 mb-12">
+        <div class="lg:col-span-2">
+            <span class="pchip mb-3"><i class="fas fa-microchip"></i> SIIED · MCP Server</span>
+            <h1 class="ptitle">Servidor <span class="pgrad">MCP</span></h1>
+            <p class="psub mt-3">
+                Model Context Protocol: conecta tu asistente de IA (Claude, Gemini, GPT u otro cliente MCP)
+                a los datos abiertos del SIIED — indicadores, conjuntos de datos, catálogos y hoja de vida
+                de los organismos, directo desde el chat.
+            </p>
+            <div class="flex flex-wrap gap-2 mt-5">
+                <span class="schip">28 herramientas</span>
+                <span class="schip">3 niveles de acceso</span>
+                <span class="schip">HTTP + stdio</span>
             </div>
         </div>
-        <div class="mt-12 flex justify-center">
-            <div class="w-48 h-1 from-transparent via-white/70 to-transparent rounded-full"></div>
+        <div class="pbox p-6 self-start">
+            <h3 class="font-semibold mb-4" style="font-family:var(--siied-serif);color:var(--siied-ink)">Acceso rápido</h3>
+            <label class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color:var(--siied-text-soft)">Endpoint (Streamable HTTP)</label>
+            <code class="mcp-code mb-5">{{ mcp_url }}</code>
+            <a href="#conexion" class="sbtn sbtn-solid w-full justify-center mb-2">
+                <i class="fas fa-plug"></i> Cómo conectar
+            </a>
+            <a href="#acceso" class="sbtn sbtn-outline w-full justify-center">
+                <i class="fas fa-key"></i> Niveles de acceso y token
+            </a>
         </div>
     </div>
-</div>
 
-<div class="py-8"></div>
-
-<div class="container mx-auto px-4 pb-12 max-w-6xl space-y-10">
+<div class="space-y-8">
 
     <!-- ¿Qué es MCP? -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-4">
-            <i class="fas fa-circle-question text-cyan-700 mr-2"></i>¿Qué es el MCP del SIIED?
+    <div class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-circle-question"></i> ¿Qué es el MCP del SIIED?
         </h2>
         <p class="text-slate-600 leading-relaxed mb-4">
             El <strong>Model Context Protocol (MCP)</strong> es un estándar abierto que permite a las
@@ -90,28 +65,28 @@
             consultas de validación— sin salir de tu aplicación de escritorio o flujo de agentes.
         </p>
         <div class="grid md:grid-cols-3 gap-4">
-            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                <i class="fas fa-magnifying-glass-chart text-cyan-700 text-xl"></i>
-                <h4 class="font-bold text-slate-800 mt-2">Consulta abierta</h4>
-                <p class="text-sm text-slate-500">Indicadores, series, conjuntos de datos, catálogos de consulta y estructura dominio-tema-subtema.</p>
+            <div class="phelp p-4">
+                <i class="fas fa-magnifying-glass-chart text-xl" style="color:var(--siied-blue)"></i>
+                <h4 class="font-bold mt-2" style="color:var(--siied-ink)">Consulta abierta</h4>
+                <p class="text-sm" style="color:var(--siied-text-soft)">Indicadores, series, conjuntos de datos, catálogos de consulta y estructura dominio-tema-subtema.</p>
             </div>
-            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                <i class="fas fa-cloud-arrow-up text-cyan-700 text-xl"></i>
-                <h4 class="font-bold text-slate-800 mt-2">Gestión por rol</h4>
-                <p class="text-sm text-slate-500">Recolectores cargan series, conjuntos de datos y metadata — siempre a validación, nada se publica directo.</p>
+            <div class="phelp p-4">
+                <i class="fas fa-cloud-arrow-up text-xl" style="color:var(--siied-blue)"></i>
+                <h4 class="font-bold mt-2" style="color:var(--siied-ink)">Gestión por rol</h4>
+                <p class="text-sm" style="color:var(--siied-text-soft)">Recolectores cargan series, conjuntos de datos y metadata — siempre a validación, nada se publica directo.</p>
             </div>
-            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                <i class="fas fa-id-card text-cyan-700 text-xl"></i>
-                <h4 class="font-bold text-slate-800 mt-2">Validación FICED</h4>
-                <p class="text-sm text-slate-500">Validadores consultan la hoja de vida completa del organismo y el detalle del formulario FICED.</p>
+            <div class="phelp p-4">
+                <i class="fas fa-id-card text-xl" style="color:var(--siied-blue)"></i>
+                <h4 class="font-bold mt-2" style="color:var(--siied-ink)">Validación FICED</h4>
+                <p class="text-sm" style="color:var(--siied-text-soft)">Validadores consultan la hoja de vida completa del organismo y el detalle del formulario FICED.</p>
             </div>
         </div>
     </div>
 
     <!-- Cómo conectar -->
-    <div id="conexion" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-6">
-            <i class="fas fa-plug text-cyan-700 mr-2"></i>Cómo conectar tu cliente
+    <div id="conexion" class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-plug"></i> Cómo conectar tu cliente
         </h2>
         <p class="text-slate-600 mb-6">
             El servidor ofrece dos transportes. Usa <strong>Streamable HTTP</strong> si tu cliente
@@ -121,9 +96,9 @@
 
         <div class="space-y-6">
             <!-- HTTP -->
-            <div class="border border-slate-200 rounded-xl overflow-hidden">
-                <div class="bg-slate-100 px-5 py-3 font-semibold text-slate-700">
-                    <i class="fas fa-globe mr-2 text-cyan-700"></i>Opción 1 · Endpoint HTTP remoto
+            <div class="rounded-xl overflow-hidden" style="border:1px solid var(--siied-border)">
+                <div class="px-5 py-3 font-semibold" style="background:var(--siied-paper);color:var(--siied-ink)">
+                    <i class="fas fa-globe mr-2" style="color:var(--siied-blue)"></i>Opción 1 · Endpoint HTTP remoto
                 </div>
                 <div class="p-5">
                     <p class="text-sm text-slate-600 mb-3">En tu cliente configura un servidor MCP tipo <em>HTTP / streamable</em>:</p>
@@ -140,9 +115,9 @@
             </div>
 
             <!-- stdio -->
-            <div class="border border-slate-200 rounded-xl overflow-hidden">
-                <div class="bg-slate-100 px-5 py-3 font-semibold text-slate-700">
-                    <i class="fas fa-terminal mr-2 text-cyan-700"></i>Opción 2 · Proceso local (stdio)
+            <div class="rounded-xl overflow-hidden" style="border:1px solid var(--siied-border)">
+                <div class="px-5 py-3 font-semibold" style="background:var(--siied-paper);color:var(--siied-ink)">
+                    <i class="fas fa-terminal mr-2" style="color:var(--siied-blue)"></i>Opción 2 · Proceso local (stdio)
                 </div>
                 <div class="p-5">
                     <p class="text-sm text-slate-600 mb-3">
@@ -169,14 +144,14 @@
     </div>
 
     <!-- Guías por cliente -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+    <div class="pbox p-8">
         {% include 'indicadores/_mcp_clientes_guia.html' %}
     </div>
 
     <!-- Niveles de acceso -->
-    <div id="acceso" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-4">
-            <i class="fas fa-key text-cyan-700 mr-2"></i>Niveles de acceso
+    <div id="acceso" class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-key"></i> Niveles de acceso
         </h2>
         <p class="text-slate-600 mb-6">
             El servidor decide qué herramientas mostrar según tu identidad. Sin token solo ves la
@@ -225,9 +200,9 @@
     </div>
 
     <!-- ¿Cuándo necesito usuario/token? -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-4">
-            <i class="fas fa-user-shield text-cyan-700 mr-2"></i>¿Cuándo se necesita usuario y token?
+    <div class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-user-shield"></i> ¿Cuándo se necesita usuario y token?
         </h2>
         <div class="grid md:grid-cols-2 gap-6">
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
@@ -250,26 +225,26 @@
     </div>
 
     <!-- Solicitar acceso -->
-    <div class="bg-cyan-700 rounded-2xl shadow-lg p-8 text-white">
+    <div class="pbox p-8" style="background:var(--siied-ink);border-color:var(--siied-ink);color:#fff">
         <div class="grid md:grid-cols-2 gap-8 items-center">
             <div>
-                <h2 class="text-2xl font-bold mb-3">
-                    <i class="fas fa-envelope mr-2"></i>Solicita tu token MCP
+                <h2 class="text-xl font-bold mb-3" style="font-family:var(--siied-serif)">
+                    <i class="fas fa-envelope mr-2" style="color:#8fb8dd"></i>Solicita tu token MCP
                 </h2>
-                <p class="text-cyan-50 leading-relaxed mb-4">
+                <p class="leading-relaxed mb-4" style="color:rgba(255,255,255,.8)">
                     Si eres funcionario de un organismo del Sistema Estadístico y necesitas cargar
                     datos o consultar la hoja de vida/FICED desde tu asistente de IA, solicita tu
                     token personal indicando: <strong>nombre, organismo, correo institucional y el
                     uso previsto</strong>.
                 </p>
                 <a href="mailto:sistemaestadistico@cali.gov.co?subject=Solicitud%20token%20MCP%20SIIED&body=Nombre%3A%0AOrganismo%3A%0ACorreo%20institucional%3A%0AUso%20previsto%20%28recolecci%C3%B3n%20%2F%20validaci%C3%B3n%20FICED%29%3A"
-                   class="inline-block bg-white text-cyan-800 font-semibold py-3 px-6 rounded-lg hover:bg-cyan-50 transition-colors">
-                    <i class="fas fa-paper-plane mr-2"></i>sistemaestadistico@cali.gov.co
+                   class="sbtn sbtn-solid">
+                    <i class="fas fa-paper-plane"></i> sistemaestadistico@cali.gov.co
                 </a>
             </div>
-            <div class="bg-white/10 rounded-xl p-6 border border-white/20">
-                <h4 class="font-bold mb-2"><i class="fas fa-comment-dots mr-2"></i>¿Prefieres la burbuja?</h4>
-                <p class="text-sm text-cyan-50 leading-relaxed">
+            <div class="rounded-xl p-6" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15)">
+                <h4 class="font-bold mb-2"><i class="fas fa-comment-dots mr-2" style="color:#8fb8dd"></i>¿Prefieres la burbuja?</h4>
+                <p class="text-sm leading-relaxed" style="color:rgba(255,255,255,.8)">
                     También puedes enviar tu requerimiento por la <strong>burbuja flotante de
                     chat</strong> (esquina inferior derecha del sitio). Es el mismo canal de
                     soporte: llega al correo <em>sistemaestadistico@cali.gov.co</em> — indica que
@@ -280,9 +255,9 @@
     </div>
 
     <!-- Notas técnicas -->
-    <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6">
-        <h3 class="font-bold text-slate-700 mb-3"><i class="fas fa-circle-info text-cyan-700 mr-2"></i>Notas</h3>
-        <ul class="text-sm text-slate-500 space-y-2 list-disc list-inside">
+    <div class="phelp p-6">
+        <h3 class="font-bold mb-3" style="color:var(--siied-ink)"><i class="fas fa-circle-info mr-2" style="color:var(--siied-blue)"></i>Notas</h3>
+        <ul class="text-sm space-y-2 list-disc list-inside" style="color:var(--siied-text-soft)">
             <li>Transporte HTTP: <em>Streamable HTTP</em> (protocolo MCP 2025-03-26) en <code>{{ mcp_url }}</code>.</li>
             <li>Transporte stdio: <code>python -m indicadores.mcp_stdio_entry</code> — el cliente lanza el proceso.</li>
             <li>Todas las llamadas quedan registradas en el log de auditoría (usuario, herramienta, duración, resultado).</li>
@@ -291,5 +266,7 @@
         </ul>
     </div>
 
+</div>
+</div>
 </div>
 {% endblock %}

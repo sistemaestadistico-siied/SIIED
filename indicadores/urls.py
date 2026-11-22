@@ -252,6 +252,7 @@ urlpatterns = [
     
     # Dashboard
     path('reportes/', views_reportes.reportes_dashboard, name='reportes_dashboard'),
+    path('reportes/subtema-indicadores/<slug:dominio_slug>/<slug:tema_slug>/<slug:subtema_slug>/', views_reportes.reportes_subtema_indicadores, name='reportes_subtema_indicadores'),
     
     # Reportes - Indicadores
     path('reportes/indicadores/', views_reportes.reportes_indicadores, name='reportes_indicadores'),
@@ -409,6 +410,7 @@ urlpatterns = [
     # Sellos de calidad de metadatos (indicadores + variables de conjuntos)
     path('validacion/sellos/', views_validacion.validacion_sellos, name='validacion_sellos'),
     path('validacion/sellos/otorgar/<str:tipo>/<int:pk>/', views_validacion.validacion_sello_otorgar, name='validacion_sello_otorgar'),
+    path('validacion/sellos/panel/<str:tipo>/<int:pk>/', views_validacion.validacion_sello_panel, name='validacion_sello_panel'),
 
     # ICED
     path('validacion/iced/avances/', views_validacion.validacion_avances_iced, name='validacion_avances_iced'),

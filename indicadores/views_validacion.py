@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.db.models import Q, Count
 from django.db import transaction
+from django.core.paginator import Paginator
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 
@@ -272,12 +273,21 @@ def validacion_dashboard(request):
         ).count(),
     }
 
+    # Colas paginadas por sección — son el worklist del validador:
+    # navegables por página sin inflar el dashboard de una sola vez.
+    series_page = Paginator(series_enviadas, 15).get_page(
+        request.GET.get('page_series'))
+    conjuntos_page = Paginator(conjunto_datos_enviadas, 15).get_page(
+        request.GET.get('page_conjuntos'))
+    iced_page = Paginator(iced_pendientes, 15).get_page(
+        request.GET.get('page_iced'))
+
     context = {
-        'series_enviadas': series_enviadas,
-        'conjunto_datos_enviadas': conjunto_datos_enviadas,
+        'series_enviadas': series_page,
+        'conjunto_datos_enviadas': conjuntos_page,
+        'iced_pendientes': iced_page,
         'mis_validaciones_series': mis_validaciones_series,
         'mis_validaciones_conjunto_datos': mis_validaciones_conjunto_datos,
-        'iced_pendientes': iced_pendientes,
         'iced_devueltos': iced_devueltos,
         'iced_validados_recientes': iced_validados_recientes,
         'stats': stats,
@@ -725,9 +735,22 @@ def validacion_historial(request):
         'conjunto_datos_aprobadas': base_conj.filter(estado='aprobado').count(),
     }
 
+    # Paginación: la cola puede llegar a centenas de cargas — nunca pintar todo
+    page_number = request.GET.get('page')
+    series_page = Paginator(
+        series if filtro_tipo in ('todos', 'series')
+        else CargaSerieIndicador.objects.none(), 25
+    ).get_page(page_number)
+    conjuntos_page = Paginator(
+        conjunto_datos if filtro_tipo in ('todos', 'conjunto_datos')
+        else CargaConjuntoDatos.objects.none(), 25
+    ).get_page(page_number)
+
     context = {
-        'series': series if filtro_tipo in ('todos', 'series') else CargaSerieIndicador.objects.none(),
-        'conjunto_datos': conjunto_datos if filtro_tipo in ('todos', 'conjunto_datos') else CargaConjuntoDatos.objects.none(),
+        'series': series_page,
+        'conjunto_datos': conjuntos_page,
+        'series_page_obj': series_page,
+        'conjunto_datos_page_obj': conjuntos_page,
         'filtro_estado': filtro_estado,
         'filtro_tipo': filtro_tipo,
         'estados_disponibles': CargaSerieIndicador.ESTADO_CHOICES,
@@ -763,6 +786,13 @@ def validacion_sellos(request):
     filtro_sello = request.GET.get('sello', 'todos')
     q = (request.GET.get('q') or '').strip()
 
+    # Modo hoja: ?subtema=<pk|none> muestra todos los indicadores de un
+    # subtema; ?conjunto=<pk> todas las variables de un conjunto.
+    # Sin modo, cada hoja del árbol se acota a un preview.
+    subtema_sel = request.GET.get('subtema')
+    conjunto_sel = request.GET.get('conjunto')
+    PREVIEW_HOJA = 12
+
     indicadores = Indicador.objects.filter(activo=True).select_related(
         'organismo_responsable', 'sello_otorgado_por', 'subtema__tema__dominio'
     ).order_by('nombre')
@@ -797,6 +827,21 @@ def validacion_sellos(request):
         if ind.pct_metadatos >= Indicador.UMBRAL_SELLO_MIN:
             aptos.append(ind)
 
+    # Modo subtema: filtrar los aptos al subtema pedido
+    nombre_sel = None
+    if subtema_sel:
+        if subtema_sel == 'none':
+            aptos = [i for i in aptos if i.subtema_id is None]
+            nombre_sel = 'Sin subtema'
+        else:
+            try:
+                sid = int(subtema_sel)
+                aptos = [i for i in aptos if i.subtema_id == sid]
+                nombre_sel = aptos[0].subtema.nombre if aptos else None
+            except (TypeError, ValueError):
+                subtema_sel = None
+    total_sel = len(aptos) if subtema_sel else None
+
     # Agrupación dominio → tema → subtema (como en reportes) para
     # desplegables en el panel. Los sin subtema quedan aparte.
     def _sort_key(obj):
@@ -819,7 +864,10 @@ def validacion_sellos(request):
             subs = []
             n_tm = 0
             for st, inds in sorted(subs_map.items(), key=lambda kv: _sort_key(kv[0])):
-                subs.append({'subtema': st, 'indicadores': inds, 'n': len(inds)})
+                # En modo subtema se muestran todas las hojas; en árbol,
+                # preview acotado — el resto abre el modo subtema.
+                mostrar = inds if subtema_sel else inds[:PREVIEW_HOJA]
+                subs.append({'subtema': st, 'indicadores': mostrar, 'n': len(inds)})
                 n_tm += len(inds)
             temas.append({'tema': tm, 'subtemas': subs, 'n': n_tm})
             n_dm += n_tm
@@ -828,6 +876,15 @@ def validacion_sellos(request):
     # Variables de conjuntos: agrupación dominio → tema → subtema → conjunto,
     # ubicando cada conjunto por su primer indicador (como el explorador de
     # conjuntos de datos). Cada variable lleva su índice de completitud.
+    # Modo conjunto: filtrar variables al conjunto pedido
+    conjunto_nombre = None
+    if conjunto_sel:
+        try:
+            cid = int(conjunto_sel)
+            variables = variables.filter(conjunto_datos_id=cid)
+        except (TypeError, ValueError):
+            conjunto_sel = None
+
     grupos_var = {}
     for var in variables:
         var.pct_metadatos = var.porcentaje_completitud_metadatos()
@@ -854,7 +911,8 @@ def validacion_sellos(request):
                 conjs = []
                 n_st = 0
                 for conj, vs in sorted(conjs_map.items(), key=lambda kv: _sort_key(kv[0])):
-                    conjs.append({'conjunto': conj, 'variables': vs, 'n': len(vs)})
+                    mostrar_vs = vs if conjunto_sel else vs[:PREVIEW_HOJA]
+                    conjs.append({'conjunto': conj, 'variables': mostrar_vs, 'n': len(vs)})
                     n_st += len(vs)
                 subs.append({'subtema': st, 'conjuntos': conjs, 'n': n_st})
                 n_tm += n_st
@@ -876,8 +934,27 @@ def validacion_sellos(request):
         'es_validador_sistema': _es_validador_sistema(request),
         'nivel_otorgable': 'organismo' if es_org else 'sistema',
         'organismo_perfil': org,
+        'subtema_sel': subtema_sel,
+        'nombre_sel': nombre_sel,
+        'total_sel': total_sel,
+        'conjunto_sel': conjunto_sel,
+        'conjunto_nombre': conjunto_nombre,
     }
     return render(request, 'validacion/sellos.html', context)
+
+
+@validador_required
+def validacion_sello_panel(request, tipo, pk):
+    """Fragmento HTML del panel de metadata de sellos.
+
+    La página de sellos renderiza filas acotadas; el detalle MSD de cada
+    ítem se carga bajo demanda al expandir la fila (evita payloads de MBs).
+    """
+    if tipo == 'ind':
+        ind = get_object_or_404(Indicador, pk=pk)
+        return render(request, 'validacion/_sello_panel_ind.html', {'ind': ind})
+    var = get_object_or_404(VariableConjuntoDatos, pk=pk)
+    return render(request, 'validacion/_sello_panel_var.html', {'var': var})
 
 
 @validador_required
@@ -2140,6 +2217,23 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
                 + ' y '.join(faltan_confirmacion) + '.')
             return redirect(request.path)
 
+        # Preguntas divergentes con campos de decisión de selección única
+        # exigen elección explícita: sin ella ganaba el primer equipo
+        # alfabético por defecto y la divergencia se resolvía por accidente.
+        sin_ganador = [
+            p['label'] for p in preguntas
+            if p['divergente'] and p['requiere_ganador']
+            and len([e for e, r in p['por_equipo'].items() if r]) > 1
+            and request.POST.get(f"ganador_{p['codigo']}")
+            not in [e for e, r in p['por_equipo'].items() if r]
+        ]
+        if sin_ganador:
+            messages.error(
+                request,
+                'Debe elegir la respuesta que prevalece en las preguntas '
+                'divergentes: ' + ', '.join(sin_ganador) + '.')
+            return redirect(request.path)
+
         consolidado, _ = ICEDFormulario.objects.get_or_create(
             organismo=organismo, periodo=periodo, equipo='',
             defaults={'usuario_diligencia': request.user},
@@ -2700,7 +2794,8 @@ def validacion_fuentes_taller(request):
                       .order_by('-pk')[:10])
 
     context = {
-        'pendientes': pendientes,
+        'pendientes': Paginator(pendientes, 20).get_page(
+            request.GET.get('page')),
         'recientes_gold': recientes_gold,
         'n_pendientes': pendientes.count(),
         'es_validador_organismo': False,

@@ -8,7 +8,7 @@
     <div class="container mx-auto px-6 py-8">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-4">
-                <div class="w-12 h-12 bg-emerald-500 rounded-xl shadow-lg flex items-center justify-center">
+                <div class="w-12 h-12 mico">
                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
@@ -19,7 +19,7 @@
                 </div>
             </div>
             <a href="{% url 'indicadores:cargar_conjunto_datos' %}" 
-               class="px-4 py-2 bg-emerald-500 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
+               class="px-4 py-2 bg-emerald-600 hover:bg-emerald-800 text-white font-semibold rounded-lg transition duration-200 shadow-sm hover:shadow-md">
                 <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                 </svg>
@@ -32,8 +32,31 @@
 <!-- Tabla de Cargas -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     {% if cargas %}
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200">
+        <!-- Vista móvil: filas-tarjeta legibles -->
+        <div class="md:hidden p-4 space-y-0">
+            {% for carga in cargas %}
+            <a href="{% url 'indicadores:detalle_carga_conjunto_datos' carga.id %}" class="mrow">
+                <div class="flex items-center justify-between gap-2">
+                    <p class="font-semibold text-slate-800 text-sm">{{ carga.codigo_evidencia }}</p>
+                    {% if carga.estado == 'exitoso' %}
+                        <span class="px-2 py-0.5 bg-green-50 text-green-900 text-xs font-semibold rounded-full shrink-0">Exitoso</span>
+                    {% elif carga.estado == 'error' %}
+                        <span class="px-2 py-0.5 bg-red-100 text-red-800 text-xs font-semibold rounded-full shrink-0">Error</span>
+                    {% elif carga.estado == 'procesando' %}
+                        <span class="px-2 py-0.5 bg-yellow-100 text-yellow-800 text-xs font-semibold rounded-full shrink-0">Procesando</span>
+                    {% else %}
+                        <span class="px-2 py-0.5 bg-slate-100 text-slate-800 text-xs font-semibold rounded-full shrink-0">{{ carga.get_estado_display }}</span>
+                    {% endif %}
+                </div>
+                <div class="flex items-center justify-between mt-2 text-xs text-slate-500">
+                    <span>{{ carga.fecha_carga|date:"d/m/Y H:i" }}</span>
+                    <span>{{ carga.registros_procesados }} reg.</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        <div class="overflow-x-auto hidden md:block">
+            <table class="mtable">
                 <thead class="bg-slate-50">
                     <tr>
                         <th class="px-6 py-4 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
@@ -64,7 +87,7 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             {% if carga.estado == 'exitoso' %}
-                                <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                                <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-emerald-50 text-emerald-900">
                                     <svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                                     </svg>
@@ -93,19 +116,11 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                             {{ carga.registros_procesados }}
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm">
-                            <div class="flex items-center gap-2">
-                                <a href="{% url 'indicadores:detalle_carga_conjunto_datos' carga.id %}"
-                                   class="inline-flex items-center px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-medium rounded-lg transition-colors">
-                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                                    </svg>
-                                    Ver Detalle
-                                </a>
+                        <td class="px-5 py-3.5 whitespace-nowrap text-sm">
+                            <div class="flex items-center gap-4">
+                                <a href="{% url 'indicadores:detalle_carga_conjunto_datos' carga.id %}" class="mact">Detalle</a>
                                 {% if carga.conjunto_datos %}
-                                <a href="{% url 'indicadores:cargar_variables_form' %}?conjunto_datos_id={{ carga.conjunto_datos.id }}"
-                                   class="inline-flex items-center px-2 py-2 bg-violet-500 hover:bg-violet-600 text-white text-xs font-medium rounded-lg transition-colors">Vars</a>
+                                <a href="{% url 'indicadores:cargar_variables_form' %}?conjunto_datos_id={{ carga.conjunto_datos.id }}" class="mact">Variables</a>
                                 {% endif %}
                             </div>
                         </td>
@@ -123,7 +138,7 @@
             </div>
             <p class="text-slate-500 text-lg mb-4">No hay cargas registradas</p>
             <a href="{% url 'indicadores:cargar_conjunto_datos' %}" 
-               class="inline-block px-6 py-3 bg-emerald-500 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-all duration-200 shadow-sm hover:shadow-md">
+               class="inline-block px-6 py-3 bg-emerald-600 hover:bg-emerald-800 text-white font-semibold rounded-xl transition duration-200 shadow-sm hover:shadow-md">
                 <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                 </svg>

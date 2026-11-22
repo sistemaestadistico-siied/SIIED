@@ -279,10 +279,19 @@ def home(request):
     for evento in eventos:
         logger.info(f'Evento: {evento.nombre} (Inicio: {evento.fecha_inicio}, Fin: {evento.fecha_fin}, Activo: {evento.activo})')
     
+    # Evidencia del portal para el héroe: contadores reales, sin texto
+    # de marketing — el producto se demuestra, no se describe.
+    stats_portal = {
+        'indicadores': Indicador.objects.count(),
+        'conjuntos': ConjuntoDatos.objects.count(),
+        'dominios': MenuDominio.objects.filter(activo=True).count(),
+    }
+
     return render(request, 'indicadores/home.html', {
         'page': 'inicio',
         'noticias': noticias,
-        'eventos': eventos
+        'eventos': eventos,
+        'stats_portal': stats_portal,
     })
 
 

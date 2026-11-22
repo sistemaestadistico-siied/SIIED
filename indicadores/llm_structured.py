@@ -836,7 +836,10 @@ TABLERO_SYSTEM_PROMPT = (
     '- filtros: solo sobre columnas que existen; valores literales como '
     'aparecen en la columna (ej: anio "2024" como string).\n'
     '- agregacion por defecto "suma"; usa "promedio" para tasas/promedios '
-    'y "conteo" cuando no haya medida numerica clara.\n\n'
+    'y "conteo" cuando no haya medida numerica clara.\n'
+    '- tipo="line" para series temporales y tendencias; "bar" para '
+    'comparar categorias; "pie" solo para partes de un todo con pocas '
+    'categorias — nunca para series ni con muchas categorias.\n\n'
     'DISENO DEL TABLERO: titulo que describa la historia; "contexto" '
     'abre el tablero con un encuadre completo (que se mide, por que '
     'importa para la decision publica, como leerlo y su limite '
@@ -1171,6 +1174,11 @@ SUPERSET_ANALISIS_PROMPT = (
     '- filtros: nombres exactos de columna, valores literales.\n'
     '- 1-3 consultas. Si falta evidencia para el analisis pedido, '
     'devuelve lo alcanzable y dilo en fuentes.\n'
+    '- RIGOR: para tendencias compara contra el mismo periodo del ano '
+    'anterior (interanual, no solo secuencial); si una metrica esta '
+    'sesgada por pocos valores extremos trae ademas un corte por '
+    'categoria que lo muestre; totales y promedios traen mejor juntos '
+    'que solos cuando la dispersion importa.\n'
     '- fuentes: nombres legibles de datasets e indicadores usados.'
 )
 
@@ -1186,6 +1194,11 @@ SUPERSET_PROSA_PROMPT = (
     '(hallazgo principal, comparacion, anomalia, limite del dato).\n'
     '- Si un resultado vino vacio o con error, dilo sin disimular.\n'
     '- notas: cautelas concretas (corte temporal, cobertura, filtros).\n'
+    '- RIGOR: reporta la magnitud del cambio (diferencia y %), no solo '
+    '"subio/bajo"; en series con estacionalidad compara interanual; '
+    'solo llama anomalia a lo que se aleja claramente del patron; si la '
+    'relacion puede ser correlacion sin causalidad, dilo; si la serie es '
+    'corta o le falta el ultimo periodo, senala el limite.\n'
     '- Tono de analista institucional; sin relleno ni generalidades.'
 )
 

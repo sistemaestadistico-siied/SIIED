@@ -18,7 +18,7 @@ const LOGO_SIIED = IMG + 'unnamed.png';
 const LOGO_PLAN = IMG + 'planeaci%C3%B3n.png';
 
 const NIVELES = [
-    { id: 'arena', icon: '⚔️', desc: 'Combate puro: sobrevive 3 oleadas en el arena de prueba del SIIED.' },
+    { id: 'arena', icon: '🧹', desc: 'Depuración pura: limpia 3 lotes de ruido en el arena de prueba del SIIED.' },
     { id: 'barrio', icon: '🌃', desc: 'Cali de noche: recupera los paquetes de datos y llévalos al Kiosco SIIED.' },
     { id: 'torres', icon: '🗼', desc: 'Atardecer en el Parque de Barras: escala las torres y activa 4 antenas.' },
     { id: 'pila', icon: '🗂️', desc: 'La Pila: clasifica los chontaduros por color en la torre de su serie.' },
@@ -160,7 +160,7 @@ function pantallaMenu() {
       <div class="niveles">${cards}</div>
       ${htmlAjustes(a)}
       <div class="ctrl" style="margin-top:10px"><b>WASD</b> mover · <b>Shift</b> correr · <b>C/Ctrl</b> agacharse · <b>Espacio</b> saltar<br>
-      <b>Clic izq.</b> disparar · <b>Clic der.</b> apuntar · <b>R</b> recargar · <b>F</b> inspeccionar · <b>E</b> interactuar · <b>Esc</b> pausa</div>
+      <b>Clic izq.</b> emitir pulso · <b>Clic der.</b> estabilizar · <b>R</b> recalibrar · <b>F</b> inspeccionar · <b>E</b> interactuar · <b>Esc</b> pausa</div>
       <div class="ctrl dim">Progreso guardado en este navegador · sin conexión al servidor</div>
       ${pie()}
     </div>`);
@@ -188,11 +188,11 @@ function pantallaBriefing(id, campIdx = -1) {
       <div class="objd">${desc}</div>
       ${et ? `<div class="campnota">▸ ${et.nota}</div>` : ''}
       <div class="datos">
-        <span>🔫 Lector DT-7 · 30 rondas</span>
-        <span>⚠ Hostiles simulados activos</span>
+        <span>� Escáner DT-7 · 30 pulsos</span>
+        <span>⚠ Registros de ruido activos</span>
         <span>🎯 ${DIFS[dif]}</span>
       </div>
-      <button class="btn" id="bgo">DESPLEGAR ▸</button>
+      <button class="btn" id="bgo">INICIAR ▸</button>
       <button class="btn ghost" id="bback">◂ MENÚ</button>
       ${pie()}
     </div>`);
@@ -241,14 +241,14 @@ function pantallaFin(ok, st = {}) {
     }
     const stats = `
       <div class="stat"><div class="v">${Math.floor(st.t / 60)}:${String(st.t % 60).padStart(2, '0')}</div><div class="k">TIEMPO</div></div>
-      <div class="stat"><div class="v">${st.k}</div><div class="k">BAJAS</div></div>
+      <div class="stat"><div class="v">${st.k}</div><div class="k">DEPURADOS</div></div>
       <div class="stat"><div class="v">${st.acc}%</div><div class="k">PRECISIÓN</div></div>
-      <div class="stat"><div class="v">${st.hs}</div><div class="k">HEADSHOTS</div></div>
+      <div class="stat"><div class="v">${st.hs}</div><div class="k">PULSOS PRECISOS</div></div>
       <div class="stat"><div class="v">${st.pts}</div><div class="k">PUNTOS</div></div>`;
     const o = overlay(`
     <div class="card fin ${ok ? 'ok' : 'ko'}">
       ${marca()}
-      <h2>${ok ? 'MISIÓN CUMPLIDA' : 'MISIÓN FALLIDA'}</h2>
+      <h2>${ok ? 'MISIÓN CUMPLIDA' : 'MISIÓN NO COMPLETADA'}</h2>
       <div class="objmini">${mision?.titulo || ''}</div>
       ${ok ? `<div class="grade">${grado(st.acc / 100, st.t, st.k)}</div>` : '<div class="big">✕</div>'}
       <div class="stats">${stats}</div>
@@ -275,8 +275,8 @@ function pantallaCampanaFin() {
       ${marca()}
       <h2>OPERACIÓN CERRADA</h2>
       <div class="objmini">Las 8 etapas del ciclo estadístico completadas</div>
-      <div class="grade">ICED ${ices}</div>
-      <div class="objd" style="text-align:center">Índice de Capacidad Estadística simulado · ${pts} puntos de operación</div>
+      <div class="grade">ÍNDICE ${ices}</div>
+      <div class="objd" style="text-align:center">Índice de capacidad estadística simulado · ${pts} puntos de operación</div>
       <div class="camptrack wrap">${etapas}</div>
       <button class="btn" id="breset">↺ NUEVA OPERACIÓN</button>
       <button class="btn ghost" id="bmenu">MENÚ</button>
@@ -307,9 +307,9 @@ function iniciarMision(id, campIdx = -1) {
         hud.hitmark(d.cabeza, d.mato);
         if (d.mato) {
             punt(d.cabeza ? 150 : 100);
-            hud.kill('TÚ', d.b?.nombre || 'Hostil', d.cabeza);
+            hud.depurado(d.b?.nombre || 'Registro ruido', d.cabeza);
             if (d.cabeza) e.sfx.head();
-        } else if (d.cabeza) { punt(15, 'headshot'); e.sfx.head(); }
+        } else if (d.cabeza) { punt(15, 'pulso preciso'); e.sfx.head(); }
         else e.sfx.hit();
     });
     const ctx = { spec, dif };
@@ -366,7 +366,7 @@ e.on('danio', (n, desde, hp) => { hud.hp(hp); hud.danio(desde); });
 e.on('hp', v => hud.hp(v));
 e.on('muerte', () => { e.sfx.death(); hud.bandera('SEÑAL PERDIDA', 'REINICIALIZANDO'); finMision(false); });
 e.on('mision_ok', () => { punt(200); finMision(true); });
-e.on('mision_fail', m => { hud.bandera('MISIÓN FALLIDA', m || ''); finMision(false); });
+e.on('mision_fail', m => { hud.bandera('MISIÓN NO COMPLETADA', m || ''); finMision(false); });
 e.on('msg', t => hud.msg(t));
 e.on('avisto', () => e.sfx.alert());
 e.on('caida', () => { if (e.jugador.vivo) { e.jugador.pos.set(...e.mapa.spawn); e.jugador.vy = 0; e.daniar(15); } });

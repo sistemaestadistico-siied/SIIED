@@ -165,16 +165,6 @@ def reportes_dashboard(request):
                         if has_map:
                             ind_con_mapa += 1
                             
-                        lista_indicadores.append({
-                            'id': ind.id,
-                            'nombre': ind.nombre,
-                            'codigo': ind.codigo_indicador,
-                            'tiene_datos': has_data,
-                            'fecha_min': ind.fecha_min,
-                            'fecha_max': ind.fecha_max,
-                            'total_datos': ind.total_datos_count,
-                            'porcentaje_metadatos': porcentaje_metadatos,
-                        })
                     
                     subtemas_stats.append({
                         'nombre': subtema.nombre,
@@ -185,7 +175,6 @@ def reportes_dashboard(request):
                         'con_mapa': ind_con_mapa,
                         'porcentaje_datos': round((ind_con_datos / total_ind_subtema * 100), 1),
                         'promedio_metadatos': round((suma_completitud_metadatos / total_ind_subtema), 1),
-                        'indicadores': lista_indicadores  # Agregamos la lista detallada
                     })
             
             # Totales del tema
@@ -349,14 +338,70 @@ def reportes_dashboard(request):
 # =============================================================================
 
 @consultor_reportes_required
+def reportes_subtema_indicadores(request, dominio_slug, tema_slug, subtema_slug):
+    """Fragmento lazy-load: tabla de indicadores de un subtema del acordeón.
+
+    El dashboard renderiza dominios/temas/subtemas con stats; las filas de
+    cada subtema se cargan al expandir (evita payloads de MBs).
+    """
+    from django.db.models import Count, Min, Max
+    from .models import MenuDominio, MenuTema, MenuSubtema
+
+    dominio = get_object_or_404(MenuDominio, slug__iexact=dominio_slug)
+    tema = get_object_or_404(MenuTema, slug__iexact=tema_slug,
+                             dominio=dominio, activo=True)
+    subtema = get_object_or_404(MenuSubtema, slug__iexact=subtema_slug,
+                                tema=tema, activo=True)
+
+    indicadores_subtema = Indicador.objects.filter(
+        subtema=subtema, activo=True
+    ).annotate(
+        fecha_min=Min('datos__fecha_dato'),
+        fecha_max=Max('datos__fecha_dato'),
+        total_datos_count=Count('datos'),
+    ).prefetch_related(
+        'dominios_desagregacion_tematica',
+        'dominios_desagregacion_geografica',
+        'subtemas_adicionales',
+    ).order_by('orden', 'nombre')
+
+    filas = [{
+        'id': ind.id,
+        'codigo': ind.codigo_indicador,
+        'nombre': ind.nombre,
+        'tiene_datos': ind.total_datos_count > 0,
+        'fecha_min': ind.fecha_min,
+        'fecha_max': ind.fecha_max,
+        'total_datos': ind.total_datos_count,
+        'porcentaje_metadatos': ind.porcentaje_completitud_metadatos(),
+    } for ind in indicadores_subtema]
+
+    return render(request, 'reportes/_subtema_indicadores.html', {
+        'indicadores': filas,
+        'dominio_slug': dominio_slug,
+        'tema_slug': tema_slug,
+        'subtema_slug': subtema_slug,
+    })
+
+
+@consultor_reportes_required
 def reportes_indicadores(request):
     """Vista para generar reportes de indicadores"""
+    from django.core.paginator import Paginator
     indicadores = Indicador.objects.filter(activo=True).order_by('codigo_indicador')
-    
+
+    q = request.GET.get('q', '').strip()
+    if q:
+        indicadores = indicadores.filter(nombre__icontains=q) | indicadores.filter(
+            codigo_indicador__icontains=q)
+
+    page_obj = Paginator(indicadores, 25).get_page(request.GET.get('page'))
+
     context = {
-        'indicadores': indicadores,
+        'indicadores': page_obj,
+        'q': q,
     }
-    
+
     return render(request, 'reportes/reportes_indicadores.html', context)
 
 
@@ -500,12 +545,15 @@ def descargar_metadata_indicador(request, indicador_id=None):
 @consultor_reportes_required
 def reportes_conjuntos_datos(request):
     """Vista para generar reportes de conjunto_datos"""
+    from django.core.paginator import Paginator
     conjunto_datos_list = ConjuntoDatos.objects.all().order_by('-fecha_carga')
-    
+
+    page_obj = Paginator(conjunto_datos_list, 25).get_page(request.GET.get('page'))
+
     context = {
-        'conjunto_datos_list': conjunto_datos_list,
+        'conjunto_datos_list': page_obj,
     }
-    
+
     return render(request, 'reportes/reportes_conjuntos_datos.html', context)
 
 

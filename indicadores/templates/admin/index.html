@@ -11,10 +11,11 @@
    ================================================================ */
 
 :root {
-  /* Colores Principales — cyan SIIED */
-  --primary: #0891b2;
-  --primary-light: #22d3ee;
-  --primary- #155e75;
+  /* Colores Principales — azul SIIED */
+  --primary: #1a5b9e;
+  --primary-light: #4a8bc2;
+  --primary-dark: #123e6e;
+  --primary-soft: rgba(26, 91, 158, 0.08);
   
   /* Estados */
   --success: #10b981;
@@ -149,7 +150,7 @@
   text-decoration: none;
 }
 
-.btn-primary { background: rgba(8, 145, 178, 0.1); border-color: rgba(8, 145, 178, 0.3); color: var(--primary); }
+.btn-primary { background: rgba(26, 91, 158, 0.1); border-color: rgba(26, 91, 158, 0.3); color: var(--primary); }
 .btn-primary:hover { background: var(--primary); color: white; }
 
 .btn-success { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.3); color: var(--success); }
@@ -428,6 +429,55 @@
 .indicador-card .hierarchy-icon { background: linear-gradient(135deg, #ef4444, #dc2626); }
 .dato-card .hierarchy-icon { background: linear-gradient(135deg, #06b6d4, #0891b2); }
 
+/* Pipeline del ciclo de vida del dato */
+.pipeline-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  background: var(--admin-panel);
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  padding: 0.75rem 1.25rem;
+  margin-bottom: 2rem;
+}
+.pipeline-mission {
+  font-size: 0.8rem;
+  color: var(--admin-muted);
+  margin-right: auto;
+  padding-right: 1rem;
+}
+.pipeline-stage a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--admin-text);
+  background: var(--primary-soft);
+  border: 1px solid rgba(26, 91, 158, 0.25);
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.pipeline-stage a:hover {
+  transform: translateY(-1px);
+  background: var(--primary);
+  color: #fff;
+}
+.pipeline-stage a i { color: var(--primary); }
+.pipeline-stage a:hover i { color: #fff; }
+.pipeline-sep {
+  color: var(--admin-muted);
+  font-size: 0.7rem;
+}
+@media (max-width: 900px) {
+  .pipeline-strip { flex-direction: column; align-items: stretch; }
+  .pipeline-sep { transform: rotate(90deg); align-self: center; }
+  .pipeline-mission { margin-bottom: 0.5rem; }
+}
+
 .hierarchy-card h4 {
   margin: 0 0 0.5rem 0;
   font-size: 1.25rem;
@@ -696,56 +746,6 @@
 
 {% block content %}
 <div class="admin-dashboard">
-  <!-- Recent Actions Section at Top -->
-  {% if recent_actions %}
-  <div class="app-card recent-actions-card section-recent">
-    <div class="app-card-header">
-      <div class="app-icon" style="background: rgba(100, 116, 139, 0.1); color: var(--slate-500);">
-        <i class="fas fa-history"></i>
-      </div>
-      <div style="flex-grow: 1;">
-        <h3 class="app-card-title">{% translate 'Recent actions' %}</h3>
-        <div class="text-sm" style="color: var(--admin-muted);">
-          <a href="{% url 'admin:admin_logentry_changelist' %}" class="hover:text-primary hover:underline">
-            <i class="fas fa-external-link-alt mr-1"></i> {% translate 'View all activity' %}
-          </a>
-        </div>
-      </div>
-    </div>
-    <div class="app-card-body">
-      <div class="action-list">
-        {% for log_entry in recent_actions %}
-        <div class="action-item">
-          <div class="action-icon">
-            {% if log_entry.is_addition %}
-              <i class="fas fa-plus-circle text-success"></i>
-            {% elif log_entry.is_change %}
-              <i class="fas fa-edit text-warning"></i>
-            {% elif log_entry.is_deletion %}
-              <i class="fas fa-trash-alt text-danger"></i>
-            {% endif %}
-          </div>
-          <div class="action-content">
-            <div>
-              {% if log_entry.is_deletion or not log_entry.get_admin_url %}
-                {{ log_entry.object_repr }}
-              {% else %}
-                <a href="{{ log_entry.get_admin_url }}" class="text-primary">{{ log_entry.object_repr }}</a>
-              {% endif %}
-              <span class="text-muted">{{ log_entry.content_type.name|capfirst }}</span>
-            </div>
-            <div class="text-muted small">
-              <i class="fas fa-user"></i> {{ log_entry.user.get_username }}
-              <span class="mx-2">•</span>
-              <i class="far fa-clock"></i> {{ log_entry.action_time|timesince }} {% translate 'ago' %}
-            </div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-  {% endif %}
 
   <!-- ================================================================ -->
   <!-- FLUJO DELEGADO / VALIDACIÓN: Métricas en tiempo real           -->
@@ -1509,7 +1509,7 @@
   <div class="config-section section-talleres" style="margin-top: 2rem;">
     <h2 class="section-title-unified">
       <i class="fas fa-users"></i>
-      � Taller de Gestión de Datos Institucionales 2026
+      Taller de Gestión de Datos Institucionales 2026
     </h2>
     <div class="config-grid">
       <div class="config-group-unified config-group-success">
@@ -1994,6 +1994,57 @@
         </div>
       </div>
       
+  <!-- Actividad reciente (auditoría) — al final del centro de operaciones -->
+  {% if recent_actions %}
+  <div class="app-card recent-actions-card section-recent">
+    <div class="app-card-header">
+      <div class="app-icon" style="background: rgba(100, 116, 139, 0.1); color: var(--slate-500);">
+        <i class="fas fa-history"></i>
+      </div>
+      <div style="flex-grow: 1;">
+        <h3 class="app-card-title">{% translate 'Recent actions' %}</h3>
+        <div class="text-sm" style="color: var(--admin-muted);">
+          <a href="{% url 'admin:admin_logentry_changelist' %}" class="hover:text-primary hover:underline">
+            <i class="fas fa-external-link-alt mr-1"></i> {% translate 'View all activity' %}
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="app-card-body">
+      <div class="action-list">
+        {% for log_entry in recent_actions %}
+        <div class="action-item">
+          <div class="action-icon">
+            {% if log_entry.is_addition %}
+              <i class="fas fa-plus-circle text-success"></i>
+            {% elif log_entry.is_change %}
+              <i class="fas fa-edit text-warning"></i>
+            {% elif log_entry.is_deletion %}
+              <i class="fas fa-trash-alt text-danger"></i>
+            {% endif %}
+          </div>
+          <div class="action-content">
+            <div>
+              {% if log_entry.is_deletion or not log_entry.get_admin_url %}
+                {{ log_entry.object_repr }}
+              {% else %}
+                <a href="{{ log_entry.get_admin_url }}" class="text-primary">{{ log_entry.object_repr }}</a>
+              {% endif %}
+              <span class="text-muted">{{ log_entry.content_type.name|capfirst }}</span>
+            </div>
+            <div class="text-muted small">
+              <i class="fas fa-user"></i> {{ log_entry.user.get_username }}
+              <span class="mx-2">•</span>
+              <i class="far fa-clock"></i> {{ log_entry.action_time|timesince }} {% translate 'ago' %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <!-- System Administration -->
   {% if app_list %}
     {% for app in app_list %}

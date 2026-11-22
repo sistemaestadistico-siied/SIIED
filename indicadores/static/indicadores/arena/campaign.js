@@ -29,7 +29,7 @@ export const ETAPAS = [
         id: 'recoleccion', mapa: 'barrio', mision: 'recoleccion', icon: '🌃',
         etapa: 'Recolección / Acopio',
         breve: 'Día de campo: recupera los paquetes de datos y entrégalos en el Kiosco SIIED.',
-        lore: 'Los informantes repartieron los paquetes de datos por todo el barrio. Recógelos y regrésalos al punto de acopio — el ruido de los datos crudos atrae hostiles.',
+        lore: 'Los informantes repartieron los paquetes de datos por todo el barrio. Recógelos y regrésalos al punto de acopio — el ruido de los datos crudos atrae registros corruptos.',
         nota: 'Puedes cargar varios paquetes y entregarlos de una vez en el Kiosco.',
     },
     {
@@ -37,7 +37,7 @@ export const ETAPAS = [
         etapa: 'Procesamiento',
         breve: 'Depura el acervo: elimina NULLs y duplicados. Los registros válidos son intocables.',
         lore: 'Los datos crudos siempre traen ruido: valores nulos, duplicados, formatos rotos. En el patio de normalización toca depurar a mano — pero ojo: los REGISTROS VÁLIDOS (verde) son intocables. Eliminar tres y la operación queda degradada.',
-        nota: 'ROJO = ruido, se elimina. VERDE = registro válido, huye de ti. 3 errores = misión fallida.',
+        nota: 'ROJO = ruido, se elimina. VERDE = registro válido, huye de ti. 3 errores = misión no completada.',
     },
     {
         id: 'analisis', mapa: 'pila', mision: 'analisis', icon: '🗂️',
@@ -54,10 +54,10 @@ export const ETAPAS = [
         nota: 'Los canales se publican en orden: sigue el marcador activo.',
     },
     {
-        id: 'evaluacion', mapa: 'arena', mision: 'evaluacion', icon: '⚔️',
+        id: 'evaluacion', mapa: 'arena', mision: 'evaluacion', icon: '🔍',
         etapa: 'Evaluación',
-        breve: 'Resiste la revisión externa: 4 oleadas y el jefe final, EL AUDITOR.',
-        lore: 'Última etapa: el equipo de evaluación examina la operación completa. Cuatro oleadas de revisión — y al final viene EL AUDITOR en persona. Sobrevive para cerrar el ciclo.',
-        nota: 'El Auditor es más grande, más resistente y dispara más certero.',
+        breve: 'Supera la revisión externa: 4 lotes de hallazgos y el HALLAZGO CRÍTICO.',
+        lore: 'Última etapa: el equipo de evaluación examina la operación completa. Cuatro lotes de hallazgos — y al final viene el HALLAZGO CRÍTICO. Resuélvelo todo para cerrar el ciclo.',
+        nota: 'El Hallazgo Crítico es más grande, más resistente y más persistente.',
     },
 ];

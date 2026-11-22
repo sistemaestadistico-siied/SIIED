@@ -16,34 +16,48 @@
     details > summary::-webkit-details-marker { display: none; }
     details > summary::marker { content: none; }
 
-    /* Las clases .hcard, .hcyan, .hcard-ico, .hcard-cta, .hcard-img
-       y .acc-* vienen de siied_theme.css (sistema compartido).
-       Aqui solo queda lo especifico del home. */
+    /* ---------- Plegable del home: herramientas + catálogo ---------- */
+    .home-fold { border-top: 1px solid var(--siied-border); }
+    .home-fold .fold-bar { list-style: none; cursor: pointer; }
+    .home-fold .fold-cue {
+        display: inline-flex; align-items: center; gap: .5rem;
+        padding: .55rem 1.15rem; border-radius: 999px;
+        border: 1px solid var(--siied-border); color: var(--siied-blue);
+        font-size: .8rem; font-weight: 650; white-space: nowrap;
+        transition: background .18s ease, border-color .18s ease;
+    }
+    .home-fold .fold-cue i { transition: transform .18s ease; }
+    .home-fold .fold-bar:hover .fold-cue {
+        background: var(--siied-blue-soft); border-color: var(--siied-blue);
+    }
+    .home-fold[open] .fold-cue i { transform: rotate(180deg); }
+    .home-fold .w-close { display: none; }
+    .home-fold[open] .w-close { display: inline; }
+    .home-fold[open] .w-open { display: none; }
 
     /* ---------- Swiper: bullets con texto (indicadores + noticias) ---------- */
     .indicadores-pagination .swiper-pagination-bullet,
     .noticias-pagination .swiper-pagination-bullet {
-        background: #f1f5f9;
-        border: 1px solid #e2e8f0;
-        color: #475569;
+        background: #ffffff;
+        border: 1px solid var(--siied-border-strong, #d4cdbd);
+        color: #50606e;
         width: auto; height: auto;
         border-radius: 9999px;
         padding: 7px 15px;
         margin: 0 5px !important;
         font-size: 13px; font-weight: 600;
         opacity: 1;
-        transition: color .25s ease, background-color .25s ease, border-color .25s ease, outline-color .25s ease, opacity .25s ease, box-shadow .25s ease, transform .25s ease, fill .25s ease, stroke .25s ease;
+        transition: color 180ms cubic-bezier(0.23,1,0.32,1), background-color 180ms cubic-bezier(0.23,1,0.32,1), border-color 180ms cubic-bezier(0.23,1,0.32,1);
     }
     .indicadores-pagination .swiper-pagination-bullet-active,
     .noticias-pagination .swiper-pagination-bullet-active {
-        background: #a3e635;
-        border-color: #84cc16;
-        color: #1a2e05;
-        box-shadow: 0 4px 12px rgba(163, 230, 53, .35);
+        background: var(--siied-blue, #1a5b9e);
+        border-color: var(--siied-blue, #1a5b9e);
+        color: #fff;
     }
     .indicadores-pagination .swiper-pagination-bullet:hover,
     .noticias-pagination .swiper-pagination-bullet:hover {
-        background: #ecfccb; color: #365314;
+        border-color: var(--siied-blue, #1a5b9e); color: var(--siied-blue, #1a5b9e);
     }
     .swiper-pagination { position: relative; padding: 12px 0; background: transparent; }
     .swiper-pagination::before, .swiper-pagination::after { display: none; }
@@ -60,44 +74,35 @@
         }
     }
 
-    /* ---------- Indicadores: reticula de datos + sparkline + entrada ---------- */
-    .indicadores-swiper .swiper-slide {
-        position: relative;
-        background-image: radial-gradient(circle, rgba(15, 23, 42, .055) 1px, transparent 1.4px);
-        background-size: 22px 22px;
-    }
-    .indicadores-swiper .slide-lime  { --acc: #4d7c0f; }
-    .indicadores-swiper .slide-cyan  { --acc: #0e7490; }
-    .indicadores-swiper .slide-amber { --acc: #b45309; }
-    .indicadores-swiper .slide-rose  { --acc: #be123c; }
+    /* ---------- Indicadores: sparkline de entrada (una vez) ---------- */
+    .indicadores-swiper .slide-lime  { --acc: #3f7d0f; }
+    .indicadores-swiper .slide-cyan  { --acc: #0e6e6e; }
+    .indicadores-swiper .slide-amber { --acc: #9a5a10; }
+    .indicadores-swiper .slide-rose  { --acc: #a3133a; }
 
     .ind-spark {
         position: absolute; right: 2rem; top: 1.4rem;
-        width: 190px; height: 78px; opacity: .22; pointer-events: none;
+        width: 190px; height: 78px; opacity: .2; pointer-events: none;
     }
     .ind-spark-line { stroke-dasharray: 420; stroke-dashoffset: 420; }
     .ind-spark-dot  { opacity: 0; }
-    .swiper-slide-active .ind-spark-line { animation: sparkDraw 1.7s ease .25s forwards; }
-    .swiper-slide-active .ind-spark-dot  { animation: sparkDot .6s ease 1.85s forwards, sparkPulse 2.2s ease-in-out 2.4s infinite; }
+    .swiper-slide-active .ind-spark-line { animation: sparkDraw 1.7s cubic-bezier(0.23,1,0.32,1) .25s forwards; }
+    .swiper-slide-active .ind-spark-dot  { animation: sparkDot .6s ease 1.85s forwards; }
     @keyframes sparkDraw { to { stroke-dashoffset: 0; } }
     @keyframes sparkDot  { to { opacity: 1; } }
-    @keyframes sparkPulse { 50% { r: 8; } }
 
-    .indicadores-swiper .stat-card { position: relative; opacity: 0; transform: translateY(14px); }
+    /* Entrada de las tarjetas de cifras al activar el slide (una vez, no en loop) */
+    .indicadores-swiper .stat-card { position: relative; opacity: 0; transform: translateY(12px); }
     .indicadores-swiper .stat-card::after {
         content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px;
         border-radius: 0 0 .75rem .75rem;
-        background: linear-gradient(90deg, var(--acc, #0e7490), transparent);
+        background: var(--acc, #1a5b9e);
         transform: scaleX(0); transform-origin: left;
     }
-    .swiper-slide-active .stat-card::after { animation: barIn .8s ease .55s forwards; }
+    .swiper-slide-active .stat-card::after { animation: barIn .7s cubic-bezier(0.23,1,0.32,1) .5s forwards; }
     @keyframes barIn { to { transform: scaleX(1); } }
 
-    .swiper-slide-active h3 .hcard-ico { animation: iconPop .55s cubic-bezier(.16,.84,.3,1) .05s both, iconPulse 2.6s ease-in-out 1s infinite; }
-    @keyframes iconPop { from { transform: scale(.5); opacity: 0; } }
-    @keyframes iconPulse { 50% { box-shadow: 0 0 0 9px transparent, 0 0 0 4px color-mix(in srgb, var(--acc) 18%, transparent); } }
-
-    .swiper-slide-active .stat-card { animation: statIn .55s cubic-bezier(.16,.84,.3,1) forwards; }
+    .swiper-slide-active .stat-card { animation: statIn .5s cubic-bezier(0.23,1,0.32,1) forwards; }
     .swiper-slide-active .stat-card:nth-child(1) { animation-delay: .05s; }
     .swiper-slide-active .stat-card:nth-child(2) { animation-delay: .11s; }
     .swiper-slide-active .stat-card:nth-child(3) { animation-delay: .17s; }
@@ -106,49 +111,120 @@
     .swiper-slide-active .stat-card:nth-child(6) { animation-delay: .35s; }
     @keyframes statIn { to { opacity: 1; transform: translateY(0); } }
 
-    /* ---------- Fondo unico: un solo degradado continuo ---------- */
-    .home-canvas {
-        background: linear-gradient(180deg,
-            #ffffff 0%,
-            #fdfef9 20%,
-            #fafdf5 38%,
-            #f8fbf7 52%,
-            #f4fbfa 66%,
-            #f0f9fc 82%,
-            #ebf6fb 100%);
+    /* ---------- Hero: tarjeta editorial + entrada unica ---------- */
+    .hero-card {
+        border: 1px solid var(--siied-border, #e6e1d5);
+        box-shadow: var(--siied-shadow-card);
     }
+    @media (prefers-reduced-motion: no-preference) {
+        .hero-card { animation: heroIn .6s cubic-bezier(0.23,1,0.32,1) both; }
+    }
+    @keyframes heroIn {
+        from { opacity: 0; transform: translateY(16px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .home-canvas { background: var(--siied-paper, #f7f6f2); }
 </style>
 
 <!-- Fondo continuo de toda la pagina: sin cortes entre secciones -->
 <div class="home-canvas">
 
 <!-- ============================================================
-     HERO — marca, doble CTA, accesos rapidos
+     HERO — periodico de datos: foto real de Cali + tarjeta editorial
      ============================================================ -->
-<section class="relative overflow-hidden">
-    <!-- Blobs decorativos cian/azul — armonizan con el logo SIIED -->
-    <div class="absolute -top-24 -right-24 w-96 h-96 bg-cyan-100/60 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-32 -left-24 w-96 h-96 bg-blue-100/50 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 w-[42rem] h-64 bg-lime-100/40 rounded-full blur-3xl pointer-events-none"></div>
+<section>
+    <!-- Banda fotografica real: la avenida con el MIO, desde el puente -->
+    <div class="relative h-[38vh] min-h-[240px] lg:h-[44vh] overflow-hidden">
+        <img src="{% static 'indicadores/images/slider1.jpg' %}"
+             alt="Avenida de Santiago de Cali con un bus del MIO, palmeras y taxis"
+             class="absolute inset-0 w-full h-full object-cover">
+        <div class="absolute inset-0"
+             style="background:linear-gradient(180deg, rgba(23,35,46,.35) 0%, rgba(23,35,46,0) 45%, var(--siied-paper,#f7f6f2) 98%)"></div>
+        <!-- Evidencia real en el espacio muerto de la foto: el producto
+             se demuestra, no se describe. Solo desktop. -->
+        {% if stats_portal %}
+        <div class="hidden lg:flex absolute top-6 right-8 items-center gap-4 bg-white/90 backdrop-blur rounded-full px-5 py-2.5 shadow-sm border border-white/60 text-sm">
+            <span class="font-bold" style="color:var(--siied-ink)">{{ stats_portal.indicadores }}</span>
+            <span class="text-xs" style="color:var(--siied-text-soft)">indicadores</span>
+            <span class="w-px h-4 bg-slate-300"></span>
+            <span class="font-bold" style="color:var(--siied-ink)">{{ stats_portal.conjuntos }}</span>
+            <span class="text-xs" style="color:var(--siied-text-soft)">conjuntos de datos</span>
+            <span class="w-px h-4 bg-slate-300"></span>
+            <span class="font-bold" style="color:var(--siied-ink)">{{ stats_portal.dominios }}</span>
+            <span class="text-xs" style="color:var(--siied-text-soft)">dominios</span>
+        </div>
+        {% endif %}
+    </div>
 
-    <div class="relative container mx-auto px-4 pt-12 pb-10 lg:pt-16 lg:pb-14">
-        <div class="flex flex-col items-center text-center">
-            <img src="{% static 'indicadores/images/unnamed.png' %}"
-                 alt="SIIED — lupa, guayacán y datos"
-                 class="h-40 lg:h-48 w-auto mb-6">
+    <div class="relative container mx-auto px-4 pb-4">
+        <div class="max-w-3xl mx-auto -mt-28 lg:-mt-36">
+            <div class="hero-card bg-white rounded-2xl p-7 md:p-9 text-center">
+                <!-- Logo oficial SIIED con protagonismo: el lockup institucional
+                     lleva el nombre en la tipografía vieja. El escudo de la
+                     Alcaldía ya está en el header, por eso la marca vive aquí. -->
+                <img src="{% static 'indicadores/images/siied-logo.png' %}"
+                     alt="SIIED — Sistema Integrado de Información Estadística Distrital"
+                     class="h-32 md:h-44 w-auto mb-6 mx-auto">
+                <span class="eyebrow inline-block">Estadística distrital abierta</span>
+                <h1 class="ptitle mt-1 text-3xl md:text-4xl">Los datos oficiales de Cali, en un solo lugar</h1>
+                <p class="mt-4 text-lg" style="color:var(--siied-text-soft)">
+                    Cifras de la ciudad verificadas y publicadas por la Alcaldía de
+                    Santiago de Cali: consulta, compara y descarga.
+                </p>
+                <div class="flex flex-wrap justify-center gap-3 mt-6">
+                    <a href="{% url 'indicadores:dominios' %}" class="sbtn sbtn-solid sbtn-lg">Explorar indicadores</a>
+                    <a href="{% url 'indicadores:chat' %}" class="sbtn sbtn-outline sbtn-lg">Preguntar a Don Datico</a>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-7 pt-6" style="border-top:1px solid var(--siied-border,#e6e1d5)">
+                    <div>
+                        <div class="stat-num" style="color:var(--siied-ink)">2,285,099</div>
+                        <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Población · DANE 2025</div>
+                    </div>
+                    <div>
+                        <div class="stat-num" style="color:var(--siied-ink)">89.29%</div>
+                        <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Cobertura escolar · MEN 2023</div>
+                    </div>
+                    <div>
+                        <div class="stat-num" style="color:var(--siied-ink)">23.6%</div>
+                        <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Pobreza monetaria · DANE 2023</div>
+                    </div>
+                </div>
+                <p class="mt-4 text-xs" style="color:var(--siied-text-soft)">
+                    Cifras destacadas de las fichas técnicas verificadas — fuente, periodo
+                    y tendencia completa en cada indicador.
+                </p>
+                <a href="#destacados" class="inline-flex items-center gap-1.5 mt-2 text-sm font-semibold" style="color:var(--siied-blue)">
+                    Cali en números, la selección completa <i class="fas fa-arrow-down text-xs"></i>
+                </a>
+            </div>
+        </div>
 
-            <h1 class="text-4xl lg:text-6xl font-extrabold text-slate-800 leading-tight max-w-4xl">
-                Sistema Integrado de Información
-                <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 to-sky-500">Estadística Distrital</span>
-            </h1>
-            <p class="mt-5 text-lg lg:text-xl text-slate-500 max-w-2xl">
-                Los datos oficiales de Santiago de Cali en un solo lugar:
-                consulta, compara, visualiza y lleva el tablero contigo.
-            </p>
+        <div class="flex flex-col items-center text-center mt-10">
 
-            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-100 text-cyan-800 text-xs font-semibold tracking-wide uppercase mt-5">
-                <i class="fas fa-seedling"></i> Estadística distrital abierta
-            </span>
+            <!-- Caminos por tarea: lo que el usuario viene a hacer,
+                 centrados bajo la tarjeta del héroe. -->
+            <div class="w-full max-w-4xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <a href="{% url 'indicadores:dominios' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                    <i class="fas fa-chart-line text-lg" style="color:var(--siied-blue)"></i>
+                    <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Consultar</div>
+                    <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Un indicador o tema de la ciudad</div>
+                </a>
+                <a href="{% url 'indicadores:visor_comparativo' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                    <i class="fas fa-chart-column text-lg" style="color:var(--siied-blue)"></i>
+                    <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Comparar</div>
+                    <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Indicadores lado a lado en tabla y gráfico</div>
+                </a>
+                <a href="{% url 'indicadores:conjuntos_datos_explorer' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                    <i class="fas fa-download text-lg" style="color:var(--siied-blue)"></i>
+                    <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Descargar</div>
+                    <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Datos para tu propio análisis</div>
+                </a>
+                <a href="{% url 'indicadores:laboratorio_home' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                    <i class="fas fa-table-columns text-lg" style="color:var(--siied-blue)"></i>
+                    <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Tableros</div>
+                    <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Genera tableros con IA sobre los datos</div>
+                </a>
+            </div>
 
             <!-- Quiénes somos — desplegable sutil -->
             <div class="w-full max-w-3xl mt-8 text-left">
@@ -222,12 +298,9 @@
                 </details>
             </div>
 
-            <!-- Accesos a los conjuntos de indicadores + catálogo de consulta -->
-            <div class="flex flex-wrap justify-center gap-3 mt-6">
-                <a href="{% url 'indicadores:dominios' %}"
-                   class="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-bold text-slate-700 hover:border-cyan-400 hover:text-cyan-800 transition-colors shadow-sm">
-                    <i class="fas fa-layer-group text-cyan-600"></i> Dominios temáticos
-                </a>
+            <!-- Acceso a otros conjuntos de indicadores (contenido, no tareas) -->
+            <div class="text-xs font-bold uppercase tracking-wider mt-10 mb-1" style="color:var(--siied-text-soft)">Otros conjuntos de indicadores</div>
+            <div class="flex flex-wrap justify-center gap-3 mt-3">
                 <a href="{% url 'indicadores:dominio_detalle' 'CEC' %}"
                    class="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-bold text-slate-700 hover:border-cyan-400 hover:text-cyan-800 transition-colors shadow-sm">
                     <i class="fas fa-city text-cyan-600"></i> Cali en Cifras
@@ -250,13 +323,32 @@
 </section>
 
 <!-- ============================================================
-     HERRAMIENTAS DE CONSULTA — zona cian, contigua al hero/logo
+     HERRAMIENTAS + CATÁLOGO + CONECTIVIDAD + INSTRUMENTOS
+     Bloque plegable: inicia cerrado, se despliega al clic
      ============================================================ -->
+<details class="home-fold">
+    <summary class="fold-bar">
+        <div class="container mx-auto px-4 py-7 flex items-center justify-between gap-4">
+            <div>
+                <span class="eyebrow">Consulta y análisis</span>
+                <p class="text-slate-600 text-sm md:text-base mt-1">
+                    Herramientas de consulta, conjuntos de indicadores, conectividad
+                    e instrumentos del sistema estadístico.
+                </p>
+            </div>
+            <span class="fold-cue">
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                <span class="w-open hidden sm:inline">Desplegar</span>
+                <span class="w-close hidden sm:inline">Plegar</span>
+            </span>
+        </div>
+    </summary>
+
 <section class="py-14">
     <div class="container mx-auto px-4">
         <div class="max-w-2xl mb-10">
-            <span class="inline-block px-3 py-1 rounded-full bg-cyan-100 text-cyan-800 text-xs font-bold uppercase tracking-wider mb-3">Consulta y análisis</span>
-            <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-800">Herramientas de consulta</h2>
+            <span class="eyebrow">Consulta y análisis</span>
+            <h2 class="sect-title">Herramientas de consulta</h2>
             <p class="text-slate-500 mt-2">El asistente Don Datico, el explorador de conjuntos de datos, el visor comparativo, el generador de tableros, el libro digital 3D y SIIED BI: consulta el SIIED a tu manera.</p>
         </div>
 
@@ -327,8 +419,8 @@
 <section class="py-14">
     <div class="container mx-auto px-4">
         <div class="max-w-2xl mb-10">
-            <span class="inline-block px-3 py-1 rounded-full bg-lime-100 text-lime-800 text-xs font-bold uppercase tracking-wider mb-3">Catálogo estadístico</span>
-            <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-800">Conjuntos de indicadores</h2>
+            <span class="eyebrow">Catálogo estadístico</span>
+            <h2 class="sect-title">Conjuntos de indicadores</h2>
             <p class="text-slate-500 mt-2">El histórico Cali en Cifras, el seguimiento distrital a los ODS y el catálogo completo por dominios temáticos.</p>
         </div>
 
@@ -366,8 +458,8 @@
 <section class="py-14">
     <div class="container mx-auto px-4">
         <div class="max-w-2xl mb-10">
-            <span class="inline-block px-3 py-1 rounded-full bg-cyan-100 text-cyan-800 text-xs font-bold uppercase tracking-wider mb-3">Conectividad</span>
-            <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-800">Conectividad y Acceso Abierto</h2>
+            <span class="eyebrow">Conectividad</span>
+            <h2 class="sect-title">Conectividad y acceso abierto</h2>
             <p class="text-slate-500 mt-2">API abierta, documentación y código abierto, servidor MCP y skill para tu IA: todos los canales de acceso.</p>
         </div>
 
@@ -409,8 +501,8 @@
 <section class="py-14">
     <div class="container mx-auto px-4">
         <div class="max-w-2xl mb-10">
-            <span class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-3">Ecosistema institucional</span>
-            <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-800">Instrumentos del sistema</h2>
+            <span class="eyebrow">Ecosistema institucional</span>
+            <h2 class="sect-title">Instrumentos del sistema</h2>
             <p class="text-slate-500 mt-2">Inventario de operaciones, ICED, hoja de vida estadística, taller de gestión de datos, satisfacción, calendario de difusión y catálogo de variables: la capacidad estadística del Distrito, medida y transparente.</p>
         </div>
 
@@ -468,15 +560,16 @@
         </div>
     </div>
 </section>
+</details>
 
 <!-- ============================================================
-     INDICADORES DESTACADOS — slider claro con acentos por tema
+     INDICADORES DESTACADOS — slider con acentos por tema
      ============================================================ -->
-<section class="py-14">
+<section id="destacados" class="py-14">
     <div class="container mx-auto px-4">
         <div class="text-center mb-10">
-            <span class="inline-block px-3 py-1 rounded-full bg-lime-100 text-lime-800 text-xs font-bold uppercase tracking-wider mb-3">Cali en números</span>
-            <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-800">Indicadores destacados</h2>
+            <span class="eyebrow">Cali en números</span>
+            <h2 class="sect-title">Indicadores destacados</h2>
             <p class="text-slate-500 mt-2">Cifras clave de demografía y población, educación y bienestar, economía y mercado laboral, y seguridad y convivencia.</p>
         </div>
 
@@ -664,8 +757,8 @@
                     </div>
                 </div>
 
-                <div class="swiper-button-next !text-lime-700"></div>
-                <div class="swiper-button-prev !text-lime-700"></div>
+                <div class="swiper-button-next !text-slate-500"></div>
+                <div class="swiper-button-prev !text-slate-500"></div>
                 <div class="indicadores-pagination flex justify-center gap-2 pb-4"></div>
             </div>
         </div>
@@ -761,7 +854,7 @@
                         <div class="lg:col-span-1 space-y-4">
                             {% if noticia.enlace_principal %}
                             <a href="{{ noticia.enlace_principal }}" target="_blank" rel="noopener"
-                               class="block bg-cyan-400 text-cyan-950 font-bold rounded-2xl p-4 text-center shadow-lg shadow-cyan-400/25 hover:-translate-y-1 transition-all duration-300">
+                               class="sbtn sbtn-solid w-full !rounded-2xl p-4 flex-col items-center justify-center text-center">
                                 <i class="fas fa-external-link-alt text-xl mb-2 block"></i>
                                 <span class="block text-base">{{ noticia.texto_enlace_principal }}</span>
                                 <span class="text-xs font-medium text-cyan-900/80 block mt-1">{{ noticia.subtitulo|default:"Más información" }}</span>
@@ -791,10 +884,10 @@
                 {% endfor %}
             </div>
 
-            <div class="noticias-button-next absolute top-1/2 right-2 -translate-y-1/2 z-10 w-10 h-10 bg-white/90 rounded-full shadow-md flex items-center justify-center text-cyan-700 hover:bg-cyan-50 transition-all cursor-pointer">
+            <div class="noticias-button-next absolute top-1/2 right-2 -translate-y-1/2 z-10 w-10 h-10 bg-white/90 rounded-full shadow-md flex items-center justify-center text-cyan-700 hover:bg-cyan-50 transition cursor-pointer">
                 <i class="fas fa-chevron-right"></i>
             </div>
-            <div class="noticias-button-prev absolute top-1/2 left-2 -translate-y-1/2 z-10 w-10 h-10 bg-white/90 rounded-full shadow-md flex items-center justify-center text-cyan-700 hover:bg-cyan-50 transition-all cursor-pointer">
+            <div class="noticias-button-prev absolute top-1/2 left-2 -translate-y-1/2 z-10 w-10 h-10 bg-white/90 rounded-full shadow-md flex items-center justify-center text-cyan-700 hover:bg-cyan-50 transition cursor-pointer">
                 <i class="fas fa-chevron-left"></i>
             </div>
             <div class="noticias-pagination flex justify-center gap-2 mt-4"></div>
@@ -811,8 +904,8 @@
 <section class="py-14">
     <div class="container mx-auto px-4">
         <div class="text-center mb-10">
-            <span class="inline-block px-3 py-1 rounded-full bg-cyan-100 text-cyan-800 text-xs font-bold uppercase tracking-wider mb-3">Agenda</span>
-            <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-800">Calendario de eventos</h2>
+            <span class="eyebrow">Agenda</span>
+            <h2 class="sect-title">Calendario de eventos</h2>
             <p class="text-slate-500 mt-2 max-w-2xl mx-auto">Próximos eventos y actividades del Sistema Integrado de Información Estadística Distrital.</p>
         </div>
 
@@ -824,8 +917,8 @@
                     <img src="{{ evento.imagen_url }}" alt="{{ evento.nombre }}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
                 </div>
                 {% else %}
-                <div class="h-20 bg-cyan-100 flex items-center justify-center">
-                    <i class="fas fa-calendar-check text-3xl text-cyan-600"></i>
+                <div class="h-20 acc-sky flex items-center justify-center">
+                    <i class="fas fa-calendar-check text-3xl"></i>
                 </div>
                 {% endif %}
 

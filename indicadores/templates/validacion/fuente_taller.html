@@ -3,7 +3,7 @@
 {% block title %}Revisar fuente — Validación a Gold{% endblock %}
 
 {% block validacion_content %}
-<a href="{% url 'indicadores:validacion_fuentes_taller' %}" class="text-xs text-slate-500 hover:text-emerald-700">← Cola de fuentes del taller</a>
+<a href="{% url 'indicadores:validacion_fuentes_taller' %}" class="text-xs text-slate-500 hover:text-emerald-800">← Cola de fuentes del taller</a>
 
 <div class="flex flex-wrap items-start justify-between gap-4 mt-3 mb-6">
     <div>
@@ -29,7 +29,7 @@
                 {% for c in checklist %}
                 <li class="flex items-center gap-3 text-xs">
                     <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold
-                        {% if c.ok %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-400{% endif %}">
+                        {% if c.ok %}bg-emerald-50 text-emerald-800{% else %}bg-slate-100 text-slate-400{% endif %}">
                         {% if c.ok %}✓{% else %}·{% endif %}
                     </span>
                     <span class="{% if c.ok %}text-slate-700{% else %}text-slate-400{% endif %}">{{ c.label }}</span>
@@ -85,15 +85,15 @@
 
     <!-- Decisión -->
     <div class="space-y-6">
-        <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-5">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-4">Decisión de validación</h3>
+        <div class="bg-white rounded-2xl border border-green-100 shadow-sm p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-4">Decisión de validación</h3>
             <form method="post" action="{% url 'indicadores:validacion_fuente_decidir' fuente.pk %}"
                   onsubmit="return confirm('¿Aprobar a capa gold? Se publicará como base del catálogo.');">
                 {% csrf_token %}
                 <input type="hidden" name="decision" value="aprobar">
                 <label class="flex items-start gap-2 text-xs text-slate-700 mb-3">
                     <input type="checkbox" name="crear_operacion" value="si" id="chkOp"
-                           class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                           class="mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500"
                            onchange="document.getElementById('selOp').classList.toggle('hidden', !this.checked)">
                     Es registro administrativo o censo → formalizar <b>operación estadística</b> (metadata DDI)
                 </label>
@@ -103,7 +103,7 @@
                         <option value="censo">Censo</option>
                     </select>
                 </div>
-                <button type="submit" class="w-full px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wide rounded-lg transition-colors">
+                <button type="submit" class="w-full px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wide rounded-lg transition-colors">
                     ✓ Aprobar a capa gold
                 </button>
             </form>
@@ -123,10 +123,10 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
             <h3 class="text-xs font-bold uppercase tracking-wider text-fuchsia-700 mb-3">Seguridad F3</h3>
             <div class="grid grid-cols-4 gap-2 text-center">
-                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Conf.</p><p class="text-xs font-bold {% if seguridad.confidencialidad == 'rojo' %}text-red-600{% elif seguridad.confidencialidad == 'amarillo' %}text-amber-600{% else %}text-emerald-600{% endif %}">{{ seguridad.confidencialidad|default:'—' }}</p></div>
-                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Int.</p><p class="text-xs font-bold {% if seguridad.integridad == 'rojo' %}text-red-600{% elif seguridad.integridad == 'amarillo' %}text-amber-600{% else %}text-emerald-600{% endif %}">{{ seguridad.integridad|default:'—' }}</p></div>
-                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Disp.</p><p class="text-xs font-bold {% if seguridad.disponibilidad == 'rojo' %}text-red-600{% elif seguridad.disponibilidad == 'amarillo' %}text-amber-600{% else %}text-emerald-600{% endif %}">{{ seguridad.disponibilidad|default:'—' }}</p></div>
-                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Crit.</p><p class="text-xs font-bold {% if seguridad.criticidad == 'rojo' %}text-red-600{% elif seguridad.criticidad == 'amarillo' %}text-amber-600{% else %}text-emerald-600{% endif %}">{{ seguridad.criticidad|default:'—' }}</p></div>
+                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Conf.</p><p class="text-xs font-bold {% if seguridad.confidencialidad == 'rojo' %}text-red-600{% elif seguridad.confidencialidad == 'amarillo' %}text-amber-600{% else %}text-emerald-700{% endif %}">{{ seguridad.confidencialidad|default:'—' }}</p></div>
+                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Int.</p><p class="text-xs font-bold {% if seguridad.integridad == 'rojo' %}text-red-600{% elif seguridad.integridad == 'amarillo' %}text-amber-600{% else %}text-emerald-700{% endif %}">{{ seguridad.integridad|default:'—' }}</p></div>
+                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Disp.</p><p class="text-xs font-bold {% if seguridad.disponibilidad == 'rojo' %}text-red-600{% elif seguridad.disponibilidad == 'amarillo' %}text-amber-600{% else %}text-emerald-700{% endif %}">{{ seguridad.disponibilidad|default:'—' }}</p></div>
+                <div><p class="text-[9px] font-bold text-slate-400 uppercase">Crit.</p><p class="text-xs font-bold {% if seguridad.criticidad == 'rojo' %}text-red-600{% elif seguridad.criticidad == 'amarillo' %}text-amber-600{% else %}text-emerald-700{% endif %}">{{ seguridad.criticidad|default:'—' }}</p></div>
             </div>
         </div>
         {% endif %}

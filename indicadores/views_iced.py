@@ -19,6 +19,7 @@ from django.contrib import messages
 from django.urls import reverse
 from django.utils import timezone
 from django.http import JsonResponse, QueryDict
+from django.db import transaction
 
 from formtools.wizard.views import SessionWizardView
 
@@ -265,6 +266,22 @@ class ICEDWizardView(SessionWizardView):
         self.storage.reset()
         paso = self.steps.first
         formulario_id = kwargs.get('formulario_id')
+        if not formulario_id:
+            # Entrar por "nuevo formulario" teniendo un borrador mostraba
+            # el wizard vacío y parecía que se habían borrado las
+            # respuestas (siguen en BD bajo otro formulario_id). Se
+            # retoma el borrador del equipo.
+            organismo = _get_user_organismo(request.user)
+            if organismo:
+                existente = ICEDFormulario.objects.filter(
+                    organismo=organismo,
+                    periodo=str(timezone.now().year),
+                    equipo=_get_user_equipo(request.user),
+                ).order_by('-fecha_actualizacion').first()
+                if existente:
+                    return redirect(
+                        'indicadores:iced_formulario_retomar',
+                        formulario_id=existente.pk)
         if formulario_id:
             try:
                 guardado = ICEDFormulario.objects.values_list(
@@ -757,7 +774,8 @@ class ICEDWizardView(SessionWizardView):
             'respuestas_d': {},
             'respuestas_e': {},
         }
-        
+        modulos_enviados = set()
+
         for form in form_list:
             step_name = getattr(form, 'step_name', None)
             if not step_name:
@@ -774,31 +792,39 @@ class ICEDWizardView(SessionWizardView):
                     respuestas_por_modulo[field_name][key] = float(value)
                 else:
                     respuestas_por_modulo[field_name][key] = value
-        
-        # Guardar cada módulo en su campo correspondiente
-        for field_name, respuestas in respuestas_por_modulo.items():
-            if respuestas:  # Solo guardar si hay datos
-                setattr(formulario, field_name, respuestas)
+            modulos_enviados.add(field_name)
 
-        # Corrección del validador SIIED sobre el consolidado: conserva
-        # su lugar en la cola (estado y fecha de envío del organismo);
-        # no se devuelve al organismo ni se re-notifica un envío nuevo.
-        edicion_siied = (
-            es_sistema and formulario_id
-            and formulario.estado in self.ESTADOS_EDITABLES_SIIED)
-        if not edicion_siied:
-            # Marcar como enviado
-            formulario.estado = 'enviado'
-            formulario.fecha_envio = timezone.now()
-            formulario.usuario_diligencia = self.request.user
-        formulario.paso_actual = 'completado'
-        formulario.save()
+        # Guardado + materialización en una sola transacción: si una
+        # materialización falla a mitad, no queda un formulario enviado
+        # con las tablas auxiliares parcialmente recreadas.
+        with transaction.atomic():
+            # Reescribir solo los módulos cuyos pasos participaron del
+            # wizard (los pasos saltados por condition_dict no tocan su
+            # JSON). Un módulo del wizard se reescribe aunque quede vacío:
+            # es la única vía para borrar respuestas antes diligenciadas.
+            for field_name, respuestas in respuestas_por_modulo.items():
+                if field_name in modulos_enviados:
+                    setattr(formulario, field_name, respuestas)
 
-        # Materializar registros de personas de contacto desde respuestas_a
-        self._materializar_personas_contacto(formulario)
-        
-        # Materializar registros de RRHH (P19) desde el JSON de respuestas_c
-        self._materializar_rrhh(formulario)
+            # Corrección del validador SIIED sobre el consolidado: conserva
+            # su lugar en la cola (estado y fecha de envío del organismo);
+            # no se devuelve al organismo ni se re-notifica un envío nuevo.
+            edicion_siied = (
+                es_sistema and formulario_id
+                and formulario.estado in self.ESTADOS_EDITABLES_SIIED)
+            if not edicion_siied:
+                # Marcar como enviado
+                formulario.estado = 'enviado'
+                formulario.fecha_envio = timezone.now()
+                formulario.usuario_diligencia = self.request.user
+            formulario.paso_actual = 'completado'
+            formulario.save()
+
+            # Materializar registros de personas de contacto desde respuestas_a
+            self._materializar_personas_contacto(formulario)
+
+            # Materializar registros de RRHH (P19) desde el JSON de respuestas_c
+            self._materializar_rrhh(formulario)
 
         if edicion_siied:
             messages.success(
@@ -1256,6 +1282,17 @@ def iced_guardar_parcial(request):
             }
         )
 
+    # Ventana de diligenciamiento cerrada: el autoguardado tampoco debe
+    # escribir respuestas fuera de plazo (mismo chequeo que done()).
+    from gestion.services.ventanas import ventana_abierta
+    estado_v = ventana_abierta(
+        'ficed', formulario.periodo, formulario.organismo)
+    if not estado_v.abierta:
+        return JsonResponse({
+            'error': estado_v.mensaje
+            or 'La ventana de diligenciamiento está cerrada.'
+        }, status=400)
+
     # Mapear paso a campo
     paso_campo = {
         'identificacion': 'respuestas_a',
@@ -1275,6 +1312,25 @@ def iced_guardar_parcial(request):
         # campo JSON; sobrescribir borraba las respuestas de los otros pasos
         # del módulo al guardar borrador (IC-03).
         existente = getattr(formulario, campo) or {}
+        # Campos declarados del paso que NO viajaron en el POST: un checkbox
+        # desmarcado, un radio sin selección o un multi-select vacío no
+        # generan clave en FormData. Sin borrarlos, el merge revivía la
+        # respuesta anterior y el campo reaparecía marcado al reabrir el
+        # borrador (respuesta "fantasma"). Se limpian las dos variantes de
+        # clave (con y sin prefijo de paso) solo para campos del equipo.
+        from .models_iced import ICEDPreguntaEquipo
+        form_cls = dict(ICED_WIZARD_FORMS).get(paso)
+        if form_cls:
+            equipo_f = formulario.equipo
+            for fname in form_cls.base_fields:
+                if (equipo_f
+                        and not ICEDPreguntaEquipo.campo_pertenece_a_equipo(
+                            fname, equipo_f)):
+                    continue
+                if f'{paso}-{fname}' in respuestas or fname in respuestas:
+                    continue
+                existente.pop(f'{paso}-{fname}', None)
+                existente.pop(fname, None)
         existente.update(respuestas)
         # Purgar claves de campos auxiliares display-only heredadas de
         # versiones anteriores (p.ej. p25_proyectos_bp_link guardaba el

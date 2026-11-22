@@ -4,23 +4,7 @@
     {% load static %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-    <!-- Mensaje de orientación para móviles -->
-    <style>
-        @media (max-width: 768px) and (orientation: portrait) {
-            .orientation-warning {
-                display: flex !important;
-            }
-            .main-content {
-                display: none !important;
-            }
-        }
-        @media (max-width: 768px) and (orientation: landscape) {
-            .orientation-warning {
-                display: none !important;
-            }
-        }
-    </style>
+
     <title>Visor comparativo de indicadores estadisticos del distrito de santiago de cali</title>
     <link rel="icon" href="{% static 'indicadores/images/logo_sin_fondo.png' %}">
     
@@ -32,19 +16,19 @@
                 extend: {
                     colors: {
                         primary: {
-                            50: '#ebf5ff',
-                            100: '#e1effe',
-                            200: '#c3ddfd',
-                            300: '#a4cafe',
-                            400: '#76a9fa',
-                            500: '#4299e1', /* Color institucional */
-                            600: '#3182ce',
-                            700: '#2b6cb0',
-                            800: '#2c5282',
-                            900: '#2a4365',
+                            50: '#f4f8fc',
+                            100: '#eaf1f8',
+                            200: '#cfe1f2',
+                            300: '#a9c9e6',
+                            400: '#6b9ccb',
+                            500: '#1a5b9e', /* Color institucional */
+                            600: '#0f4479',
+                            700: '#0d3a66',
+                            800: '#0a2e54',
+                            900: '#17232e',
                         },
                         gov: {
-                            100:'#3366CC',
+                            100:'#1a5b9e',
                         },
                     },
                     fontFamily: {
@@ -158,7 +142,7 @@
         </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
     
     <!-- WebDataRocks CSS (local) -->
     <link id="webdatarocks-theme-css" href="{% static 'indicadores/webdatarocks/theme/dark/webdatarocks.min.css' %}" rel="stylesheet"/>
@@ -177,13 +161,13 @@
             --lab-surface: #212121; /* base */
             --lab-card: #2a2a2a; /* panel ligeramente más claro que el fondo base */
             /* Ajuste de paleta al logo nuevo (cian) */
-            --lab-accent: #06b6d4; /* cyan-500 */
-            --lab-accent-2: #0891b2; /* cyan-600 para hover */
+            --lab-accent: #1a5b9e; /* cyan-500 */
+            --lab-accent-2: #0f4479; /* cyan-600 para hover */
             --lab-muted: #cbd5e1; /* slate-300 for higher contrast */
             --lab-text: #e5e7eb; /* slate-200 */
             --lab-grid-line: rgba(148,163,184,0.12);
             --lab-border: rgba(148,163,184,0.18);
-            --lab-chip: rgba(56,189,248,0.12);
+            --lab-chip: rgba(26,91,158,0.12);
             --lab-nav-bg: #212121;
             --lab-nav-text: #e5e7eb;
             --lab-header-bg: #212121;
@@ -192,21 +176,21 @@
         
         /* Light theme variables */
         [data-theme="light"] {
-            --lab-bg: #f7fafc !important; /* bg-slate-50 from base.html */
+            --lab-bg: #f7f6f2 !important; /* --siied-paper: coherente con el portal */
             --lab-surface: #ffffff !important; /* white backgrounds */
             --lab-card: #ffffff !important; /* white cards */
             /* Primary colors from base.html */
-            --lab-accent: #4299e1 !important; /* primary-500 */
-            --lab-accent-2: #3182ce !important; /* primary-600 */
+            --lab-accent: #1a5b9e !important; /* --siied-blue */
+            --lab-accent-2: #0f4479 !important; /* --siied-blue-h */
             --lab-muted: #4a5568 !important; /* slate-600 */
-            --lab-text: #2d3748 !important; /* slate-800 */
+            --lab-text: #17232e !important; /* --siied-ink */
             --lab-grid-line: rgba(203,213,224,0.5) !important;
             --lab-border: rgba(203,213,224,0.8) !important;
             --lab-chip: rgba(66,153,225,0.1) !important;
             --lab-nav-bg: #ffffff !important;
             --lab-nav-text: #4a5568 !important;
             --lab-header-bg: #ffffff !important;
-            --lab-footer-bg: linear-gradient(to right, #3182ce, #2b6cb0) !important; /* footer like base.html */
+            --lab-footer-bg: #0f4479 !important; /* azul institucional plano */
         }
         body {
             font-family: 'Inter', sans-serif;
@@ -229,7 +213,7 @@
             height: 2px;
             bottom: -4px;
             left: 0;
-            background-color: #4299e1;
+            background-color: #1a5b9e;
             transition: width 0.3s ease;
         }
         .nav-link:hover::after, .nav-link.active::after {
@@ -243,9 +227,10 @@
         }
         /* Hero banner (nuevo logo con título incluido) */
         .hero-banner { background-color: var(--lab-surface); border: none; transition: background-color 0.3s ease; }
-        .hero-banner img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-        /* Tamaño grande para el logo del banner */
-        .hero-banner .hero-logo { max-width: 640px; }
+        /* Logo del encabezado: tamaño real, sin el margin:auto/max-width
+           del banner antiguo que lo dejaba flotando en el centro. */
+        .hero-banner .hero-logo { width: 5rem; height: 5rem; object-fit: contain; }
+        @media (min-width: 768px) { .hero-banner .hero-logo { width: 6rem; height: 6rem; } }
         /* Contenedor principal: ocupa el ancho disponible hasta un máximo (coherente para todos los paneles) */
         main.container {
             width: 100%;
@@ -517,20 +502,7 @@
         }
     </style>
 </head>
-<body class="bg-slate-50 font-sans" data-theme="dark">
-    <!-- Mensaje de orientación para móviles -->
-    <div class="orientation-warning fixed inset-0 bg-slate-900 bg-opacity-95 z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-lg p-6 text-center max-w-sm mx-auto">
-            <div class="mb-4">
-                <svg class="w-16 h-16 mx-auto text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                </svg>
-            </div>
-            <h3 class="text-lg font-semibold text-slate-900 mb-2">Rota tu dispositivo</h3>
-            <p class="text-slate-600 text-sm">Para una mejor experiencia con las tablas dinámicas y gráficos comparativos, por favor gira tu dispositivo a orientación horizontal.</p>
-        </div>
-    </div>
-    
+<body class="bg-slate-50 font-sans" data-theme="light">
     <div class="main-content">
     <!-- Header adaptable al tema -->
 
@@ -568,11 +540,12 @@
                     <div class="h-12 md:h-14 w-px bg-sky-900 flex-shrink-0"></div>
 
                     
-                    <!-- Nombre de la plataforma -->
+                    <!-- Nombre de la plataforma: siglas en la tipografía
+                         institucional (Source Serif 4), como en base.html -->
                     <div class="flex items-center space-x-4">
                         <div>
-                            <h1 class="text-xl md:text-2xl font-bold" style="color: var(--lab-text)">Sistema Integrado</h1>
-                            <h1 class="text-xl md:text-2xl font-bold" style="color: var(--lab-text)">de Información Estadística Distrital</h1>
+                            <h1 class="text-xl md:text-2xl font-bold leading-tight" style="font-family:'Source Serif 4',Georgia,serif;color: var(--lab-text)">SIIED</h1>
+                            <p class="text-[11px] md:text-xs font-semibold uppercase tracking-wider leading-tight" style="color: var(--lab-muted, #4a5568)">Sistema Integrado de<br>Información Estadística Distrital</p>
                         </div>
                     </div>
                 </div>
@@ -584,9 +557,9 @@
                             <i class="fas fa-magic text-sky-500"></i>
                         </div>
                         <input type="text" id="header-semantic-search-input" 
-                               class="w-full pl-10 pr-12 py-2.5 rounded-full border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-sm shadow-sm bg-slate-50 text-slate-800 transition-all" 
+                               class="w-full pl-10 pr-12 py-2.5 rounded-full border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-sm shadow-sm bg-slate-50 text-slate-800 transition" 
                                placeholder="Buscador Inteligente de Indicadores...">
-                        <button id="header-semantic-search-btn" class="absolute right-1 top-1/2 -translate-y-1/2 bg-sky-600 hover:bg-sky-700 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors">
+                        <button id="header-semantic-search-btn" aria-label="Buscar" class="absolute right-1 top-1/2 -translate-y-1/2 bg-sky-600 hover:bg-sky-700 text-white w-8 h-8 rounded-full flex items-center justify-center transition-colors">
                             <i class="fas fa-search text-sm"></i>
                         </button>
                     </div>
@@ -596,7 +569,7 @@
                         <div class="p-3 border-b bg-slate-50 flex justify-between items-center text-slate-800">
                             <h4 class="font-semibold text-sm">Resultados IA</h4>
                             <span id="header-search-status" class="text-xs text-slate-500"></span>
-                            <button id="header-search-close" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+                            <button id="header-search-close" aria-label="Cerrar resultados de búsqueda" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
                         </div>
                         <div id="header-results-container" class="overflow-y-auto p-2 space-y-2 text-slate-800 text-sm max-h-[60vh] custom-scrollbar" style="text-align: left;">
                             <!-- Resultados aquí -->
@@ -609,7 +582,7 @@
  
 
     <!-- Navegación adaptable al tema -->
-    <nav id="main-nav" class="shadow-md sticky top-0 z-50 transition-all duration-300" style="background-color: var(--lab-nav-bg);">
+    <nav id="main-nav" class="shadow-md sticky top-0 z-50 transition duration-300" style="background-color: var(--lab-nav-bg);">
         <div class="container mx-auto px-4">
             <ul class="flex flex-wrap justify-around md:justify-center space-x-0 md:space-x-8">
                 <!-- Siempre visibles (también en móvil) -->
@@ -669,33 +642,44 @@
     
     <!-- Contenido principal -->
     <main class="container mx-auto px-4 py-8">
-        <!-- Hero Banner (logo + título en HTML) -->
+        <!-- Encabezado editorial del visor -->
         <div class="hero-banner rounded-2xl mb-8 overflow-hidden">
-            <div class="p-6 md:p-8 flex flex-col items-center gap-4">
+            <div class="p-5 md:p-6 flex items-center gap-5">
                 <img src="{% static 'indicadores/images/logo_sin_fondo.png' %}"
                      alt="Logo del visor"
-                     class="object-contain mx-auto hero-logo"
+                     class="hero-logo shrink-0"
                      onerror="this.onerror=null; this.src='{% static 'indicadores/images/logo_sin_fondo.png' %}'">
-                <div class="text-white text-center" style="color: var(--lab-text)">
-                    <h2 class="text-3xl md:text-4xl font-bold mb-2">Visor comparativo</h2>
-                    <h2 class="text-3xl md:text-4xl font-bold mb-2">de indicadores estadísticos</h2>
-                    <h2 class="text-3xl md:text-4xl font-bold mb-2">de Santiago de Cali</h2>
-
-                    <p class="inline-flex items-center gap-2 text-xs md:text-sm font-bold tracking-widest uppercase opacity-90 border border-white/30 rounded-full px-4 py-1.5"><i class="fas fa-flask"></i> Laboratorio de Datos Distrital</p>
+                <div class="min-w-0" style="color: var(--lab-text)">
+                    <span class="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase opacity-90 border border-white/30 rounded-full px-3 py-1 mb-2">
+                        <i class="fas fa-chart-column"></i> Análisis comparativo
+                    </span>
+                    <h1 class="text-2xl md:text-3xl font-bold" style="font-family:var(--siied-serif,Georgia,'Times New Roman',serif)">
+                        Visor Comparativo de Indicadores — Santiago de Cali
+                    </h1>
+                    <p class="text-sm opacity-80 mt-1">
+                        Filtra por dominio hasta llegar a los indicadores, agrégalos y compara en tabla dinámica y gráfico.
+                    </p>
                 </div>
+                <!-- Manual integrado en la fila del encabezado: aprovecha el
+                     espacio derecho muerto en vez de ocupar su propia banda -->
+                <button class="toggle-manual ml-auto shrink-0 bg-primary-500 hover:bg-primary-600 text-white text-sm font-medium py-2 px-5 rounded-lg items-center transition-colors self-center hidden sm:inline-flex"
+                        onclick="toggleManual()">
+                  <i class="fas fa-book-open mr-2"></i>
+                  <span id="manual-button-text">Manual de Uso</span>
+                  <i class="fas fa-chevron-down ml-2 transition-transform" id="manual-chevron"></i>
+                </button>
             </div>
         </div>
 
-        <!-- Manual de usuario mejorado -->
+        <!-- Manual de usuario (toggle móvil debajo del encabezado) -->
         <div class="manual-section mb-6">
-          <button class="toggle-manual bg-primary-500 hover:bg-primary-600 text-white font-medium py-3 px-6 rounded-lg flex items-center transition-colors" 
+          <button class="toggle-manual sm:hidden bg-primary-500 hover:bg-primary-600 text-white font-medium py-3 px-6 rounded-lg flex items-center transition-colors w-full justify-center"
                   onclick="toggleManual()">
             <i class="fas fa-book-open mr-3"></i>
-            <span id="manual-button-text">Manual de Uso del Visor</span>
-            <i class="fas fa-chevron-down ml-2 transition-transform" id="manual-chevron"></i>
+            <span>Manual de Uso del Visor</span>
           </button>
-          
-          <div id="user-manual" class="hidden bg-card border border-border mt-3 p-6 rounded-lg shadow-lg transition-all">
+
+          <div id="user-manual" class="hidden bg-card border border-border mt-3 p-6 rounded-lg shadow-lg transition">
             <h3 class="text-xl font-bold mb-4 text-accent flex items-center">
               <i class="fas fa-info-circle mr-2"></i>
               Guía Completa del Visor Comparativo
@@ -890,9 +874,36 @@
                 </div>
             </div>
 
+            <p class="text-xs mb-3" style="color: var(--lab-text-muted, var(--lab-muted));">
+                Elige los filtros en orden hasta llegar a los indicadores y luego presiona <strong>«Agregar Indicadores»</strong> — o usa la búsqueda rápida para saltar la cascada.
+            </p>
+
+            <style>
+                .ind-quick { display:flex; align-items:center; gap:.55rem; background:var(--lab-card,#fff); border:1px solid var(--lab-border,#cbd5e1); border-radius:10px; padding:.55rem .85rem; margin-bottom:.5rem; }
+                .ind-quick i { color:var(--lab-accent,#1a5b9e); }
+                .ind-quick input { flex:1; border:none; background:transparent; color:var(--lab-text,#1e293b); font-size:.85rem; outline:none; }
+                .ind-quick-results { background:var(--lab-card,#fff); border:1px solid var(--lab-border,#cbd5e1); border-radius:10px; margin-bottom:.6rem; max-height:280px; overflow-y:auto; }
+                .ind-quick-results .qr-item { display:flex; align-items:center; justify-content:space-between; gap:.75rem; width:100%; text-align:left; padding:.55rem .85rem; border:none; border-bottom:1px solid var(--lab-grid-line,rgba(148,163,184,.2)); background:transparent; cursor:pointer; font-size:.82rem; color:var(--lab-text,#1e293b); }
+                .ind-quick-results .qr-item:last-child { border-bottom:none; }
+                .ind-quick-results .qr-item:hover { background:var(--lab-chip,rgba(66,153,225,.12)); }
+                .ind-quick-results .qr-item.added { opacity:.55; cursor:default; }
+                .qr-name { font-weight:600; display:block; }
+                .qr-crumb { font-size:.7rem; color:var(--lab-text-muted,#64748b); font-weight:400; }
+                .qr-add { flex-shrink:0; font-size:.7rem; font-weight:700; color:var(--lab-accent,#1a5b9e); }
+                .qr-empty { padding:.7rem .9rem; font-size:.8rem; color:var(--lab-text-muted,#64748b); }
+                .ind-quick-added { margin:.05rem 0 .6rem; font-size:.75rem; color:var(--lab-text-muted,#64748b); }
+            </style>
+            <div class="ind-quick">
+                <i class="fas fa-magnifying-glass"></i>
+                <input type="text" id="ind-quick-search" autocomplete="off"
+                       placeholder="Búsqueda rápida: escribe el nombre del indicador y agrégalo directo…">
+            </div>
+            <div id="ind-quick-results" class="ind-quick-results hidden"></div>
+            <div id="ind-quick-added" class="ind-quick-added hidden"></div>
+
             <div id="filters-container" class="filters-grid">
                 <div class="form-group">
-                    <label for="dominios">Dominios:</label>
+                    <label for="dominios"><span class="font-bold" style="color: var(--lab-accent);">1.</span> Dominios:</label>
                     <select id="dominios" multiple size="4" class="hidden-select">
                         {% for dominio in dominios %}
                             <option value="{{ dominio.id }}">{{ dominio.nombre }}</option>
@@ -913,25 +924,25 @@
                 </div>
                 
                 <div class="form-group">
-                    <label for="temas">Temas:</label>
+                    <label for="temas"><span class="font-bold" style="color: var(--lab-accent);">2.</span> Temas:</label>
                     <select id="temas" multiple size="4" class="hidden-select"></select>
                     <div id="temas-list" class="custom-list"></div>
                 </div>
                 
                 <div class="form-group">
-                    <label for="subtemas">Subtemas:</label>
+                    <label for="subtemas"><span class="font-bold" style="color: var(--lab-accent);">3.</span> Subtemas:</label>
                     <select id="subtemas" multiple size="4" class="hidden-select"></select>
                     <div id="subtemas-list" class="custom-list"></div>
                 </div>
                 
                 <div class="form-group">
-                    <label for="dominios-desagregacion">Grupos de desagregación:</label>
+                    <label for="dominios-desagregacion"><span class="font-bold" style="color: var(--lab-accent);">4.</span> Grupos de desagregación:</label>
                     <select id="dominios-desagregacion" multiple size="4" class="hidden-select"></select>
                     <div id="dom-desag-list" class="custom-list"></div>
                 </div>
 
                 <div class="form-group">
-                    <label for="indicadores">Indicadores:</label>
+                    <label for="indicadores"><span class="font-bold" style="color: var(--lab-accent);">5.</span> Indicadores:</label>
                     <select id="indicadores" multiple size="4" class="hidden-select"></select>
                     <div id="indicadores-list" class="custom-list"></div>
                 </div>
@@ -1832,6 +1843,80 @@
             if (dominiosSel) dominiosSel.dispatchEvent(new Event('change'));
         });
         
+        // --- Búsqueda rápida: salta la cascada de filtros (reusa el contrato de #indicadores) ---
+        (function initQuickSearch() {
+            const input = document.getElementById('ind-quick-search');
+            const box = document.getElementById('ind-quick-results');
+            const addedBox = document.getElementById('ind-quick-added');
+            if (!input || !box) return;
+            let timer = null;
+            const esc = s => String(s == null ? '' : s).replace(/</g, '&lt;');
+            const hide = () => { box.classList.add('hidden'); box.innerHTML = ''; };
+            const showAdded = nombre => {
+                addedBox.classList.remove('hidden');
+                addedBox.innerHTML = `<i class="fas fa-check-circle" style="color:var(--lab-accent,#1a5b9e)"></i> «${esc(nombre)}» agregado a la comparación.`;
+            };
+            const agregar = ind => {
+                if (selectedIndicatorIds.has(String(ind.id))) return;
+                const sel = document.getElementById('indicadores');
+                const opt = document.createElement('option');
+                opt.value = ind.id;
+                opt.textContent = ind.nombre;
+                opt.selected = true;
+                sel.appendChild(opt);
+                document.getElementById('agregar-indicadores').click();
+                showAdded(ind.nombre);
+            };
+            const render = results => {
+                if (!results.length) {
+                    box.innerHTML = '<div class="qr-empty">Sin resultados — prueba con otro término.</div>';
+                    box.classList.remove('hidden');
+                    return;
+                }
+                box.innerHTML = '';
+                results.forEach(ind => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    const yaAgregado = selectedIndicatorIds.has(String(ind.id));
+                    b.className = 'qr-item' + (yaAgregado ? ' added' : '');
+                    b.innerHTML = `
+                        <span>
+                            <span class="qr-name">${esc(ind.nombre)}</span>
+                            <span class="qr-crumb">${esc(ind.dominio_nombre || '')} › ${esc(ind.tema_nombre || '')} › ${esc(ind.subtema_nombre || '')}${ind.codigo ? ' · ' + esc(ind.codigo) : ''}</span>
+                        </span>
+                        <span class="qr-add">${yaAgregado ? '✓ agregado' : '+ agregar'}</span>`;
+                    if (!yaAgregado) {
+                        b.addEventListener('click', () => {
+                            agregar(ind);
+                            b.classList.add('added');
+                            b.querySelector('.qr-add').textContent = '✓ agregado';
+                        });
+                    }
+                    box.appendChild(b);
+                });
+                box.classList.remove('hidden');
+            };
+            input.addEventListener('input', () => {
+                clearTimeout(timer);
+                const q = input.value.trim();
+                if (q.length < 3) { hide(); return; }
+                timer = setTimeout(() => {
+                    box.innerHTML = '<div class="qr-empty"><i class="fas fa-circle-notch fa-spin"></i> Buscando…</div>';
+                    box.classList.remove('hidden');
+                    fetch(`{% url 'indicadores:api_buscar_indicadores' %}?q=${encodeURIComponent(q)}`)
+                        .then(r => r.json())
+                        .then(d => render(d.success ? (d.resultados || []) : []))
+                        .catch(() => { box.innerHTML = '<div class="qr-empty">Error buscando indicadores.</div>'; });
+                }, 300);
+            });
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Escape') { input.value = ''; hide(); }
+            });
+            document.addEventListener('click', e => {
+                if (!box.contains(e.target) && e.target !== input) hide();
+            });
+        })();
+
         // Inicializar WebDataRocks - COMPLETAMENTE LIBRE
         document.addEventListener('DOMContentLoaded', function() {
             setTimeout(() => {
@@ -2126,7 +2211,7 @@
         
         // Initialize theme on page load
         function initializeTheme() {
-            const savedTheme = localStorage.getItem('visor-theme') || 'dark';
+            const savedTheme = localStorage.getItem('visor-theme') || 'light';
             setTheme(savedTheme);
         }
         
@@ -2220,7 +2305,7 @@
                         backgroundColor: 'transparent',
                         style: { fontFamily: 'Inter, sans-serif' }
                     },
-                    colors: ['#4299e1', '#22c55e', '#f59e0b', '#a78bfa', '#e879f9', '#f43f5e', '#14b8a6', '#f97316'],
+                    colors: ['#1a5b9e', '#22c55e', '#f59e0b', '#a78bfa', '#e879f9', '#f43f5e', '#14b8a6', '#f97316'],
                     xAxis: {
                         gridLineColor: 'rgba(203,213,224,0.5)',
                         labels: { style: { color: '#1a202c' } }, // slate-900 - más oscuro
@@ -2246,7 +2331,7 @@
                         backgroundColor: 'transparent',
                         style: { fontFamily: 'Inter, sans-serif' }
                     },
-                    colors: ['#06b6d4', '#22c55e', '#f59e0b', '#a78bfa', '#e879f9', '#f43f5e', '#14b8a6', '#f97316'], // cyan-500 instead of sky-400
+                    colors: ['#1a5b9e', '#22c55e', '#f59e0b', '#a78bfa', '#e879f9', '#f43f5e', '#14b8a6', '#f97316'], // cyan-500 instead of sky-400
                     xAxis: {
                         gridLineColor: 'rgba(148,163,184,0.12)',
                         labels: { style: { color: '#f1f5f9' } }, // slate-100 - más claro

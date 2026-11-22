@@ -733,12 +733,15 @@ class ICEDModuloAForm(ICEDBaseForm):
         if not isinstance(personas, list):
             raise forms.ValidationError("Debe ser una lista de personas.")
         
-        # Filtrar vacíos
+        # Filtrar solo las filas completamente vacías: una fila parcial
+        # (cargo/correo sin nombre) NO se descarta en silencio — pasa a la
+        # validación por persona, que reporta el campo faltante.
         personas_validas = [
-            p for p in personas 
-            if isinstance(p, dict) and (p.get('nombre_completo') or '').strip()
+            p for p in personas
+            if isinstance(p, dict) and any(
+                str(v or '').strip() for v in p.values())
         ]
-        
+
         if len(personas_validas) < 1:
             raise forms.ValidationError("Debe registrar al menos una persona de contacto.")
         

@@ -68,7 +68,10 @@ function init() {
 
     var w = window.innerWidth, h = window.innerHeight;
     camera3D = new THREE.PerspectiveCamera(60, w / h, 0.1, 1000);
-    camera3D.position.set(0, 140, 420);
+    // Arranque casi cenital: los anillos del sistema solar se leen
+    // antes de que el usuario interactúe; la entrada anima luego a la
+    // vista "hero" (~45°).
+    camera3D.position.set(0, 560, 90);
 
     var d = 360;
     camera2D = new THREE.OrthographicCamera(-d * w/h, d * w/h, d, -d, 0.1, 1000);
@@ -470,6 +473,8 @@ function crearNodo(n, pos) {
     label.position.y += radio + 8;
     label.visible = false;
     label.userData.nodoId = n.id;
+    label.userData.tipo = n.tipo;   // etiquetado progresivo por zoom
+    label.userData.mesh = mesh;     // ref directa: visible solo si el nodo lo está
     scene.add(label);
     labelSprites.push(label);
 }
@@ -550,6 +555,9 @@ function crearAnilloOrbita(centro, radio, color, opacidad) {
     orbitasSubMeshes.push(ring);
     return ring;
 }
+
+var primeraCargaHecha = false;
+var VISTA_HERO = { pos: [0, 250, 340], target: [0, 0, 0] };
 
 // --- Construcción de la escena ---
 function construirEscena(nodos, aristas) {
@@ -930,6 +938,19 @@ function construirEscena(nodos, aristas) {
 
     actualizarConteo();
     if (!animando) { animando = true; animate(); }
+
+    // Entrada cinematográfica: del cenit a la vista hero. La órbita
+    // institucional se muestra antes de pedir interacción.
+    if (!primeraCargaHecha) {
+        primeraCargaHecha = true;
+        setTimeout(function() {
+            animarCamara(
+                new THREE.Vector3(VISTA_HERO.pos[0], VISTA_HERO.pos[1], VISTA_HERO.pos[2]),
+                new THREE.Vector3(VISTA_HERO.target[0], VISTA_HERO.target[1], VISTA_HERO.target[2]),
+                2400
+            );
+        }, 400);
+    }
 }
 
 function getTamanoNodo(n) {
@@ -1043,10 +1064,10 @@ function onDblClick(event) {
     }
 }
 
-function animarCamara(targetPos, lookAt) {
+function animarCamara(targetPos, lookAt, dur) {
     var startPos = camera.position.clone();
     var startTarget = controls.target.clone();
-    var duration = 800;
+    var duration = dur || 800;
     var startTime = Date.now();
 
     function step() {
@@ -1066,7 +1087,7 @@ function mostrarInfo(n) {
     var content = document.getElementById('ecoInfoContent');
     var tipoLabels = {
         gold: { label: 'Capa Gold', color: '#ffd700', bg: 'rgba(255,215,0,0.1)' },
-        catalogo: { label: 'Base catálogo', color: '#0891b2', bg: 'rgba(0,123,181,0.1)' },
+        catalogo: { label: 'Base catálogo', color: '#1a5b9e', bg: 'rgba(0,123,181,0.1)' },
         organismo: { label: 'Organismo', color: '#f5a86b', bg: 'rgba(245,168,107,0.1)' },
         suborganismo: { label: 'Suborganismo', color: '#a78bfa', bg: 'rgba(167,139,250,0.1)' },
         equipo: { label: 'Equipo', color: '#5b9bd5', bg: 'rgba(91,155,213,0.1)' },
@@ -1154,7 +1175,8 @@ function aplicarFiltros() {
             visible = n.nombre.toLowerCase().indexOf(query) !== -1;
         }
         mesh.visible = visible;
-        if (labelSprites[i]) labelSprites[i].visible = visible && mostrarLabels;
+        // Las etiquetas se actualizan por frame según el nivel de zoom
+        // (ver animate()); aquí solo cambia la visibilidad del nodo.
         nodosVisibles[n.id] = visible;
     });
 
@@ -1170,6 +1192,61 @@ function aplicarFiltros() {
     actualizarConteo();
 }
 
+// --- Vistas precompuestas: narrativas sobre los mismos filtros ---
+function aplicarVista(nombre) {
+    var conf = {
+        // Qué cruza con qué: matching y puentes entre bases
+        cruce: {
+            tipos: null,
+            aristas: ['cruce_catalogo', 'matching_variable', 'match_exacto',
+                      'match_aproximado', 'variables_compartidas'],
+        },
+        // Quién produce: solo la jerarquía institucional
+        estructura: {
+            tipos: null,
+            aristas: ['jerarquia', 'pertenencia'],
+        },
+        // Semáforo F3: conjuntos + su cadena de mando, nada más
+        criticidad: {
+            tipos: ['gold', 'organismo', 'suborganismo', 'equipo', 'conjunto'],
+            aristas: ['jerarquia', 'pertenencia'],
+        },
+    }[nombre];
+    if (!conf) return;
+    if (conf.tipos) {
+        document.querySelectorAll('.filtro-tipo').forEach(function(cb) {
+            cb.checked = conf.tipos.indexOf(cb.value) !== -1;
+        });
+    }
+    if (conf.aristas) {
+        document.querySelectorAll('.filtro-arista').forEach(function(cb) {
+            cb.checked = conf.aristas.indexOf(cb.value) !== -1;
+        });
+    }
+    document.querySelectorAll('.vista-btn').forEach(function(b) {
+        b.classList.toggle('activo', b.dataset.vista === nombre);
+    });
+    aplicarFiltros();
+}
+
+// --- Buscar y volar: Enter en el buscador anima la cámara al nodo ---
+function buscarYVolar() {
+    var q = document.getElementById('ecoSearch').value.toLowerCase().trim();
+    if (!q) return;
+    var match = null;
+    nodoMeshes.forEach(function(m) {
+        if (!match && m.visible && m.userData.nombre.toLowerCase().indexOf(q) !== -1) match = m;
+    });
+    if (!match) return;
+    if (modo2D) toggle2D3D();
+    var target = match.position;
+    var offset = target.clone().sub(camera.position).normalize().multiplyScalar(50);
+    var newPos = target.clone().add(offset);
+    newPos.y += 15;
+    animarCamara(newPos, target, 900);
+    mostrarInfo(match.userData);
+}
+
 function actualizarConteo() {
     var visibles = nodoMeshes.filter(function(m) { return m.visible; }).length;
     var total = nodoMeshes.length;
@@ -1180,6 +1257,13 @@ function actualizarConteo() {
         txt += ' · <span style="color:#00ff88;">' + exactas + ' exactas</span> / <span style="color:#f6ad55;">' + aprox + ' aprox.</span>';
     }
     document.getElementById('ecoCount').innerHTML = txt;
+
+    // Badge "en vivo": el grafo refleja el instrumento mientras se diligencia
+    var vivo = document.getElementById('ecoVivoTxt');
+    if (vivo) {
+        vivo.textContent = 'En vivo · ' + total + ' nodos · ' +
+            new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    }
 
     // Resumen textual accesible (alternativa al canvas para lectores de pantalla)
     var lista = document.getElementById('ecoResumenLista');
@@ -1206,7 +1290,10 @@ function actualizarConteo() {
 // --- Controles de cámara ---
 function resetVista() {
     if (modo2D) toggle2D3D();
-    animarCamara(new THREE.Vector3(0, 140, 420), new THREE.Vector3(0, 0, 0));
+    animarCamara(
+        new THREE.Vector3(VISTA_HERO.pos[0], VISTA_HERO.pos[1], VISTA_HERO.pos[2]),
+        new THREE.Vector3(VISTA_HERO.target[0], VISTA_HERO.target[1], VISTA_HERO.target[2])
+    );
 }
 
 function toggle2D3D() {
@@ -1244,12 +1331,10 @@ function zoomOut() {
 }
 
 function toggleLabels() {
+    // Modo manual: muestra TODAS las etiquetas de los nodos visibles.
+    // Apagado = etiquetado progresivo por zoom (ver animate()).
     mostrarLabels = !mostrarLabels;
-    labelSprites.forEach(function(s, i) {
-        s.visible = mostrarLabels && nodoMeshes[i].visible;
-    });
-    var btn = document.getElementById('btnLabels');
-    btn.classList.toggle('activo', mostrarLabels);
+    document.getElementById('btnLabels').classList.toggle('activo', mostrarLabels);
 }
 
 function toggleAutoRotar() {
@@ -1264,6 +1349,25 @@ function toggleAutoRotar() {
 function animate() {
     requestAnimationFrame(animate);
     controls.update();
+
+    // Etiquetado progresivo: gold/catálogo/organismos siempre; el resto
+    // aparece al acercarse; hover fuerza la etiqueta del nodo apuntado.
+    // El botón "Etiquetas" fuerza todas (mostrarLabels).
+    var dist = camera.position.distanceTo(controls.target);
+    var UMBR_CERCA = 160, UMBR_MEDIO = 300;
+    labelSprites.forEach(function(s) {
+        var mesh = s.userData.mesh;
+        if (!mesh || !mesh.visible) { s.visible = false; return; }
+        if (mostrarLabels || mesh === hoveredNodo) { s.visible = true; return; }
+        var tipo = s.userData.tipo;
+        if (tipo === 'gold' || tipo === 'catalogo' || tipo === 'organismo') {
+            s.visible = true;
+        } else if (tipo === 'conjunto') {
+            s.visible = dist < UMBR_CERCA;
+        } else {
+            s.visible = dist < UMBR_MEDIO; // suborganismo, equipo, reto, fuente
+        }
+    });
 
     // Labels siempre miran a la cámara (sprites lo hacen automáticamente)
     // Pulsación del Gold + animación de aparición de nodos nuevos
@@ -1325,6 +1429,12 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('btnSoloRel').addEventListener('click', toggleSoloRelacionados);
 
     document.getElementById('ecoSearch').addEventListener('input', aplicarFiltros);
+    document.getElementById('ecoSearch').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); buscarYVolar(); }
+    });
+    document.querySelectorAll('.vista-btn').forEach(function(b) {
+        b.addEventListener('click', function() { aplicarVista(b.dataset.vista); });
+    });
     document.querySelectorAll('.filtro-tipo, .filtro-arista').forEach(function(cb) {
         cb.addEventListener('change', aplicarFiltros);
     });

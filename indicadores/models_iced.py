@@ -519,8 +519,15 @@ class ICEDPreguntaEquipo(models.Model):
 
         El segundo grupo numérico (subpregunta) solo cuenta si va seguido de
         '_' para distinguir 'p15_1_x' (pregunta 15.1) de campos como 'p10_x'.
+
+        Tolera claves con prefijo de paso ('entorno-p10_x'): el autoguardado
+        del wizard las almacena así en respuestas_{a..e}. Los nombres de
+        campo declarados nunca llevan '-', así que '-' solo aparece como
+        separador del prefijo.
         """
         import re
+        if '-' in field_name:
+            field_name = field_name.split('-', 1)[1]
         m = re.match(r'^p(\d+)(?:_(\d+))?(?:_|$)', field_name)
         if not m:
             return None

@@ -3,79 +3,70 @@
 
 {% block title %}{{ aliado.nombre }} - Aliado{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_paginas.css' %}">
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-12">
-            <!-- Breadcrumb -->
-            <nav aria-label="breadcrumb" class="mb-4">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="{% url 'indicadores:home' %}">Inicio</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">{{ aliado.nombre }}</li>
-                </ol>
-            </nav>
+<div class="page-canvas">
+    <div class="container mx-auto px-4 py-10 max-w-4xl">
 
-            <!-- Header del patrocinador -->
-            <div class="card mb-4">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-md-2 text-center">
-                            {% if aliado.logo_url %}
-                                <img src="{{ aliado.logo_url }}" alt="Logo de {{ aliado.nombre }}" 
-                                     class="img-fluid" style="max-height: 120px;">
-                            {% else %}
-                                <div class="bg-light d-flex align-items-center justify-content-center" 
-                                     style="height: 120px; border-radius: 8px;">
-                                    <i class="fas fa-building fa-3x text-muted"></i>
-                                </div>
-                            {% endif %}
+        <nav class="pcrumb mb-7">
+            <a href="{% url 'indicadores:home' %}"><i class="fas fa-house mr-1"></i>Inicio</a>
+            <span class="sep">/</span>
+            <span class="here">{{ aliado.nombre }}</span>
+        </nav>
+
+        <!-- Header del aliado -->
+        <div class="pbox p-8 mb-6">
+            <div class="flex flex-col md:flex-row items-center gap-8">
+                <div class="flex-shrink-0 text-center">
+                    {% if aliado.logo_url %}
+                        <img src="{{ aliado.logo_url }}" alt="Logo de {{ aliado.nombre }}"
+                             class="max-h-28 w-auto mx-auto">
+                    {% else %}
+                        <div class="porb w-28 h-28">
+                            <i class="fas fa-building text-4xl text-white"></i>
                         </div>
-                        <div class="col-md-10">
-                            <h1 class="mb-3">{{ aliado.nombre }}</h1>
-                            {% if aliado.fecha_inicio_alianza %}
-                                <p class="text-muted mb-2">
-                                    <i class="fas fa-calendar-alt me-2"></i>
-                                    Alianza desde: {{ aliado.fecha_inicio_alianza|date:"F Y" }}
-                                    {% if aliado.fecha_fin_alianza %}
-                                        hasta {{ aliado.fecha_fin_alianza|date:"F Y" }}
-                                    {% endif %}
-                                </p>
+                    {% endif %}
+                </div>
+                <div class="text-center md:text-left">
+                    <h1 class="ptitle">{{ aliado.nombre }}</h1>
+                    {% if aliado.fecha_inicio_alianza %}
+                        <p class="psub mt-2">
+                            <i class="fas fa-calendar-alt mr-1"></i>
+                            Alianza desde {{ aliado.fecha_inicio_alianza|date:"F Y" }}
+                            {% if aliado.fecha_fin_alianza %}
+                                hasta {{ aliado.fecha_fin_alianza|date:"F Y" }}
                             {% endif %}
-                            {% if aliado.url_externa %}
-                                <p class="mb-0">
-                                    <a href="{{ aliado.url_externa }}" target="_blank" class="btn btn-outline-primary">
-                                        <i class="fas fa-external-link-alt me-2"></i>
-                                        Visitar sitio web
-                                    </a>
-                                </p>
-                            {% endif %}
-                        </div>
-                    </div>
+                        </p>
+                    {% endif %}
+                    {% if aliado.url_externa %}
+                        <p class="mt-4">
+                            <a href="{{ aliado.url_externa }}" target="_blank" rel="noopener" class="sbtn sbtn-outline">
+                                <i class="fas fa-external-link-alt"></i>
+                                Visitar sitio web
+                            </a>
+                        </p>
+                    {% endif %}
                 </div>
             </div>
+        </div>
 
-            <!-- Contenido de la alianza -->
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title mb-0">
-                        <i class="fas fa-handshake me-2"></i>
-                        Sobre nuestra alianza
-                    </h3>
-                </div>
-                <div class="card-body">
-                    <div class="content-rich-text">
-                        {{ aliado.descripcion|safe }}
-                    </div>
-                </div>
+        <!-- Contenido de la alianza -->
+        <div class="pbox p-8">
+            <h2 class="psec"><i class="fas fa-handshake"></i> Sobre nuestra alianza</h2>
+            <div class="content-rich-text text-slate-600">
+                {{ aliado.descripcion|safe }}
             </div>
+        </div>
 
-            <!-- Botón de regreso -->
-            <div class="mt-4 text-center">
-                <a href="{% url 'indicadores:home' %}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left me-2"></i>
-                    Volver al inicio
-                </a>
-            </div>
+        <!-- Botón de regreso -->
+        <div class="mt-8 text-center">
+            <a href="{% url 'indicadores:home' %}" class="sbtn">
+                <i class="fas fa-arrow-left"></i>
+                Volver al inicio
+            </a>
         </div>
     </div>
 </div>
@@ -93,7 +84,7 @@
 .content-rich-text h6 {
     margin-top: 1.5rem;
     margin-bottom: 1rem;
-    color: #2c3e50;
+    color: var(--siied-ink, #17232e);
 }
 
 .content-rich-text p {
@@ -108,7 +99,7 @@
 }
 
 .content-rich-text blockquote {
-    border-left: 4px solid #007bff;
+    border-left: 4px solid var(--siied-blue, #1a5b9e);
     padding-left: 1rem;
     margin: 1.5rem 0;
     font-style: italic;

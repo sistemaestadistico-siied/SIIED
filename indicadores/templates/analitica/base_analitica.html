@@ -1,6 +1,13 @@
 {% extends 'indicadores/base.html' %}
 {% load static %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_modulos.css' %}">
+<style>
+    :root { --siied-accent:#6d28d9; --siied-accent-soft:#ede9fe; --siied-accent-ink:#5b21b6; }
+</style>
+{% endblock %}
+
 {% block content %}
 <!-- Hero del módulo con navegación — misma línea visual del home (acentos ácidos) -->
 <div class="bg-white border-b border-slate-200">
@@ -30,7 +37,7 @@
             <a href="{% url 'indicadores:analitica_dashboard' %}"
                class="pb-2.5 text-sm font-medium border-b-2 transition-colors
                       {% if request.resolver_match.url_name == 'analitica_dashboard' %}
-                          border-violet-600 text-slate-900
+                          border-violet-800 text-slate-900
                       {% else %}
                           border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300
                       {% endif %}">
@@ -39,7 +46,7 @@
             <a href="{% url 'indicadores:analitica_superset' %}"
                class="pb-2.5 text-sm font-medium border-b-2 transition-colors
                       {% if 'analitica_superset' in request.resolver_match.url_name %}
-                          border-violet-600 text-slate-900
+                          border-violet-800 text-slate-900
                       {% else %}
                           border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300
                       {% endif %}">
@@ -48,7 +55,7 @@
             <a href="{% url 'indicadores:analitica_dondatico' %}"
                class="pb-2.5 text-sm font-medium border-b-2 transition-colors
                       {% if 'analitica_dondatico' in request.resolver_match.url_name %}
-                          border-violet-600 text-slate-900
+                          border-violet-800 text-slate-900
                       {% else %}
                           border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300
                       {% endif %}">
@@ -61,18 +68,15 @@
             <div class="flex flex-wrap items-center gap-1">
                 <span class="text-[10px] font-bold uppercase tracking-widest text-violet-500 mr-1">Don Datico</span>
                 <a href="{% url 'indicadores:analitica_configuracion' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_configuracion' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_configuracion' %}on{% endif %}">
                     Configuración IA
                 </a>
                 <a href="{% url 'indicadores:analitica_contextos' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_contextos' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_contextos' %}on{% endif %}">
                     Contextos y Prompts
                 </a>
                 <a href="{% url 'indicadores:analitica_sugerencias' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_sugerencias' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_sugerencias' %}on{% endif %}">
                     Consultas sugeridas
                 </a>
             </div>
@@ -80,38 +84,31 @@
             <div class="flex flex-wrap items-center gap-1">
                 <span class="text-[10px] font-bold uppercase tracking-widest text-amber-500 mr-1">Taller de datos</span>
                 <a href="{% url 'indicadores:analitica_taller_reportes' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_reportes' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_reportes' %}on{% endif %}">
                     Reportes
                 </a>
                 <a href="{% url 'indicadores:analitica_taller_fuentes' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_fuentes' or request.resolver_match.url_name == 'analitica_taller_fuente' or request.resolver_match.url_name == 'analitica_taller_conciliar' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_fuentes' or request.resolver_match.url_name == 'analitica_taller_fuente' or request.resolver_match.url_name == 'analitica_taller_conciliar' %}on{% endif %}">
                     Fuentes
                 </a>
                 <a href="{% url 'indicadores:analitica_taller_retos' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_retos' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_retos' %}on{% endif %}">
                     Retos
                 </a>
                 <a href="{% url 'indicadores:analitica_taller_organismos' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_organismos' or request.resolver_match.url_name == 'analitica_taller_organismo' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_organismos' or request.resolver_match.url_name == 'analitica_taller_organismo' %}on{% endif %}">
                     Organismos
                 </a>
                 <a href="{% url 'indicadores:analitica_taller_seguridad' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_seguridad' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_seguridad' %}on{% endif %}">
                     Seguridad
                 </a>
                 <a href="{% url 'indicadores:analitica_taller_ecosistema' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_ecosistema' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_ecosistema' %}on{% endif %}">
                     Ecosistema 3D
                 </a>
                 <a href="{% url 'indicadores:analitica_taller_catalogo' %}"
-                   class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors
-                          {% if request.resolver_match.url_name == 'analitica_taller_catalogo' %}bg-white text-slate-900 shadow-sm ring-1 ring-slate-200{% else %}text-slate-500 hover:bg-white hover:text-slate-900 hover:shadow-sm{% endif %}">
+                   class="mnav-link-sm {% if request.resolver_match.url_name == 'analitica_taller_catalogo' %}on{% endif %}">
                     Catálogo
                 </a>
             </div>

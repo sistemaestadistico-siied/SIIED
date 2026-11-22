@@ -4,7 +4,7 @@
 {% block validacion_content %}
 
 <div class="mb-6">
-    <a href="{% url 'indicadores:validacion_dashboard' %}" class="text-sm text-emerald-600 hover:text-emerald-700 hover:underline">← Volver al dashboard</a>
+    <a href="{% url 'indicadores:validacion_dashboard' %}" class="text-sm text-emerald-700 hover:text-emerald-800 hover:underline">← Volver al dashboard</a>
     <h1 class="text-2xl font-bold text-slate-900 mt-2">
         Revisar Formulario ICED
         <span class="text-lg font-normal text-slate-400">— {{ formulario.organismo.nombre }}</span>
@@ -34,7 +34,7 @@
                         {% if formulario.equipo %}
                         <span class="text-xs bg-slate-200 text-slate-700 px-3 py-1 rounded-full font-semibold">{{ formulario.equipo }}</span>
                         {% else %}
-                        <span class="text-xs bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full font-semibold">Consolidado / Completo</span>
+                        <span class="text-xs bg-emerald-50 text-emerald-900 px-3 py-1 rounded-full font-semibold">Consolidado / Completo</span>
                         {% endif %}
                     </dd>
                 </div>
@@ -44,7 +44,7 @@
                     <dd class="mt-1 flex flex-wrap gap-1">
                         {% for h in hermanos %}
                         <a href="{% url 'indicadores:validacion_revisar_iced' h.pk %}"
-                           class="text-xs px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                           class="text-xs px-2 py-1 rounded-full border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
                            title="{{ h.get_estado_display }}">
                             {{ h.equipo|default:'Consolidado' }}
                         </a>
@@ -54,7 +54,7 @@
                 {% if puede_conciliar %}
                 <div>
                     <a href="{% url 'indicadores:validacion_conciliar_iced' formulario.organismo_id formulario.periodo %}"
-                       class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">
+                       class="text-xs font-semibold text-slate-600 hover:text-slate-800 hover:underline">
                         ⇄ Conciliar respuestas entre equipos
                     </a>
                 </div>
@@ -81,12 +81,12 @@
 
         {% if resultado %}
         <!-- Puntaje ICED -->
-        <div class="bg-white rounded-2xl shadow-sm border border-indigo-200 p-5 text-center">
+        <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-5 text-center">
             <p class="text-xs text-slate-400 font-semibold uppercase tracking-wide mb-2">Puntaje ICED (Preview, 0-100)</p>
-            <div class="text-4xl font-bold text-indigo-700">{{ resultado.puntaje_global|floatformat:1 }}</div>
+            <div class="text-4xl font-bold text-emerald-700">{{ resultado.puntaje_global|floatformat:1 }}</div>
             <span class="inline-block mt-2 px-4 py-1 rounded-full text-sm font-bold text-white
-                {% if resultado.nivel_codigo == 'muy_alto' %}bg-emerald-800
-                {% elif resultado.nivel_codigo == 'alto' %}bg-emerald-500
+                {% if resultado.nivel_codigo == 'muy_alto' %}bg-green-900
+                {% elif resultado.nivel_codigo == 'alto' %}bg-emerald-600
                 {% elif resultado.nivel_codigo == 'medio' %}bg-amber-500
                 {% else %}bg-red-500{% endif %}">
                 {{ resultado.nivel_nombre }}
@@ -107,11 +107,11 @@
                         <span class="font-bold text-slate-900">{{ dim.puntaje|floatformat:1 }}</span>
                     </div>
                     <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                        <div class="h-full rounded-full transition-all duration-500
-                            {% if dim_key == '1' %}bg-blue-500
+                        <div class="h-full rounded-full transition duration-500
+                            {% if dim_key == '1' %}bg-slate-600
                             {% elif dim_key == '2' %}bg-purple-500
                             {% elif dim_key == '3' %}bg-amber-500
-                            {% else %}bg-emerald-500{% endif %}"
+                            {% else %}bg-emerald-600{% endif %}"
                             data-puntaje="{{ dim.puntaje }}"></div>
                     </div>
                     <p class="text-xs text-slate-400 mt-0.5">{{ dim.nivel.1 }} · Peso: {{ dim.peso }}</p>
@@ -177,7 +177,7 @@
             {% if puede_editar_respuestas %}
             <div class="mb-4">
                 <a href="{% url 'indicadores:iced_formulario_retomar' formulario.pk %}"
-                   class="block w-full text-center bg-indigo-500 hover:bg-indigo-700 text-white font-semibold py-3 rounded-lg transition text-sm">
+                   class="block w-full text-center bg-slate-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-lg transition text-sm">
                     ✏️ Revisar y corregir respuestas del consolidado
                 </a>
                 <p class="text-[11px] text-slate-400 mt-2">
@@ -198,7 +198,7 @@
                         Observaciones <span class="text-slate-400 text-xs">(requeridas para devolver)</span>
                     </label>
                     <textarea name="observaciones" rows="5" id="txt-obs"
-                              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
                               placeholder="Describe las observaciones para el organismo..."></textarea>
                 </div>
 
@@ -208,7 +208,7 @@
                 </p>
                 <div class="space-y-2">
                     <button type="button" onclick="decidir('aprobar')"
-                            class="w-full bg-emerald-600 hover:bg-emerald-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
+                            class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                         Aprobar y Calcular ICED
                     </button>
                     {% if formulario.estado != 'devuelto' %}
@@ -226,7 +226,7 @@
                 </p>
                 <div class="space-y-2">
                     <button type="button" onclick="decidir('prevalidar')"
-                            class="w-full bg-violet-600 hover:bg-violet-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
+                            class="w-full bg-slate-600 hover:bg-slate-700 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                         Pre-validar y enviar al facilitador SIIED
                     </button>
                 </div>
@@ -236,12 +236,12 @@
             {% endif %}
 
             {% if formulario.estado == 'prevalidado' %}
-            <div class="p-4 bg-violet-50 border border-violet-200 rounded-lg">
-                <p class="text-sm text-violet-800 font-semibold">
+            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                <p class="text-sm text-slate-800 font-semibold">
                     ⏳ Pre-validado por el organismo — pendiente validación final del facilitador SIIED
                 </p>
                 {% if formulario.observaciones_prevalidador %}
-                <p class="text-xs text-violet-700 mt-2">
+                <p class="text-xs text-emerald-700 mt-2">
                     <strong>Observaciones del organismo:</strong> {{ formulario.observaciones_prevalidador }}
                 </p>
                 {% endif %}
@@ -262,12 +262,12 @@
             </div>
 
             {% elif formulario.estado == 'validado' %}
-            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
-                <p class="text-sm text-emerald-800 font-semibold">
+            <div class="p-4 bg-emerald-50 border border-green-100 rounded-lg">
+                <p class="text-sm text-emerald-900 font-semibold">
                     ✅ Formulario validado el {{ formulario.fecha_validacion|date:"d/m/Y H:i" }}
                 </p>
                 {% if formulario.observaciones_validador %}
-                <p class="text-xs text-emerald-700 mt-2">
+                <p class="text-xs text-emerald-800 mt-2">
                     <strong>Observaciones:</strong> {{ formulario.observaciones_validador }}
                 </p>
                 {% endif %}
@@ -329,13 +329,13 @@
             <div class="space-y-2">
                 {% if puede_producto_org %}
                 <a href="{% url 'indicadores:validacion_producto_iced' formulario.pk 'organismo' %}"
-                   class="block w-full text-center border border-violet-300 text-violet-700 hover:bg-violet-50 font-semibold py-2.5 rounded-lg transition text-sm">
+                   class="block w-full text-center border border-violet-300 text-emerald-700 hover:bg-emerald-50 font-semibold py-2.5 rounded-lg transition text-sm">
                     📄 Diligenciamiento del organismo
                 </a>
                 {% endif %}
                 {% if puede_producto_siied %}
                 <a href="{% url 'indicadores:validacion_producto_iced' formulario.pk 'siied' %}"
-                   class="block w-full text-center border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-semibold py-2.5 rounded-lg transition text-sm">
+                   class="block w-full text-center border border-emerald-300 text-emerald-800 hover:bg-emerald-50 font-semibold py-2.5 rounded-lg transition text-sm">
                     📄 Validación final SIIED
                 </a>
                 {% endif %}
@@ -360,11 +360,11 @@
                 {% for modulo_nombre, pasos, total, dim in respuestas_modulo_display %}
                 <button type="button"
                         class="modulo-tab px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors
-                               {% if forloop.first %}text-indigo-700 border-b-2 border-indigo-600 bg-indigo-50{% else %}text-slate-500 hover:text-slate-700 hover:bg-slate-50{% endif %}"
+                               {% if forloop.first %}text-emerald-700 border-b-2 border-indigo-600 bg-emerald-50{% else %}text-slate-500 hover:text-slate-700 hover:bg-slate-50{% endif %}"
                         data-modulo="modulo-{{ forloop.counter }}">
                     {{ modulo_nombre }}
                     <span class="ml-1 text-xs px-1.5 py-0.5 rounded-full
-                        {% if total > 0 %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-400{% endif %}">
+                        {% if total > 0 %}bg-emerald-50 text-emerald-800{% else %}bg-slate-100 text-slate-400{% endif %}">
                         {{ total }}
                     </span>
                 </button>
@@ -380,7 +380,7 @@
                         {% for paso in pasos %}
                         <div>
                             <div class="flex items-center gap-2 mb-2 pb-1 border-b border-slate-200">
-                                <span class="text-xs font-bold uppercase tracking-wide text-indigo-700">{{ paso.label }}</span>
+                                <span class="text-xs font-bold uppercase tracking-wide text-emerald-700">{{ paso.label }}</span>
                                 <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">{{ paso.items|length }}</span>
                             </div>
                             <div class="space-y-3">
@@ -428,11 +428,11 @@
                     <!-- Preview del puntaje que alimenta este módulo: compacto,
                          la respuesta completa ya esta arriba en este mismo tab -->
                     <div class="mt-6 border border-indigo-100 rounded-xl overflow-hidden">
-                        <div class="px-4 py-2.5 bg-indigo-50 flex justify-between items-center">
-                            <span class="text-xs font-bold text-indigo-800">
+                        <div class="px-4 py-2.5 bg-emerald-50 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-800">
                                 <i class="fas fa-calculator mr-1"></i> Puntaje calculado — {{ dim.nombre }}
                             </span>
-                            <span class="text-base font-bold text-indigo-700">{{ dim.puntaje|floatformat:1 }}</span>
+                            <span class="text-base font-bold text-emerald-700">{{ dim.puntaje|floatformat:1 }}</span>
                         </div>
                         <div class="divide-y divide-slate-100 px-4">
                             {% for sub_key, sub in dim.subdimensiones.items %}
@@ -440,7 +440,7 @@
                                 <div class="flex justify-between items-center">
                                     <span class="text-xs font-semibold text-slate-800">{{ sub_key }} — {{ sub.nombre }}</span>
                                     <span class="font-bold text-xs
-                                        {% if sub.puntaje >= 75 %}text-emerald-600
+                                        {% if sub.puntaje >= 75 %}text-emerald-700
                                         {% elif sub.puntaje >= 50 %}text-amber-600
                                         {% else %}text-red-600{% endif %}">
                                         {{ sub.puntaje|floatformat:1 }}
@@ -459,7 +459,7 @@
                                             {% endif %}
                                         </span>
                                         <span class="shrink-0 font-bold px-1.5 py-0.5 rounded-full
-                                            {% if preg.score >= 75 %}bg-emerald-100 text-emerald-700
+                                            {% if preg.score >= 75 %}bg-emerald-50 text-emerald-800
                                             {% elif preg.score >= 50 %}bg-amber-100 text-amber-700
                                             {% else %}bg-red-100 text-red-700{% endif %}">
                                             {{ preg.score|floatformat:0 }}
@@ -495,11 +495,11 @@ tabs.forEach(function(tab) {
     tab.addEventListener('click', function() {
         var target = this.dataset.modulo;
         tabs.forEach(function(t) {
-            t.classList.remove('text-indigo-700', 'border-b-2', 'border-indigo-600', 'bg-indigo-50');
+            t.classList.remove('text-emerald-700', 'border-b-2', 'border-indigo-600', 'bg-emerald-50');
             t.classList.add('text-slate-500');
         });
         this.classList.remove('text-slate-500');
-        this.classList.add('text-indigo-700', 'border-b-2', 'border-indigo-600', 'bg-indigo-50');
+        this.classList.add('text-emerald-700', 'border-b-2', 'border-indigo-600', 'bg-emerald-50');
         contents.forEach(function(c) {
             c.classList.add('hidden');
         });

@@ -52,10 +52,10 @@ export class HUD {
         while ($('feed').children.length > 4) $('feed').lastChild.remove();
         setTimeout(() => d.remove(), 6000);
     }
-    kill(titular, victima, cabeza = false) {
+    depurado(registro, preciso = false) {
         const d = document.createElement('div');
-        if (cabeza) d.className = 'hs';
-        d.innerHTML = `<b>${titular}</b> ▸ ${victima}${cabeza ? ' ◎' : ''}`;
+        if (preciso) d.className = 'hs';
+        d.innerHTML = `✓ ${registro}${preciso ? ' · pulso preciso' : ''}`;
         $('kfeed').prepend(d);
         while ($('kfeed').children.length > 5) $('kfeed').lastChild.remove();
         setTimeout(() => d.remove(), 5200);
@@ -102,7 +102,7 @@ export class HUD {
             $('magnum').classList.toggle('vacio', !rec && vm.mag === 0);
             $('magfill').style.width = rec ? `${Math.min(100, vm.tEst / 1.95 * 100)}%` : `${vm.mag / vm.cap * 100}%`;
             $('magfill').style.background = rec ? 'linear-gradient(90deg,#a06a1c,#ffd98a)' : '';
-            $('maghint').textContent = rec ? 'RECARGANDO…' : vm.mag === 0 ? '[R] RECARGAR' : vm.mag <= 5 ? 'MUNICIÓN BAJA' : '';
+            $('maghint').textContent = rec ? 'RECALIBRANDO…' : vm.mag === 0 ? '[R] RECALIBRAR' : vm.mag <= 5 ? 'PULSOS BAJOS' : '';
             $('maghint').classList.toggle('on', rec || vm.mag <= 5);
         }
         // — FPS

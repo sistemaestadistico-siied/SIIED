@@ -10,13 +10,33 @@ export { SERIES };
 
 const _pad = new THREE.Vector3();
 
-const NOMBRES_BOT = ['Bot-DANE', 'R2-DECRETO', 'CENSO-2000', 'NORMALIZADOR',
-    'IA-NORMAL', 'GeoCoder-X', 'TablaCruzada', 'P30-BOT', 'Error404',
-    'UploadBot', 'NullPointer', 'CacheMiss', 'DeadLock', 'Overflow'];
+/* Los «enemigos» del simulador son registros corruptos del acervo:
+ * su nombre es el tipo de error que representan (también enseña). */
+const NOMBRES_BOT = ['NULL-REF', 'DUP-XX', 'OUTLIER-9', 'SESGO-13',
+    'FORMATO-ERR', 'RANGO-ERR', 'TYPO-01', 'UTF8-ERR', 'INFERIDO',
+    'CACHE-VIEJO', 'Error404', 'NullPointer', 'DatoZombie', 'RegistroRoto'];
 
 const COLORES_BOT = [0xa05cff, 0xff6a5c, 0xffb37a, 0xff7b9c, 0x7cd8ff];
 
-/* Añade un bot al mundo */
+/* Convierte al bot en un «registro corrupto»: wireframe translúcido y
+ * emisivo del color de su error. Así el enemigo es el dato roto y no el
+ * personaje Don Datico (la mascota institucional no debe ser el blanco). */
+function glitch(b) {
+    b.model.traverse(o => {
+        if (!o.isMesh) return;
+        const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(m => {
+            const c = m.clone();
+            c.wireframe = true; c.transparent = true; c.opacity = .55;
+            c.color = new THREE.Color(b.color);
+            if ('emissive' in c) { c.emissive = new THREE.Color(b.color); c.emissiveIntensity = .4; }
+            return c;
+        });
+        o.material = mats.length === 1 ? mats[0] : mats;
+    });
+}
+
+/* Añade un registro (bot) al mundo. Los de ruido se ven como glitch;
+ * los registros válidos (inofensivo) conservan su aspecto limpio. */
 function bot(e, ctx, pos, cfg = {}) {
     const b = new Bot({
         engine: e, scene: e.scene,
@@ -27,6 +47,7 @@ function bot(e, ctx, pos, cfg = {}) {
     });
     e.scene.add(b.group);
     e.bots.push(b);
+    if (!cfg.inofensivo) glitch(b);
     e.particulas.emit(b.pos.clone().setY(b.pos.y + .7), b.color, 14, 2.5, .5, 1.6);
     return b;
 }
@@ -60,7 +81,7 @@ function lejosJugador(e, pts, dist = 10) {
     return set[(Math.random() * set.length) | 0];
 }
 
-/* ============ Misión 1: Arena — 3 oleadas ============ */
+/* ============ Misión 1: Arena — 3 lotes de ruido ============ */
 export function mArena(e, ctx) {
     const RONDAS = [
         { n: 3, hp: 60, dano: 9, cadenciaMin: .9, cadenciaMax: 1.7, precision: .1, vel: 3.6 },
@@ -69,10 +90,10 @@ export function mArena(e, ctx) {
     ];
     const ctxM = {
         titulo: 'Arena de Datos',
-        objetivo: 'Sobrevive las 3 oleadas',
+        objetivo: 'Depura 3 lotes de ruido en el acervo',
         ronda: 0, entra: 0, espera: 4, vivos: 0, fin: false,
-        texto(t) { return `Oleada ${this.ronda}/3 · Enemigos: ${this.vivos}`; },
-        iniciar() { e.emit('msg', `Oleada 1 llega en ${Math.ceil(this.espera)}s — prepárate`); this.entra = e.t + this.espera; },
+        texto(t) { return `Lote ${this.ronda}/3 · Ruido: ${this.vivos}`; },
+        iniciar() { e.emit('msg', `El primer lote de ruido llega en ${Math.ceil(this.espera)}s — prepárate`); this.entra = e.t + this.espera; },
         spawnRonda() {
             const R = RONDAS[this.ronda];
             const spawns = ctx.spec.zonasSpawn.morado;
@@ -82,19 +103,19 @@ export function mArena(e, ctx) {
             }
             this.ronda++;
             e.sfx.wave();
-            e.emit('bandera', `OLEADA ${this.ronda}`, `${R.n} HOSTILES SIMULADOS`);
-            e.emit('msg', `¡Oleada ${this.ronda}! — ${R.n} hostiles`);
+            e.emit('bandera', `LOTE ${this.ronda}`, `${R.n} REGISTROS DE RUIDO`);
+            e.emit('msg', `¡Lote ${this.ronda}! — ${R.n} registros de ruido`);
         },
         tick(dt, t) {
             if (this.fin) return;
             this.vivos = e.bots.filter(b => b.vivo).length;
-            // Sin enemigos vivos y sin cuenta atrás → armar la siguiente
-            // (o cerrar la misión si ya fueron las 3 oleadas).
+            // Sin registros vivos y sin cuenta atrás → armar el siguiente
+            // (o cerrar la misión si ya fueron los 3 lotes).
             if (this.vivos === 0 && !this.entra) {
                 if (this.ronda >= RONDAS.length) { this.fin = true; return e.emit('mision_ok'); }
                 this.entra = t + (this.ronda === 0 ? this.espera : 6);
-                e.emit('msg', this.ronda === 0 ? `Oleada 1 en ${this.espera}s`
-                                               : 'Siguiente oleada en 6s');
+                e.emit('msg', this.ronda === 0 ? `Primer lote en ${this.espera}s`
+                                               : 'Siguiente lote en 6s');
             }
             if (this.entra && t >= this.entra) {
                 this.entra = 0;
@@ -102,8 +123,8 @@ export function mArena(e, ctx) {
             }
         },
         textoHud() {
-            if (this.entra && this.entra > e.t) return `Siguiente oleada en ${Math.ceil(this.entra - e.t)}s`;
-            return `Oleada ${this.ronda}/3 · Enemigos vivos: ${this.vivos}`;
+            if (this.entra && this.entra > e.t) return `Siguiente lote en ${Math.ceil(this.entra - e.t)}s`;
+            return `Lote ${this.ronda}/3 · Ruido sin depurar: ${this.vivos}`;
         },
     };
     return ctxM;
@@ -163,7 +184,7 @@ export function mBarrio(e, ctx) {
                 e.particulas.emit(zona.pos, 0x46d98b, 18, 4, .7, 1.6);
                 if (this.entregados >= totReal && !this.esc) {
                     this.esc = true;
-                    e.emit('msg', '¡Todos los datos! Refuerzos hostiles en camino — sobrevive 20s');
+                    e.emit('msg', '¡Todos los datos! El ruido regresa — protege el acopio 20s');
                     e.sfx.alert();
                     const R = { n: ctx.dif >= 2 ? 4 : 3, hp: 80, dano: 12, cadenciaMin: .8, cadenciaMax: 1.5, precision: .08, vel: 5 };
                     for (let i = 0; i < R.n; i++) {
@@ -176,7 +197,7 @@ export function mBarrio(e, ctx) {
             if (this.esc && t >= this.escapeT) { this.fin = true; e.emit('mision_ok'); }
         },
         textoHud() {
-            if (this.esc && this.escapeT > e.t) return `Sobrevive ${Math.ceil(this.escapeT - e.t)}s`;
+            if (this.esc && this.escapeT > e.t) return `Protege el acopio ${Math.ceil(this.escapeT - e.t)}s`;
             if (this.lleva > 0) return `Entregar ${this.lleva} en el Kiosco (${this.entregados}/${totReal})`;
             const quedan = pickups.filter(p => !p.recogido).length;
             return `Paquetes: ${this.entregados}/${totReal} · quedan ${quedan}`;
@@ -498,8 +519,8 @@ export function mDiseno(e, ctx) {
 }
 
 /* Etapa 5 · PROCESAMIENTO (pila)
- * Normalización: elimina NULLs y DUPLICADOS (hostiles) pero NO dispares
- * a los REGISTROS VÁLIDOS (verdes, inofensivos — huyen). 3 errores = falla. */
+ * Normalización: elimina NULLs y DUPLICADOS (registros de ruido) pero NO
+ * pulses a los REGISTROS VÁLIDOS (verdes, inofensivos — huyen). 3 errores = falla. */
 export function mProcesamiento(e, ctx) {
     const RONDAS = [
         { validos: 2, ruido: 3 }, { validos: 2, ruido: 4 }, { validos: 3, ruido: 5 },
@@ -511,7 +532,7 @@ export function mProcesamiento(e, ctx) {
 
     const M = {
         titulo: 'Etapa 5 · Procesamiento',
-        objetivo: 'Normaliza: elimina NULLs y duplicados. ¡No dispares a los registros válidos (verdes)!',
+        objetivo: 'Normaliza: elimina NULLs y duplicados. ¡No pulses a los registros válidos (verdes)!',
         ronda: 0, errores: 0, fin: false, entra: 0,
         iniciar() {
             e.on('acierto', d => {
@@ -640,21 +661,22 @@ export function mDifusion(e, ctx) {
 }
 
 /* Etapa 8 · EVALUACIÓN (arena)
- * 4 oleadas de revisión + jefe final: EL AUDITOR. Cerrar el ciclo. */
+ * La revisión externa genera hallazgos: 4 lotes de revisión y el último
+ * trae el HALLAZGO CRÍTICO. Resolverlos cierra el ciclo de la operación. */
 export function mEvaluacion(e, ctx) {
     const RONDAS = [
         { n: 3, hp: 60, dano: 9, cadenciaMin: .9, cadenciaMax: 1.7, precision: .1, vel: 3.6 },
         { n: 4, hp: 80, dano: 11, cadenciaMin: .8, cadenciaMax: 1.5, precision: .08, vel: 4.4 },
         { n: 5, hp: 95, dano: 12, cadenciaMin: .7, cadenciaMax: 1.4, precision: .07, vel: 4.8 },
         { n: 4, hp: 110, dano: 14, cadenciaMin: .6, cadenciaMax: 1.3, precision: .06, vel: 5.2,
-          jefe: { nombre: 'EL AUDITOR', color: 0xffd166, hp: 320, escala: 1.55, dano: 18,
+          jefe: { nombre: 'HALLAZGO CRÍTICO', color: 0xffd166, hp: 320, escala: 1.55, dano: 18,
                   cadenciaMin: .5, cadenciaMax: 1.1, precision: .05, vel: 5.5, vision: 40 } },
     ];
     const M = {
         titulo: 'Etapa 8 · Evaluación',
-        objetivo: 'Resiste la revisión: 4 oleadas. En la última viene EL AUDITOR.',
+        objetivo: 'Resuelve la revisión externa: 4 lotes de hallazgos. En el último viene el HALLAZGO CRÍTICO.',
         ronda: 0, entra: 0, espera: 4, vivos: 0, fin: false,
-        iniciar() { e.emit('msg', `Revisión externa en ${this.espera}s — prepárate`); this.entra = e.t + this.espera; },
+        iniciar() { e.emit('msg', `La revisión externa comienza en ${this.espera}s — prepárate`); this.entra = e.t + this.espera; },
         spawnRonda() {
             const R = RONDAS[this.ronda];
             const spawns = ctx.spec.zonasSpawn.morado;
@@ -670,11 +692,11 @@ export function mEvaluacion(e, ctx) {
                 j.model.scale.setScalar(j.escala);
                 j.hpBar.position.y = j.hMod * 1.4;
                 if (j.label) j.label.position.y = j.hMod * 1.55;
-                e.emit('bandera', 'EL AUDITOR', 'Última revisión — resistir');
+                e.emit('bandera', 'HALLAZGO CRÍTICO', 'Último hallazgo — resuélvelo');
             }
             this.ronda++;
             e.sfx.wave();
-            e.emit('bandera', `REVISIÓN ${this.ronda}/${RONDAS.length}`, R.jefe ? 'EL AUDITOR en campo' : `${R.n} revisores`);
+            e.emit('bandera', `REVISIÓN ${this.ronda}/${RONDAS.length}`, R.jefe ? 'HALLAZGO CRÍTICO en campo' : `${R.n} hallazgos`);
         },
         tick(dt, t) {
             if (this.fin) return;
@@ -688,9 +710,9 @@ export function mEvaluacion(e, ctx) {
         },
         textoHud() {
             if (this.entra && this.entra > e.t) return `Siguiente revisión en ${Math.ceil(this.entra - e.t)}s`;
-            const auditor = e.bots.find(b => b.vivo && b.nombre === 'EL AUDITOR');
-            if (auditor) return `AUDITOR: ${Math.ceil(auditor.hp)}/${auditor.hpMax} · revisores vivos: ${this.vivos}`;
-            return `Revisión ${this.ronda}/${RONDAS.length} · enemigos: ${this.vivos}`;
+            const critic = e.bots.find(b => b.vivo && b.nombre === 'HALLAZGO CRÍTICO');
+            if (critic) return `HALLAZGO CRÍTICO: ${Math.ceil(critic.hp)}/${critic.hpMax} · hallazgos abiertos: ${this.vivos}`;
+            return `Revisión ${this.ronda}/${RONDAS.length} · hallazgos abiertos: ${this.vivos}`;
         },
     };
     return M;

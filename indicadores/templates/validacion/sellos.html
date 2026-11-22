@@ -39,7 +39,7 @@
             {% endfor %}
         </select>
     </div>
-    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold transition-colors">
+    <button type="submit" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-semibold transition-colors">
         <i class="fas fa-filter mr-1"></i> Filtrar
     </button>
     {% if filtro_sello != 'todos' or q %}
@@ -50,7 +50,7 @@
 <!-- ============ INDICADORES ============ -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-10">
     <div class="px-8 py-5 flex justify-between items-center" style="background:linear-gradient(90deg,#0d9488,#0e7490);">
-        <h3 class="text-lg font-bold text-white">
+        <h3 class="text-lg font-bold text-slate-800">
             <i class="fas fa-chart-line mr-2"></i>Indicadores
         </h3>
         <span class="text-sm text-teal-100">{{ n_indicadores }} en total</span>
@@ -99,11 +99,11 @@
                 <div class="shrink-0 flex items-center gap-2">
                     <button type="button" onclick="toggleDet('det-ind-{{ ind.id }}', this)"
                             title="Ver metadata a validar"
-                            class="w-8 h-8 rounded-lg text-slate-400 hover:text-teal-600 hover:bg-teal-50 transition-colors">
+                            class="w-8 h-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors">
                         <i class="fas fa-chevron-down text-xs transition-transform"></i>
                     </button>
                     <span class="px-2 py-0.5 rounded-full text-xs font-semibold
-                        {% if ind.pct_metadatos >= umbral_sello_min %}bg-emerald-100 text-emerald-700
+                        {% if ind.pct_metadatos >= umbral_sello_min %}bg-emerald-50 text-emerald-800
                         {% else %}bg-rose-100 text-rose-700{% endif %}"
                         title="Completitud de metadata">
                         <i class="fas fa-clipboard-check mr-1"></i>{{ ind.pct_metadatos }}%
@@ -128,110 +128,7 @@
                     {% endif %}
                 </div>
             </div>
-            <div id="det-ind-{{ ind.id }}" class="hidden px-8 py-5 bg-teal-50/40 border-t border-slate-100">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4 text-sm">
-                    <p class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-teal-800 border-b border-teal-200 pb-1">Identificación</p>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">0.1 Nombre</p>
-                        <p class="text-slate-600">{{ ind.nombre|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">0.2 Código · 0.3 Sigla · 0.4 Grupo</p>
-                        <p class="text-slate-600">{{ ind.codigo_indicador|default:'N/A' }} · {{ ind.sigla|default:'N/A' }} · {{ ind.grupo_indicador|default:'N/A' }}</p>
-                    </div>
-                    <p class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-teal-800 border-b border-teal-200 pb-1">1 · Contacto institucional</p>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">1.1 Entidad u organismo responsable</p>
-                        <p class="text-slate-600">{{ ind.organismo_responsable.nombre|default:'N/A' }}{% if ind.entidad_responsable_legado %} · legado: {{ ind.entidad_responsable_legado }}{% endif %}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">1.3 Área o dependencia</p>
-                        <p class="text-slate-600">{{ ind.suborganismo.nombre|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">1.4 Correo · 1.5 Teléfono</p>
-                        <p class="text-slate-600">{{ ind.correo_contacto|default:'N/A' }} · {{ ind.telefono_contacto|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">1.6 Fecha de publicación de los metadatos</p>
-                        <p class="text-slate-600">{{ ind.fecha_publicacion_metadatos|date:'d/m/Y'|default:'N/A' }}</p>
-                    </div>
-                    <p class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-teal-800 border-b border-teal-200 pb-1">2 · Características del indicador</p>
-                    <div class="md:col-span-2">
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.2 Descripción del indicador</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ ind.descripcion_indicador|default_if_none:''|striptags|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.3 Cálculo / Método de medición</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ ind.metodo_medicion|default_if_none:''|striptags|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.4 Unidad de medida</p>
-                        <p class="text-slate-600">{{ ind.unidad_medida|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.5 Fuente de la información</p>
-                        <p class="text-slate-600">{{ ind.fuente_datos|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.6 Operación estadística</p>
-                        <p class="text-slate-600">{{ ind.operacion.nombre|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.7 Nombre del conjunto de datos</p>
-                        <p class="text-slate-600">{{ ind.nombre_conjunto_datos|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.8 Nomenclaturas y clasificaciones</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ ind.nomenclaturas_clasificaciones|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.9 Alcance temático</p>
-                        <p class="text-slate-600">{{ ind.alcance_tematico|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.10 Población objetivo</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ ind.poblacion_objetivo|default_if_none:''|striptags|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.11 Cobertura geográfica</p>
-                        <p class="text-slate-600">{{ ind.cobertura_geografica|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">2.12 Período de referencia · 2.13 Período base</p>
-                        <p class="text-slate-600">{{ ind.periodo_referencia|default:'N/A' }} · {{ ind.periodo_base|default:'N/A' }}</p>
-                    </div>
-                    <p class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-teal-800 border-b border-teal-200 pb-1">3 · Difusión</p>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">3.1 Serie histórica · 3.2 Frecuencia</p>
-                        <p class="text-slate-600">{{ ind.serie_historica_disponible|default:'N/A' }} · {{ ind.frecuencia_difusion|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">3.3 Medios de difusión</p>
-                        <p class="text-slate-600">{{ ind.medios_difusion|default:'N/A' }}</p>
-                    </div>
-                    <p class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-teal-800 border-b border-teal-200 pb-1">4 · Comentarios</p>
-                    <div class="md:col-span-2">
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">4.1 Comentarios adicionales</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ ind.comentarios_adicionales|default:'N/A' }}</p>
-                    </div>
-                    <p class="md:col-span-2 text-[11px] font-bold uppercase tracking-wider text-teal-800 border-b border-teal-200 pb-1">5–6 · Referencias y responsabilidad</p>
-                    <div class="md:col-span-2">
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">5.1 Referencias</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ ind.referencias|default:'N/A' }}</p>
-                    </div>
-                    <div class="md:col-span-2">
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">6.3 Equipo responsable</p>
-                        <p class="text-slate-600">{{ ind.equipo_responsable.nombre|default:'N/A' }}</p>
-                    </div>
-                </div>
-                <div class="mt-4 pt-3 border-t border-teal-100 flex justify-end">
-                    <a href="{% url 'indicadores:conjunto_datos_detalle' ind.id %}" target="_blank"
-                       class="text-xs font-semibold text-teal-700 hover:text-teal-900">
-                        <i class="fas fa-external-link-alt mr-1"></i>Ver ficha técnica completa
-                    </a>
-                </div>
-            </div>
+            <div id="det-ind-{{ ind.id }}" class="hidden px-8 py-5 bg-emerald-50/40 border-t border-slate-100" data-load-url="{% url 'indicadores:validacion_sello_panel' 'ind' ind.id %}"><p class="text-xs text-slate-400 animate-pulse">Cargando metadata…</p></div>
         </div>
                     {% endfor %}
                 </details>
@@ -251,11 +148,20 @@
 <!-- ============ VARIABLES DE CONJUNTOS DE DATOS ============ -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-10">
     <div class="px-8 py-5 flex justify-between items-center" style="background:linear-gradient(90deg,#7c3aed,#6d28d9);">
-        <h3 class="text-lg font-bold text-white">
+        <h3 class="text-lg font-bold text-slate-800">
             <i class="fas fa-table mr-2"></i>Variables de conjuntos de datos
         </h3>
         <span class="text-sm text-violet-100">{{ n_variables }} en total</span>
     </div>
+    {% if conjunto_sel %}
+    <div class="px-8 py-3 bg-violet-50 border-b border-violet-100 flex items-center justify-between">
+        <p class="text-sm text-violet-800">
+            <i class="fas fa-filter mr-1"></i>
+            Conjunto filtrado — {{ n_variables }} variable{{ n_variables|pluralize:"s" }}
+        </p>
+        <a href="?sello={{ filtro_sello }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="text-xs font-semibold text-violet-700 hover:text-violet-900">← Ver árbol completo</a>
+    </div>
+    {% endif %}
     {% if grupos_variables %}
     <div class="divide-y divide-slate-200">
         {% for gdom in grupos_variables %}
@@ -280,8 +186,8 @@
                         <span class="text-xs text-slate-400">({{ gsub.n }})</span>
                     </summary>
                     {% for gconj in gsub.conjuntos %}
-                    <div class="pl-16 pr-8 py-2.5 bg-violet-50/50 border-b border-violet-100 flex items-center justify-between gap-3">
-                        <span class="text-xs font-bold text-violet-700 uppercase tracking-wide truncate">
+                    <div class="pl-16 pr-8 py-2.5 bg-emerald-50/50 border-b border-violet-100 flex items-center justify-between gap-3">
+                        <span class="text-xs font-bold text-emerald-700 uppercase tracking-wide truncate">
                             <i class="fas fa-database mr-1"></i>{{ gconj.conjunto.nombre|default:'Sin conjunto'|truncatewords:8 }}
                             <span class="text-violet-400 normal-case font-medium">({{ gconj.n }})</span>
                         </span>
@@ -289,7 +195,7 @@
                 {% with ind=gconj.conjunto.indicadores.first %}
                 {% if ind %}
                 <a href="{% url 'indicadores:conjunto_datos_detalle' ind.id %}" target="_blank"
-                   class="text-xs font-semibold text-slate-500 hover:text-violet-700 whitespace-nowrap">
+                   class="text-xs font-semibold text-slate-500 hover:text-emerald-700 whitespace-nowrap">
                     <i class="fas fa-external-link-alt mr-1"></i>Ver ficha
                 </a>
                 {% endif %}
@@ -298,7 +204,7 @@
                 <form method="post" action="{% url 'indicadores:validacion_sello_otorgar' 'conjunto' gconj.conjunto.pk %}">
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button type="submit" class="text-xs font-semibold text-violet-600 hover:text-violet-800 whitespace-nowrap">
+                    <button type="submit" class="text-xs font-semibold text-slate-600 hover:text-slate-800 whitespace-nowrap">
                         Sellar todo el conjunto →
                     </button>
                 </form>
@@ -312,7 +218,7 @@
                     {% include 'indicadores/_sello_badge.html' with sello=var.sello_calidad size='sm' %}
                     <div class="min-w-0">
                         <p class="text-sm text-slate-800 truncate">
-                            <span class="font-mono text-xs text-violet-600 mr-1">{{ var.codigo_variable }}</span>
+                            <span class="font-mono text-xs text-slate-600 mr-1">{{ var.codigo_variable }}</span>
                             {{ var.nombre_variable }}
                         </p>
                     </div>
@@ -320,11 +226,11 @@
                 <div class="shrink-0 flex items-center gap-2">
                     <button type="button" onclick="toggleDet('det-var-{{ var.id }}', this)"
                             title="Ver metadata a validar"
-                            class="w-7 h-7 rounded-lg text-slate-400 hover:text-violet-600 hover:bg-violet-50 transition-colors">
+                            class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-emerald-50 transition-colors">
                         <i class="fas fa-chevron-down text-xs transition-transform"></i>
                     </button>
                     <span class="px-2 py-0.5 rounded-full text-xs font-semibold
-                        {% if var.pct_metadatos >= 70 %}bg-emerald-100 text-emerald-700
+                        {% if var.pct_metadatos >= 70 %}bg-emerald-50 text-emerald-800
                         {% elif var.pct_metadatos >= 35 %}bg-amber-100 text-amber-700
                         {% else %}bg-rose-100 text-rose-700{% endif %}"
                         title="Completitud de metadata">
@@ -349,68 +255,17 @@
                     {% endif %}
                 </div>
             </div>
-            <div id="det-var-{{ var.id }}" class="hidden px-8 py-4 bg-violet-50/40 border-t border-slate-100">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-3 text-sm">
-                    <div class="md:col-span-3">
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Definición conceptual</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ var.definicion_conceptual|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Tipo de dato / representación</p>
-                        <p class="text-slate-600">{{ var.tipo_dato|default:'N/A' }} · {{ var.tipo_representacion|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Unidad de medida</p>
-                        <p class="text-slate-600">{{ var.unidad_medida|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Dominio del dato</p>
-                        <p class="text-slate-600">{{ var.dominio_dato|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Población objetivo</p>
-                        <p class="text-slate-600">{{ var.poblacion_objetivo|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Cobertura geográfica</p>
-                        <p class="text-slate-600">{{ var.cobertura_geografica|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Desagregación geo. / temática</p>
-                        <p class="text-slate-600">{{ var.desagregacion_geografica|default:'N/A' }} · {{ var.desagregacion_tematica|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Periodicidad</p>
-                        <p class="text-slate-600">{{ var.periodicidad|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Tipo / categoría de variable</p>
-                        <p class="text-slate-600">{{ var.tipo_variable_estadistica|default:'N/A' }} · {{ var.categoria_estadistica|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Fuente de datos</p>
-                        <p class="text-slate-600">{{ var.fuente_datos|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Organismo productor</p>
-                        <p class="text-slate-600">{{ var.organismo_productor.nombre|default:var.organismo_productor_legado|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Pregunta / universo / concepto (DDI)</p>
-                        <p class="text-slate-600">{{ var.pregunta|default:'N/A' }} · {{ var.universo|default:'N/A' }} · {{ var.concepto|default:'N/A' }}</p>
-                    </div>
-                    <div>
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Referencias</p>
-                        <p class="text-slate-600">{{ var.referencias|default:'N/A' }}</p>
-                    </div>
-                    <div class="md:col-span-3">
-                        <p class="font-semibold text-slate-700 text-xs uppercase tracking-wide">Observaciones</p>
-                        <p class="text-slate-600 whitespace-pre-line">{{ var.observaciones|default:'N/A' }}</p>
-                    </div>
-                </div>
-            </div>
+            <div id="det-var-{{ var.id }}" class="hidden px-8 py-4 bg-emerald-50/40 border-t border-slate-100" data-load-url="{% url 'indicadores:validacion_sello_panel' 'var' var.id %}"><p class="text-xs text-slate-400 animate-pulse">Cargando metadata…</p></div>
         </div>
         {% endfor %}
+        {% if gconj.variables|length < gconj.n and gconj.conjunto.pk %}
+        <div class="px-8 py-2.5 bg-slate-50 border-b border-violet-100 text-center">
+            <a href="?conjunto={{ gconj.conjunto.pk }}&sello={{ filtro_sello }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="text-xs font-semibold text-emerald-700 hover:text-teal-900">
+                Ver las {{ gconj.n }} variables del conjunto →
+            </a>
+        </div>
+        {% endif %}
         {% endfor %}
                 </details>
                 {% endfor %}
@@ -430,6 +285,13 @@ function toggleDet(id, btn) {
     panel.classList.toggle('hidden');
     const icon = btn.querySelector('i');
     icon.classList.toggle('rotate-180');
+    if (panel.dataset.loadUrl && !panel.dataset.loaded && !panel.classList.contains('hidden')) {
+        panel.dataset.loaded = '1';
+        fetch(panel.dataset.loadUrl)
+            .then(r => r.text())
+            .then(html => { panel.innerHTML = html; })
+            .catch(() => { panel.innerHTML = '<p class="text-xs text-red-500">Error al cargar la metadata.</p>'; });
+    }
 }
 </script>
 

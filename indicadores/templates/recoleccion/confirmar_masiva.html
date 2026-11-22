@@ -6,7 +6,7 @@
 {% block content %}
 <div class="max-w-4xl mx-auto p-6">
   <h1 class="text-2xl font-bold text-slate-800 mb-2">
-    <svg class="w-6 h-6 inline mr-2 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg class="w-6 h-6 inline mr-2 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
     </svg>
     Confirmar Envío — {{ carga_masiva.codigo_evidencia }}
@@ -16,12 +16,12 @@
   </p>
 
   <!-- RESUMEN GENERAL -->
-  <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-5 mb-6">
-    <h3 class="font-semibold text-emerald-800 mb-3">Resumen de envío</h3>
+  <div class="bg-emerald-50 border border-green-100 rounded-xl p-5 mb-6">
+    <h3 class="font-semibold text-emerald-900 mb-3">Resumen de envío</h3>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="text-center">
-        <div class="text-2xl font-bold text-emerald-700">{{ cargas_individuales|length }}</div>
-        <div class="text-xs text-emerald-600">Tareas a enviar</div>
+        <div class="text-2xl font-bold text-emerald-800">{{ cargas_individuales|length }}</div>
+        <div class="text-xs text-emerald-700">Tareas a enviar</div>
       </div>
       <div class="text-center">
         <div class="text-2xl font-bold text-blue-700">{{ dominios_detectados|length }}</div>
@@ -44,7 +44,10 @@
 
   <!-- DETALLE POR INDICADOR -->
   <div class="bg-white rounded-xl shadow p-4 mb-6">
-    <h3 class="font-semibold text-slate-700 mb-3">Tareas individuales que se enviarán al administrador</h3>
+    <h3 class="font-semibold text-slate-700 mb-3">
+      Tareas individuales que se enviarán al administrador ({{ cargas_individuales.paginator.count }})
+      {% if cargas_individuales.paginator.num_pages > 1 %}<span class="text-xs font-normal text-slate-400">— página {{ cargas_individuales.number }} de {{ cargas_individuales.paginator.num_pages }}</span>{% endif %}
+    </h3>
     <div class="space-y-2">
       {% for carga in cargas_individuales %}
       <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100">
@@ -57,12 +60,25 @@
         <div class="text-right">
           <span class="text-xs text-slate-500">{{ carga.registros_procesados }} registros</span>
           {% if carga.preferencias_grafico %}
-          <br><span class="text-xs text-emerald-600">Gráfico: {{ carga.preferencias_grafico.tipo_grafico }}</span>
+          <br><span class="text-xs text-emerald-700">Gráfico: {{ carga.preferencias_grafico.tipo_grafico }}</span>
           {% endif %}
         </div>
       </div>
       {% endfor %}
     </div>
+    {% if cargas_individuales.has_other_pages %}
+    <div class="mt-4 flex items-center justify-between">
+      <p class="text-sm text-slate-500">Página {{ cargas_individuales.number }} de {{ cargas_individuales.paginator.num_pages }}</p>
+      <div class="flex gap-2">
+        {% if cargas_individuales.has_previous %}
+        <a href="?page={{ cargas_individuales.previous_page_number }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">← Anterior</a>
+        {% endif %}
+        {% if cargas_individuales.has_next %}
+        <a href="?page={{ cargas_individuales.next_page_number }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">Siguiente →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <!-- INFO SOBRE QUÉ PASA DESPUÉS -->
@@ -99,7 +115,7 @@
       <form method="post" class="inline">
         {% csrf_token %}
         <input type="hidden" name="accion" value="confirmar">
-        <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition">
+        <button type="submit" class="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg shadow transition">
           Confirmar y enviar al administrador
         </button>
       </form>

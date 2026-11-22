@@ -1,85 +1,61 @@
 {% extends 'indicadores/base.html' %}
 {% load static %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'indicadores/css/siied_paginas.css' %}">
+<style>
+    .skill-file {
+        background: var(--siied-blue-soft); color: var(--siied-blue);
+        border: 1px solid var(--siied-border);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .82rem; border-radius: 8px; padding: .6rem .8rem;
+        overflow-x: auto; display: block; word-break: break-all;
+    }
+</style>
+{% endblock %}
 {% block content %}
+<div class="page-canvas">
+<div class="container mx-auto px-4 pt-10 pb-16 max-w-6xl">
 
-<!-- Hero -->
-<div class="relative bg-amber-700 overflow-hidden">
-    <div class="absolute inset-0 opacity-10">
-        <div class="absolute inset-0" style="background-image: url('data:image/svg+xml,%3Csvg width=\"60\" height=\"60\" viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\"%3E%3Cg fill=\"%23ffffff\" fill-opacity=\"0.1\"%3E%3Cpath d=\"M30 0l30 30-30 30L0 30z\" fill=\"none\" stroke=\"%23374151\" stroke-width=\"1\"/%3E%3Ccircle cx=\"30\" cy=\"30\" r=\"10\" fill=\"none\" stroke=\"%23374151\" stroke-width=\"1\"/%3E%3C/g%3E%3C/svg%3E');"></div>
-    </div>
-    <div class="relative container mx-auto px-4 py-16">
-        <div class="grid lg:grid-cols-2 gap-12 items-center">
-            <div class="space-y-8">
-                <div class="flex justify-center lg:justify-start">
-                    <div class="w-80 h-32 flex items-center justify-center bg-white rounded-2xl border border-amber-200 shadow-2xl">
-                        <div class="text-center px-6">
-                            <i class="fas fa-graduation-cap text-5xl text-amber-700"></i>
-                            <p class="mt-2 font-bold text-amber-800 tracking-wide">SIIED · Skill</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="space-y-6">
-                    <h1 class="text-3xl lg:text-5xl font-bold text-white leading-tight">
-                        Skill SIIED
-                        <span class="block text-amber-100">API Abierta para tu IA</span>
-                    </h1>
-                    <p class="text-xl text-white leading-relaxed">
-                        Una skill que enseña a tu asistente de IA a usar la API abierta
-                        del SIIED: qué endpoints existen, cómo descubrir indicadores
-                        y conjuntos de datos, y cómo leer microdata correctamente.
-                    </p>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-white">
-                        <div class="flex items-center space-x-3">
-                            <div class="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                            <span class="font-medium">Formato Agent Skills</span>
-                        </div>
-                        <div class="flex items-center space-x-3">
-                            <div class="w-2 h-2 bg-amber-200 rounded-full animate-pulse"></div>
-                            <span class="font-medium">1 archivo SKILL.md</span>
-                        </div>
-                        <div class="flex items-center space-x-3">
-                            <div class="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                            <span class="font-medium">Sin credenciales</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="space-y-8">
-                <div class="bg-white rounded-2xl p-8 border border-amber-200 shadow-lg">
-                    <h3 class="text-2xl font-bold text-amber-800 mb-6 text-center">Descarga</h3>
-                    <div class="mb-6">
-                        <label class="block text-sm font-medium text-amber-700 mb-2">Archivo de la skill</label>
-                        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-900 font-mono text-sm break-all">
-                            siied-api-abierta/SKILL.md
-                        </div>
-                    </div>
-                    <div class="space-y-3">
-                        <a href="{% static 'indicadores/skills/siied-api-abierta/SKILL.md' %}" download
-                           class="flex-1 bg-amber-700 text-white hover:bg-amber-800 font-medium py-3 px-6 rounded-lg transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-1 text-center block">
-                            <i class="fas fa-download mr-2"></i>Descargar SKILL.md
-                        </a>
-                        <a href="#instalar-skill"
-                           class="text-amber-700 hover:text-amber-900 transition-colors duration-300 underline text-center block">
-                            <i class="fas fa-circle-arrow-down mr-2"></i>Cómo instalarla
-                        </a>
-                    </div>
-                </div>
+    <nav class="pcrumb mb-7">
+        <a href="{% url 'indicadores:home' %}"><i class="fas fa-house mr-1"></i>Inicio</a>
+        <span class="sep">/</span>
+        <span class="here">Skill SIIED</span>
+    </nav>
+
+    <div class="grid lg:grid-cols-3 gap-8 mb-12">
+        <div class="lg:col-span-2">
+            <span class="pchip mb-3"><i class="fas fa-graduation-cap"></i> SIIED · Skill</span>
+            <h1 class="ptitle">Skill SIIED <span class="pgrad">API Abierta</span></h1>
+            <p class="psub mt-3">
+                Una skill que enseña a tu asistente de IA a usar la API abierta
+                del SIIED: qué endpoints existen, cómo descubrir indicadores
+                y conjuntos de datos, y cómo leer microdata correctamente.
+            </p>
+            <div class="flex flex-wrap gap-2 mt-5">
+                <span class="schip">Formato Agent Skills</span>
+                <span class="schip">1 archivo SKILL.md</span>
+                <span class="schip">Sin credenciales</span>
             </div>
         </div>
-        <div class="mt-12 flex justify-center">
-            <div class="w-48 h-1 from-transparent via-white/70 to-transparent rounded-full"></div>
+        <div class="pbox p-6 self-start">
+            <h3 class="font-semibold mb-4" style="font-family:var(--siied-serif);color:var(--siied-ink)">Descarga</h3>
+            <label class="block text-xs font-semibold uppercase tracking-wide mb-1.5" style="color:var(--siied-text-soft)">Archivo de la skill</label>
+            <code class="skill-file mb-5">siied-api-abierta/SKILL.md</code>
+            <a href="{% static 'indicadores/skills/siied-api-abierta/SKILL.md' %}" download class="sbtn sbtn-solid w-full justify-center mb-2">
+                <i class="fas fa-download"></i> Descargar SKILL.md
+            </a>
+            <a href="#instalar-skill" class="sbtn sbtn-outline w-full justify-center">
+                <i class="fas fa-circle-arrow-down"></i> Cómo instalarla
+            </a>
         </div>
     </div>
-</div>
 
-<div class="py-8"></div>
-
-<div class="container mx-auto px-4 pb-12 max-w-6xl space-y-10">
+<div class="space-y-8">
 
     <!-- ¿Qué es una skill? -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-4">
-            <i class="fas fa-circle-question text-amber-700 mr-2"></i>¿Qué es esta skill?
+    <div class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-circle-question"></i> ¿Qué es esta skill?
         </h2>
         <p class="text-slate-600 leading-relaxed mb-4">
             Una <strong>skill</strong> es un paquete de instrucciones (estándar <em>Agent Skills</em>:
@@ -99,9 +75,9 @@
                 <li>Canal de soporte y contacto institucional.</li>
             </ul>
         </div>
-        <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <i class="fas fa-lightbulb mr-1"></i>
-            <strong>Skill vs MCP:</strong> el <a href="{% url 'indicadores:mcp_documentacion' %}" class="underline font-semibold">servidor MCP</a>
+        <div class="mt-5 phelp p-4 text-sm" style="color:var(--siied-text-soft)">
+            <i class="fas fa-lightbulb mr-1" style="color:var(--siied-blue)"></i>
+            <strong>Skill vs MCP:</strong> el <a href="{% url 'indicadores:mcp_documentacion' %}" class="underline font-semibold" style="color:var(--siied-blue)">servidor MCP</a>
             le da a tu IA <em>herramientas listas</em> que ya hablan con el SIIED. La skill le enseña a
             <em>manejar la API REST directamente</em> — útil si tu cliente no soporta MCP o prefieres
             que el agente llame los endpoints por sí mismo (con <code>curl</code>, Python, etc.).
@@ -110,9 +86,9 @@
     </div>
 
     <!-- Instalar la skill -->
-    <div id="instalar-skill" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-4">
-            <i class="fas fa-circle-arrow-down text-amber-700 mr-2"></i>Cómo instalarla
+    <div id="instalar-skill" class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-circle-arrow-down"></i> Cómo instalarla
         </h2>
         <p class="text-slate-600 mb-6">
             Descarga el <code>SKILL.md</code> y colócalo en el directorio de skills de tu cliente
@@ -181,39 +157,39 @@ curl -o ~/.claude/skills/siied-api-abierta/SKILL.md \
     </div>
 
     <!-- Guías MCP por cliente (mismo include del instructivo MCP) -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-        <h2 class="text-2xl font-bold text-slate-800 mb-2">
-            <i class="fas fa-microchip text-cyan-700 mr-2"></i>¿Y el servidor MCP?
+    <div class="pbox p-8">
+        <h2 class="psec">
+            <i class="fas fa-microchip"></i> ¿Y el servidor MCP?
         </h2>
-        <p class="text-slate-500 text-sm mb-4">
+        <p class="text-sm mb-4" style="color:var(--siied-text-soft)">
             Si además de la skill quieres conectar el MCP del SIIED (herramientas nativas en tu
             asistente), así se instala en cada cliente — más detalle en el
-            <a href="{% url 'indicadores:mcp_documentacion' %}" class="underline text-amber-700 font-semibold">instructivo MCP</a>.
+            <a href="{% url 'indicadores:mcp_documentacion' %}" class="underline font-semibold" style="color:var(--siied-blue)">instructivo MCP</a>.
         </p>
         {% include 'indicadores/_mcp_clientes_guia.html' %}
     </div>
 
     <!-- Solicitar acceso -->
-    <div class="bg-amber-700 rounded-2xl shadow-lg p-8 text-white">
+    <div class="pbox p-8" style="background:var(--siied-ink);border-color:var(--siied-ink);color:#fff">
         <div class="grid md:grid-cols-2 gap-8 items-center">
             <div>
-                <h2 class="text-2xl font-bold mb-3">
-                    <i class="fas fa-envelope mr-2"></i>¿Necesitas más acceso?
+                <h2 class="text-xl font-bold mb-3" style="font-family:var(--siied-serif)">
+                    <i class="fas fa-envelope mr-2" style="color:#8fb8dd"></i>¿Necesitas más acceso?
                 </h2>
-                <p class="text-amber-50 leading-relaxed mb-4">
+                <p class="leading-relaxed mb-4" style="color:rgba(255,255,255,.8)">
                     La skill y la API abierta son públicas — no requieren credenciales.
                     Si eres funcionario y necesitas <strong>token MCP</strong> para cargar
                     datos o consultar la hoja de vida FICED, escríbenos con tu nombre,
                     organismo, correo institucional y uso previsto.
                 </p>
                 <a href="mailto:sistemaestadistico@cali.gov.co?subject=Solicitud%20token%20MCP%20SIIED&body=Nombre%3A%0AOrganismo%3A%0ACorreo%20institucional%3A%0AUso%20previsto%20%28recolecci%C3%B3n%20%2F%20validaci%C3%B3n%20FICED%29%3A"
-                   class="inline-block bg-white text-amber-800 font-semibold py-3 px-6 rounded-lg hover:bg-amber-50 transition-colors">
-                    <i class="fas fa-paper-plane mr-2"></i>sistemaestadistico@cali.gov.co
+                   class="sbtn sbtn-solid">
+                    <i class="fas fa-paper-plane"></i> sistemaestadistico@cali.gov.co
                 </a>
             </div>
-            <div class="bg-white/10 rounded-xl p-6 border border-white/20">
-                <h4 class="font-bold mb-2"><i class="fas fa-comment-dots mr-2"></i>¿Prefieres la burbuja?</h4>
-                <p class="text-sm text-amber-50 leading-relaxed">
+            <div class="rounded-xl p-6" style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15)">
+                <h4 class="font-bold mb-2"><i class="fas fa-comment-dots mr-2" style="color:#8fb8dd"></i>¿Prefieres la burbuja?</h4>
+                <p class="text-sm leading-relaxed" style="color:rgba(255,255,255,.8)">
                     También puedes enviar tu requerimiento por la <strong>burbuja flotante de
                     chat</strong> (esquina inferior derecha del sitio) — llega al mismo correo
                     <em>sistemaestadistico@cali.gov.co</em>.
@@ -222,5 +198,7 @@ curl -o ~/.claude/skills/siied-api-abierta/SKILL.md \
         </div>
     </div>
 
+</div>
+</div>
 </div>
 {% endblock %}

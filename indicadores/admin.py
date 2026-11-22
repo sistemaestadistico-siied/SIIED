@@ -2827,6 +2827,15 @@ class OrganismoAdmin(admin.ModelAdmin):
         ('Contacto', {
             'fields': ('email_contacto', 'responsable')
         }),
+        ('Alias para cruce de fuentes', {
+            'fields': ('alias',),
+            'description': ('Nombres alternativos (uno por línea) con los que '
+                            'este organismo aparece en fuentes de texto libre '
+                            'como el inventario de operaciones estadísticas. '
+                            'Si el formulario muestra TODAS las operaciones, '
+                            'agregue aquí la grafía exacta usada en el '
+                            'inventario.'),
+        }),
         ('FICED', {
             'fields': ('sin_pp', 'sin_obs'),
             'description': ('Marcar cuando el organismo no tiene los equipos '
@@ -3299,7 +3308,8 @@ class ICEDFormularioAdmin(admin.ModelAdmin):
             'fields': ('observaciones_validador',),
         }),
     )
-    actions = ['calcular_puntajes', 'marcar_validado', 'devolver_correccion']
+    actions = ['calcular_puntajes', 'marcar_validado', 'devolver_correccion',
+               'limpiar_respuesta_p23']
 
     @admin.display(description='Puntaje ICED')
     def puntaje_global_colored(self, obj):
@@ -3335,6 +3345,31 @@ class ICEDFormularioAdmin(admin.ModelAdmin):
     def devolver_correccion(self, request, queryset):
         queryset.update(estado='devuelto')
         self.message_user(request, f'{queryset.count()} formulario(s) devuelto(s) para corrección.')
+
+    @admin.action(description='Limpiar respuesta P23 (operaciones estadísticas)')
+    def limpiar_respuesta_p23(self, request, queryset):
+        """Vacía p23_operaciones_estadisticas del JSON del módulo D.
+
+        Sirve cuando el paso ya se guardó con el inventario completo:
+        al reabrir P23, el widget regenera las filas bloqueadas con la
+        lista filtrada por el organismo. Los demás pasos no se tocan.
+        """
+        limpiados = 0
+        for f in queryset:
+            resp = dict(f.respuestas_d or {})
+            claves = [k for k in resp
+                      if 'p23_operaciones_estadisticas' in k]
+            if not claves:
+                continue
+            for k in claves:
+                resp.pop(k)
+            f.respuestas_d = resp
+            f.save(update_fields=['respuestas_d'])
+            limpiados += 1
+        self.message_user(
+            request,
+            f'P23 limpiado en {limpiados} formulario(s): el paso se '
+            f'regenerará con la lista del organismo al reabrirlo.')
 
 
 @admin.register(ICEDRecursoHumano)

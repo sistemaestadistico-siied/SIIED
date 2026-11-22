@@ -122,28 +122,36 @@ def recoleccion_dashboard(request):
     ).order_by('-fecha_carga')[:5]
     
     # Cargas con correcciones solicitadas por el admin
-    cargas_con_correcciones = CargaSerieIndicador.objects.filter(
+    correcciones_qs = CargaSerieIndicador.objects.filter(
         usuario=request.user,
         estado='correcciones_solicitadas'
     ).select_related('indicador').order_by('-fecha_carga')
+    total_correcciones = correcciones_qs.count()
+    cargas_con_correcciones = correcciones_qs[:10]
 
     # Cargas masivas en proceso (validación del recolector o despachadas)
-    masivas_activas = (
+    masivas_qs = (
         CargaMasivaSerie.objects.filter(
             usuario=request.user,
             estado__in=('validacion_recolector', 'despachada')
         )
         .prefetch_related('cargas_series__indicador')
-        .order_by('-fecha_carga')[:5]
+        .order_by('-fecha_carga')
     )
+    total_masivas = masivas_qs.count()
+    masivas_activas = masivas_qs[:5]
 
     # Indicadores activos sin carga exitosa por este usuario
     indicadores_con_carga = CargaSerieIndicador.objects.filter(
         usuario=request.user, estado='exitoso'
     ).values_list('indicador_id', flat=True)
-    indicadores_pendientes = Indicador.objects.filter(
+    total_indicadores_activos = Indicador.objects.filter(activo=True).count()
+    pendientes_qs = Indicador.objects.filter(
         activo=True
-    ).exclude(id__in=indicadores_con_carga).order_by('codigo_indicador')[:15]
+    ).exclude(id__in=indicadores_con_carga).order_by('codigo_indicador')
+    total_pendientes = pendientes_qs.count()
+    indicadores_pendientes = pendientes_qs[:8]
+    total_con_carga = total_indicadores_activos - total_pendientes
     
     # Obtener perfil si existe (para usuarios no-staff)
     perfil = getattr(request.user, 'perfil_recolector', None)
@@ -157,8 +165,13 @@ def recoleccion_dashboard(request):
         'ultimas_series': ultimas_series,
         'ultimos_conjuntos_datos': ultimos_conjuntos_datos,
         'cargas_con_correcciones': cargas_con_correcciones,
+        'total_correcciones': total_correcciones,
         'masivas_activas': masivas_activas,
+        'total_masivas': total_masivas,
         'indicadores_pendientes': indicadores_pendientes,
+        'total_pendientes': total_pendientes,
+        'total_indicadores_activos': total_indicadores_activos,
+        'total_con_carga': total_con_carga,
     }
     
     return render(request, 'recoleccion/dashboard.html', context)
@@ -2525,9 +2538,16 @@ def actualizar_existente(request):
     mediante los formularios inline (sin necesidad de tener una carga previa).
     """
     q = request.GET.get('q', '').strip()
+    solo_pendientes = request.GET.get('pendientes') == '1'
 
     indicadores = Indicador.objects.filter(activo=True)
     conjuntos_datos = ConjuntoDatos.objects.all()
+
+    if solo_pendientes:
+        con_carga = CargaSerieIndicador.objects.filter(
+            usuario=request.user, estado='exitoso'
+        ).values_list('indicador_id', flat=True)
+        indicadores = indicadores.exclude(id__in=con_carga)
 
     if q:
         indicadores = indicadores.filter(
@@ -2537,13 +2557,18 @@ def actualizar_existente(request):
             Q(nombre__icontains=q)
         )
 
-    indicadores = indicadores.order_by('codigo_indicador')[:50]
-    conjuntos_datos = conjuntos_datos.order_by('nombre')[:50]
+    indicadores = indicadores.order_by('codigo_indicador')
+    conjuntos_datos = conjuntos_datos.order_by('nombre')
+
+    paginator = Paginator(indicadores, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'recoleccion/actualizar_existente.html', {
-        'indicadores': indicadores,
-        'conjuntos_datos': conjuntos_datos,
+        'indicadores': page_obj,
+        'conjuntos_datos': conjuntos_datos[:50],
+        'total_conjuntos_datos': conjuntos_datos.count(),
         'q': q,
+        'solo_pendientes': solo_pendientes,
     })
 
 
@@ -3467,10 +3492,14 @@ def revisar_masiva(request, carga_masiva_id):
             carga_masiva.save(update_fields=['resumen_json'])
             return redirect('indicadores:configurar_graficos_masiva', carga_masiva_id=carga_masiva.id)
 
+    # El detalle puede tener centenas de indicadores — paginar, no pintar todo
+    page_obj = Paginator(resumen.get('detalle', []), 50).get_page(
+        request.GET.get('page'))
+
     context = {
         'carga_masiva': carga_masiva,
         'resumen': resumen,
-        'indicadores': resumen.get('detalle', []),
+        'indicadores': page_obj,
         'indicadores_no_encontrados': resumen.get('indicadores_no_encontrados', []),
         'dominios_detectados': resumen.get('dominios_detectados', []),
         'advertencias': resumen.get('advertencias', []),
@@ -3505,12 +3534,30 @@ def configurar_graficos_masiva(request, carga_masiva_id):
         carga_masiva.indicadores_afectados.order_by('codigo_indicador')
     )
 
+    paginator = Paginator(indicadores_list, 25)
+
+    def _guardar(indicador, form):
+        carga_ind = cargas_por_indicador.get(indicador.id)
+        if carga_ind:
+            carga_ind.preferencias_grafico = {
+                'tipo_grafico': form.cleaned_data['tipo_grafico'],
+                'titulo': form.cleaned_data['nombre'],
+                'eje_x': form.cleaned_data.get('eje_x_titulo') or 'Año',
+                'eje_y': form.cleaned_data.get('eje_y_titulo') or indicador.unidad_medida or '',
+            }
+            carga_ind.save(update_fields=['preferencias_grafico'])
+
     if request.method == 'POST':
+        # Solo procesar los indicadores de la página enviada — guardado
+        # por página: los campos ind_<id>-* llegan solo de la página visible.
+        page_obj = paginator.get_page(request.POST.get('page'))
         forms_info_post = []
         todos_validos = True
 
-        for indicador in indicadores_list:
+        for indicador in page_obj.object_list:
             prefix = f"ind_{indicador.id}"
+            if f"{prefix}-tipo_grafico" not in request.POST:
+                continue
             form = GraficoMasivaForm(request.POST, prefix=prefix)
             if not form.is_valid():
                 todos_validos = False
@@ -3518,32 +3565,31 @@ def configurar_graficos_masiva(request, carga_masiva_id):
 
         if not todos_validos:
             messages.warning(request, 'Por favor corrija los errores en los formularios.')
-            context = {
+            return render(request, 'recoleccion/configurar_graficos_masiva.html', {
                 'carga_masiva': carga_masiva,
-                'forms_info': [{'indicador': i['indicador'], 'form': i['form']} for i in forms_info_post],
-            }
-            return render(request, 'recoleccion/configurar_graficos_masiva.html', context)
+                'forms_info': forms_info_post,
+                'page_obj': page_obj,
+                'total_indicadores': paginator.count,
+            })
 
-        # Guardar preferencias en cada CargaSerieIndicador (NO crear gráfico real)
         for item in forms_info_post:
-            indicador = item['indicador']
-            form = item['form']
-            carga_ind = cargas_por_indicador.get(indicador.id)
-            if carga_ind:
-                carga_ind.preferencias_grafico = {
-                    'tipo_grafico': form.cleaned_data['tipo_grafico'],
-                    'titulo': form.cleaned_data['nombre'],
-                    'eje_x': form.cleaned_data.get('eje_x_titulo') or 'Año',
-                    'eje_y': form.cleaned_data.get('eje_y_titulo') or indicador.unidad_medida or '',
-                }
-                carga_ind.save(update_fields=['preferencias_grafico'])
+            _guardar(item['indicador'], item['form'])
+
+        if page_obj.has_next():
+            messages.success(
+                request,
+                f'Página {page_obj.number} guardada. '
+                f'Continúe con la página {page_obj.next_page_number()}.')
+            return redirect(
+                f'{request.path}?page={page_obj.next_page_number()}')
 
         messages.success(request, 'Preferencias de gráfico guardadas. Revise el informe final.')
         return redirect('indicadores:confirmar_masiva', carga_masiva_id=carga_masiva.id)
 
-    # GET: preparar formularios
+    # GET: preparar formularios solo de la página actual
+    page_obj = paginator.get_page(request.GET.get('page'))
     forms_info = []
-    for indicador in indicadores_list:
+    for indicador in page_obj.object_list:
         prefix = f"ind_{indicador.id}"
         carga_ind = cargas_por_indicador.get(indicador.id)
         prefs = (carga_ind.preferencias_grafico or {}) if carga_ind else {}
@@ -3560,6 +3606,8 @@ def configurar_graficos_masiva(request, carga_masiva_id):
     context = {
         'carga_masiva': carga_masiva,
         'forms_info': forms_info,
+        'page_obj': page_obj,
+        'total_indicadores': paginator.count,
     }
     return render(request, 'recoleccion/configurar_graficos_masiva.html', context)
 
@@ -3627,10 +3675,13 @@ def confirmar_masiva(request, carga_masiva_id):
             )
             return redirect('indicadores:historial_cargas_series')
 
+    # Las tareas pueden ser centenas — paginar el detalle, mantener el total
+    page_obj = Paginator(cargas_individuales, 50).get_page(request.GET.get('page'))
+
     context = {
         'carga_masiva': carga_masiva,
         'resumen': resumen,
-        'cargas_individuales': cargas_individuales,
+        'cargas_individuales': page_obj,
         'dominios_detectados': resumen.get('dominios_detectados', []),
     }
     return render(request, 'recoleccion/confirmar_masiva.html', context)

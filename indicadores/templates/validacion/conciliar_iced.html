@@ -4,7 +4,7 @@
 {% block validacion_content %}
 
 <div class="mb-6">
-    <a href="{% url 'indicadores:validacion_dashboard' %}" class="text-sm text-emerald-600 hover:text-emerald-700 hover:underline">← Volver al dashboard</a>
+    <a href="{% url 'indicadores:validacion_dashboard' %}" class="text-sm text-emerald-700 hover:text-emerald-800 hover:underline">← Volver al dashboard</a>
     <h1 class="text-2xl font-bold text-slate-900 mt-2">
         Conciliación FICED por equipos
         <span class="text-lg font-normal text-slate-400">— {{ organismo.nombre }} · {{ periodo }}</span>
@@ -14,7 +14,7 @@
         respuestas de varios equipos, seleccione la que se consolidará como
         oficial del organismo.
     </p>
-    <div class="mt-3 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 text-xs text-indigo-800 max-w-3xl">
+    <div class="mt-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-xs text-slate-800 max-w-3xl">
         <strong>Criterio para la consolidación de respuestas:</strong> cuando existan
         diferencias entre las respuestas diligenciadas por los equipos técnicos,
         revise las opciones registradas y seleccione aquella que, de acuerdo con la
@@ -30,8 +30,8 @@
         {% for f in formularios %}
         <a href="{% url 'indicadores:validacion_revisar_iced' f.pk %}"
            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-colors
-                  {% if f.estado == 'validado' %}border-emerald-300 bg-emerald-50 text-emerald-800
-                  {% elif f.estado == 'enviado' %}border-indigo-300 bg-indigo-50 text-indigo-800
+                  {% if f.estado == 'validado' %}border-emerald-300 bg-emerald-50 text-emerald-900
+                  {% elif f.estado == 'enviado' %}border-emerald-300 bg-emerald-50 text-slate-800
                   {% elif f.estado == 'devuelto' %}border-amber-300 bg-amber-50 text-amber-800
                   {% else %}border-slate-200 bg-slate-50 text-slate-600{% endif %}">
             {{ f.equipo }}
@@ -46,7 +46,7 @@
         {% endfor %}
         {% if consolidado %}
         <a href="{% url 'indicadores:validacion_revisar_iced' consolidado.pk %}"
-           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-400 bg-emerald-100 text-emerald-900 text-sm font-semibold">
+           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-green-400 bg-emerald-50 text-emerald-900 text-sm font-semibold">
             Consolidado
             <span class="text-xs opacity-75">· {{ consolidado.get_estado_display }}</span>
         </a>
@@ -67,7 +67,7 @@
         {{ n_divergentes }} pregunta(s) tienen respuestas diferentes entre equipos — revisa y elige la respuesta oficial.
     </p>
     {% else %}
-    <p class="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 mt-4">
+    <p class="text-sm text-emerald-800 bg-emerald-50 border border-green-100 rounded-xl px-4 py-2 mt-4">
         No hay divergencias entre equipos. Puedes consolidar directamente.
     </p>
     {% endif %}
@@ -77,11 +77,11 @@
     {% csrf_token %}
     <div class="space-y-4">
         {% if confirm_pp or confirm_obs %}
-        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
             <p class="text-sm font-semibold text-indigo-900 mb-1">
                 Preguntas sin equipo que las responda
             </p>
-            <p class="text-xs text-indigo-700 mb-3">
+            <p class="text-xs text-emerald-700 mb-3">
                 Este organismo fue marcado
                 {% if confirm_pp and confirm_obs %}sin equipo de políticas públicas (ETPP) ni de observatorios (ETOBS){% elif confirm_pp %}sin equipo de políticas públicas (ETPP){% else %}sin equipo de observatorios (ETOBS){% endif %}.
                 Marque la confirmación para dejar la respuesta explícita en el consolidado.
@@ -115,7 +115,7 @@
                 {% if p.divergente %}
                 <span class="shrink-0 text-xs font-semibold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">Divergente</span>
                 {% else %}
-                <span class="shrink-0 text-xs font-semibold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">Coinciden</span>
+                <span class="shrink-0 text-xs font-semibold bg-emerald-50 text-emerald-900 px-3 py-1 rounded-full">Coinciden</span>
                 {% endif %}
             </div>
             {% if p.tiene_decision %}
@@ -123,13 +123,13 @@
                 {% for equipo, items in p.decision_items.items %}
                 {% if equipo in p.asignados %}
                 <label class="block rounded-xl border p-3 cursor-pointer transition-colors
-                              {% if items %}border-slate-200 hover:border-emerald-400 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50
+                              {% if items %}border-slate-200 hover:border-green-400 has-[:checked]:border-green-500 has-[:checked]:bg-emerald-50
                               {% else %}border-dashed border-slate-200 opacity-50{% endif %}">
                     <div class="flex items-center gap-2 mb-2">
                         {% if p.requiere_ganador %}
                         <input type="radio" name="ganador_{{ p.codigo }}" value="{{ equipo }}"
                                {% if not items %}disabled{% elif forloop.first or equipo == p.asignados.0 %}checked{% endif %}
-                               class="accent-emerald-600">
+                               class="accent-green-700">
                         {% endif %}
                         <span class="text-xs font-bold text-slate-700">{{ equipo }}</span>
                     </div>
@@ -154,7 +154,7 @@
             </p>
             {% endif %}
             {% if p.tiene_multiple %}
-            <p class="text-[11px] text-emerald-700 mt-2">
+            <p class="text-[11px] text-emerald-800 mt-2">
                 Esta pregunta incluye respuestas de selección múltiple: se unen automáticamente
                 las opciones marcadas por todos los equipos (todas son válidas).
             </p>
@@ -164,7 +164,7 @@
             <!-- Campos complementarios: se fusionan de todos los equipos, no
                  requieren elegir ganador -->
             <div class="mt-4 pt-4 border-t border-slate-100">
-                <p class="text-[11px] text-indigo-800 bg-indigo-50 border border-indigo-100 rounded-lg px-3 py-2 mb-3">
+                <p class="text-[11px] text-slate-800 bg-emerald-50 border border-indigo-100 rounded-lg px-3 py-2 mb-3">
                     Los campos de texto y tablas (actividades, descripciones, ¿cuál?, otros)
                     <strong>se fusionan de todos los equipos</strong> en la respuesta
                     consolidada, sea cual sea la opción seleccionada.
@@ -192,7 +192,7 @@
     <div class="sticky bottom-4 mt-8 flex justify-end">
         <button type="submit"
                 {% if bloqueo_conciliar %}disabled{% endif %}
-                class="{% if bloqueo_conciliar %}bg-slate-300 text-slate-500 cursor-not-allowed{% else %}bg-emerald-500 hover:bg-emerald-700 text-white{% endif %} font-semibold px-8 py-3 rounded-xl shadow-md transition-all">
+                class="{% if bloqueo_conciliar %}bg-slate-300 text-slate-500 cursor-not-allowed{% else %}bg-emerald-600 hover:bg-emerald-800 text-white{% endif %} font-semibold px-8 py-3 rounded-xl shadow-md transition">
             Consolidar respuestas oficiales
         </button>
     </div>
