@@ -847,9 +847,10 @@ def notificar_siied_iced_prevalidado(formulario):
 
 
 def notificar_organismo_iced_validado(formulario):
-    """Anuncia la medición oficial del FICED a TODOS los correos del
-    organismo cuando el facilitador SIIED calcula y valida el
-    consolidado. Invita a verla en /iced/modulo/."""
+    """Anuncia a TODOS los correos del organismo que el facilitador SIIED
+    aprobó la versión definitiva del consolidado FICED — registro de la
+    información oficial para el cálculo del índice. No menciona puntaje:
+    los resultados del ICED se publican con el informe del equipo SIIED."""
     destinatarios = {}  # email -> nombre (deduplicado)
 
     # Correo institucional del organismo
@@ -882,32 +883,32 @@ def notificar_organismo_iced_validado(formulario):
         return False
 
     organismo = formulario.organismo.nombre if formulario.organismo else ''
-    pct = (round(float(formulario.puntaje_global) * 100)
-           if formulario.puntaje_global else None)
-    nivel = formulario.nivel_global_display or ''
-    medicion = (
-        f"Puntaje global: <strong>{pct}%</strong> — nivel "
-        f"<strong>{nivel}</strong>." if pct is not None
-        else "La medición oficial ya está disponible en el módulo ICED.")
 
-    subject = (f"[SIIED] ICED {formulario.periodo} — medición oficial "
+    subject = (f"[SIIED] ICED {formulario.periodo} — consolidado aprobado "
                f"de {organismo}")
     html = f"""
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
         <div style="background:#16a34a;padding:16px;border-radius:8px 8px 0 0;">
-            <h2 style="color:#fff;margin:0;">Medición oficial del FICED publicada</h2>
+            <h2 style="color:#fff;margin:0;">Consolidado del FICED aprobado</h2>
         </div>
         <div style="border:1px solid #e5e7eb;border-top:none;padding:20px;border-radius:0 0 8px 8px;">
             <p><strong>Organismo:</strong> {organismo}</p>
             <p><strong>Periodo:</strong> {formulario.periodo}</p>
-            <p>El facilitador del equipo SIIED completó el cálculo y la
-            validación final del ICED de su organismo. {medicion}</p>
-            <p>Los resultados y el detalle por dimensión ya pueden
-            consultarse en el módulo ICED.</p>
+            <p>El facilitador del equipo SIIED aprobó la versión definitiva
+            del formulario consolidado de su organismo, que queda registrado
+            como la información oficial para el cálculo del índice.</p>
+            <p>Los resultados del ICED se publican con el informe de
+            resultados que emite el equipo SIIED una vez finalice la
+            revisión de todos los organismos.</p>
+            <p style="font-size:12px;color:#6b7280;">
+                El módulo público ICED se habilita cuando el equipo SIIED
+                publique oficialmente los resultados; hasta entonces el
+                consolidado no aparece allí.
+            </p>
             <p style="margin-top:20px;">
                 <a href="{_get_site_url()}/iced/modulo/"
                    style="background:#16a34a;color:#fff;padding:10px 20px;text-decoration:none;border-radius:6px;">
-                    Ver la medición en el módulo ICED
+                    Ir al módulo ICED
                 </a>
             </p>
             <p style="color:#9ca3af;font-size:12px;margin-top:24px;">
@@ -933,15 +934,18 @@ def notificar_delegado_iced(formulario, accion, observaciones=""):
     organismo = formulario.organismo.nombre if formulario.organismo else ''
 
     if accion == 'validado':
-        estado_texto = "validado y publicado"
+        estado_texto = "aprobado"
         color = "#16a34a"
-        pct = round(float(formulario.puntaje_global) * 100) if formulario.puntaje_global else 0
         resumen = (
-            f"Su formulario ICED {formulario.periodo} fue aprobado por el facilitador del equipo SIIED. "
-            f"Puntaje global obtenido: <strong>{pct}%</strong> ({formulario.nivel_global_display})."
+            f"El facilitador del equipo SIIED aprobó la versión definitiva "
+            f"del formulario consolidado ICED {formulario.periodo} de su "
+            "organismo, que queda registrado como la información oficial "
+            "para el cálculo del índice. "
+            "Los resultados del ICED se publican con el informe de "
+            "resultados del equipo SIIED."
         )
-        cta_url = f"{_get_site_url()}/iced/resultado/{formulario.pk}/"
-        cta_texto = "Ver resultado detallado"
+        cta_url = f"{_get_site_url()}/iced/"
+        cta_texto = "Ver el consolidado"
     elif accion == 'devuelto':
         estado_texto = "devuelto para corrección"
         color = "#d97706"

@@ -2253,21 +2253,25 @@ class PerfilRecolector(models.Model):
     )
 
     # Subrol de equipo técnico FICED: cada delegado responde solo las
-    # preguntas asignadas a su equipo. Vacío = responde todo el formulario.
+    # preguntas asignadas a su equipo. Vacío = delegado general, responde
+    # el formulario completo. 'SIN_FICED' = no participa en el FICED.
     SUBROL_FICED_CHOICES = [
         ('', 'Todos los equipos (formulario completo)'),
+        ('SIN_FICED', 'Sin subrol FICED'),
         ('ETUAG_PSP', 'ETUAG_PSP'),
         ('ETOBS', 'ETOBS'),
         ('ETPP', 'ETPP'),
         ('ETSGC', 'ETSGC'),
         ('ETGIE', 'ETGIE'),
+        ('ETASIIED', 'ETASIIED'),
     ]
     subrol_ficed = models.CharField(
         max_length=15,
         choices=SUBROL_FICED_CHOICES,
         blank=True,
         default='',
-        help_text="Equipo técnico FICED del delegado (vacío = responde todo)"
+        help_text=("Equipo técnico FICED del delegado "
+                   "(vacío = responde todo; SIN_FICED = no participa)")
     )
 
     debe_cambiar_password = models.BooleanField(
@@ -2304,7 +2308,7 @@ class PerfilRecolector(models.Model):
             models.UniqueConstraint(
                 fields=['organismo', 'subrol_ficed'],
                 condition=(models.Q(rol='delegado', activo=True)
-                           & ~models.Q(subrol_ficed='')),
+                           & ~models.Q(subrol_ficed__in=['', 'SIN_FICED'])),
                 name='uniq_delegado_subrol_activo',
                 violation_error_message=(
                     'Este organismo ya tiene un delegado activo para ese '
@@ -3017,6 +3021,11 @@ class Organismo(models.Model):
         default=False,
         help_text="FICED: sin equipo de observatorios (ETOBS); el "
                   "validador confirma P33 = 'No' en la conciliación."
+    )
+    sin_siied = models.BooleanField(
+        default=False,
+        help_text="FICED: sin apoyo técnico del SIIED (ETASIIED); el "
+                  "equipo no se exige en el avance ni en la conciliación."
     )
 
     class Meta:

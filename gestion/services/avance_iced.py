@@ -3,8 +3,9 @@ Cálculo de avance FICED por organismo y vigencia.
 
 Extraído de `views_validacion.validacion_avances_iced` (plan §3.1) para
 que lo consuman el tablero de validación y el dashboard del gestor.
-Añade los «equipos requeridos» por organismo según `sin_pp`/`sin_obs`
-(misma regla que la conciliación de `views_validacion`).
+Añade los «equipos requeridos» por organismo según
+`sin_pp`/`sin_obs`/`sin_siied` (misma regla que la conciliación de
+`views_validacion`).
 """
 from django.db.models import Count
 
@@ -14,17 +15,21 @@ from indicadores.models_iced import ICEDFormulario, ICEDPreguntaEquipo
 EQUIPOS_ICED = [eq for eq, _ in ICEDFormulario.EQUIPO_CHOICES if eq]
 
 # Equipo eximido por cada bandera del organismo (regla de conciliación).
-_EXENCION = {'sin_pp': 'ETPP', 'sin_obs': 'ETOBS'}
+_EXENCION = {'sin_pp': 'ETPP', 'sin_obs': 'ETOBS',
+             'sin_siied': 'ETASIIED'}
 
 
 def equipos_requeridos_iced(organismo):
     """Equipos técnicos que deben entregar formulario por el organismo.
 
-    `sin_pp` exime a ETPP y `sin_obs` a ETOBS, igual que la conciliación.
+    `sin_pp` exime a ETPP, `sin_obs` a ETOBS y `sin_siied` a ETASIIED,
+    igual que la conciliación.
     """
     return [eq for eq in EQUIPOS_ICED
             if not (eq == 'ETPP' and getattr(organismo, 'sin_pp', False))
-            and not (eq == 'ETOBS' and getattr(organismo, 'sin_obs', False))]
+            and not (eq == 'ETOBS' and getattr(organismo, 'sin_obs', False))
+            and not (eq == 'ETASIIED'
+                     and getattr(organismo, 'sin_siied', False))]
 
 
 def periodos_iced():
@@ -37,7 +42,7 @@ def avance_iced(periodo_sel):
     """Filas de avance por organismo para el periodo dado.
 
     Cada fila: organismo, equipos (slot con formulario/% o 'no aplica'
-    cuando el equipo está eximido por sin_pp/sin_obs), consolidado,
+    cuando el equipo está eximido por sin_pp/sin_obs/sin_siied), consolidado,
     n_formularios y avance_medio. Los organismos activos sin formularios
     aparecen como «sin iniciar».
     """

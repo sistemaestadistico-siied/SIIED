@@ -77,7 +77,6 @@ def usuarios(request):
     """Lista filtrable + vista matriz por organismo."""
     qs = (PerfilRecolector.objects
           .filter(rol__in=ROLES_FICED, equipo_taller__isnull=True)
-          .exclude(rol='delegado', subrol_ficed='')
           .select_related('user', 'organismo').order_by(
               'organismo__nombre', 'rol', 'user__username'))
 
@@ -157,9 +156,7 @@ def _usuario_gestionado(pk):
     return get_object_or_404(
         User.objects.select_related('perfil_recolector__organismo')
         .filter(perfil_recolector__rol__in=ROLES_FICED,
-                perfil_recolector__equipo_taller__isnull=True)
-        .exclude(perfil_recolector__rol='delegado',
-                 perfil_recolector__subrol_ficed=''), pk=pk)
+                perfil_recolector__equipo_taller__isnull=True), pk=pk)
 
 
 @gestor_required
@@ -355,7 +352,7 @@ def correos_masivos(request):
 
 
 # =============================================================================
-# Organismos — flags sin_pp / sin_obs (§3.3)
+# Organismos — flags sin_pp / sin_obs / sin_siied (§3.3)
 # =============================================================================
 
 @gestor_required
@@ -370,15 +367,18 @@ def organismos(request):
 @gestor_required
 def organismo_flags(request, organismo_id):
     org = get_object_or_404(Organismo, pk=organismo_id)
-    antes = {'sin_pp': org.sin_pp, 'sin_obs': org.sin_obs}
+    antes = {'sin_pp': org.sin_pp, 'sin_obs': org.sin_obs,
+             'sin_siied': org.sin_siied}
     org.sin_pp = request.POST.get('sin_pp') == '1'
     org.sin_obs = request.POST.get('sin_obs') == '1'
-    org.save(update_fields=['sin_pp', 'sin_obs'])
+    org.sin_siied = request.POST.get('sin_siied') == '1'
+    org.save(update_fields=['sin_pp', 'sin_obs', 'sin_siied'])
     registrar_accion(
         request, modulo='ficed', accion='editar_organismo_flags',
         objeto_tipo='Organismo', objeto_id=org.pk,
         antes=antes,
-        despues={'sin_pp': org.sin_pp, 'sin_obs': org.sin_obs},
+        despues={'sin_pp': org.sin_pp, 'sin_obs': org.sin_obs,
+                 'sin_siied': org.sin_siied},
         motivo=request.POST.get('motivo', '').strip())
     messages.success(request, f'{org.nombre}: flags actualizadas.')
     return redirect('gestion:ficed_organismos')

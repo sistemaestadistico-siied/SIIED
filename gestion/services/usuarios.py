@@ -53,7 +53,8 @@ def _conflicto_unicidad(perfil, excluir_id=None):
         if otro:
             return (f'{otro.user.get_full_name() or otro.user.username} ya es '
                     f'validador del organismo. Desactívelo primero.')
-    if perfil.rol == 'delegado' and perfil.subrol_ficed:
+    if perfil.rol == 'delegado' and perfil.subrol_ficed \
+            and perfil.subrol_ficed != 'SIN_FICED':
         otro = qs.filter(rol='delegado',
                          subrol_ficed=perfil.subrol_ficed
                          ).select_related('user').first()

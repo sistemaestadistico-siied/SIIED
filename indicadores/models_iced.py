@@ -39,6 +39,7 @@ class ICEDFormulario(models.Model):
         ('ETPP', 'ETPP'),
         ('ETSGC', 'ETSGC'),
         ('ETGIE', 'ETGIE'),
+        ('ETASIIED', 'ETASIIED'),
     ]
 
     organismo = models.ForeignKey(
@@ -144,6 +145,16 @@ class ICEDFormulario(models.Model):
         blank=True, default='',
         help_text="Observaciones del validador al devolver o aprobar"
     )
+    publicado = models.BooleanField(
+        default=False,
+        help_text="Publicado en el módulo ICED público. Validar y publicar "
+                  "son pasos distintos: lo habilita el facilitador SIIED "
+                  "sobre el consolidado ya validado."
+    )
+    fecha_publicacion = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Fecha en que el facilitador SIIED publicó el consolidado"
+    )
     prevalidado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -224,6 +235,13 @@ class ICEDRecursoHumano(models.Model):
     ]
 
     CATEGORIA_NOMBRADO_CHOICES = [
+        # Cargos directivos nombrados (solicitud Planeación)
+        ('DIR', 'Director/a Organismo'),
+        ('SEC', 'Secretario/a Organismo'),
+        ('DTEC', 'Director/a Técnico Organismo'),
+        ('SUBD', 'Subdirector/a Organismo'),
+        ('SUBS', 'Subsecretario/a Organismo'),
+        ('JO', 'Jefe Oficina'),
         ('AA', 'Asistencial Administrativo'),
         ('TO', 'Técnico Operativo'),
         ('TA', 'Técnico Administrativo'),

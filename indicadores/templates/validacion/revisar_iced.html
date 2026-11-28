@@ -126,15 +126,16 @@
         <div class="bg-amber-50 rounded-2xl shadow-sm border border-amber-300 p-5">
             <h2 class="font-semibold text-amber-900 mb-2 text-sm">⚠ Formulario parcial — equipo {{ formulario.equipo }}</h2>
             <p class="text-xs text-amber-800 leading-relaxed mb-3">
-                Este formulario contiene solo las preguntas asignadas a este equipo
-                técnico. El ICED del organismo se decide sobre el
-                <strong>consolidado</strong> que genera el validador del organismo
-                al conciliar las respuestas de todos los equipos.
+                Ves solo las preguntas del equipo <strong>{{ formulario.equipo }}</strong>;
+                aquí no hay puntaje. La conciliación se hace sobre
+                <strong>todos los equipos del organismo a la vez</strong> — el botón
+                de abajo te lleva a esa pantalla (es la misma desde cualquier
+                formulario de equipo) y es donde generas el consolidado.
             </p>
             {% if puede_conciliar %}
             <a href="{% url 'indicadores:validacion_conciliar_iced' formulario.organismo_id formulario.periodo %}"
                class="inline-block w-full text-center bg-amber-500 hover:bg-amber-700 text-white font-semibold py-3 rounded-lg transition text-sm">
-                ⇄ Conciliar respuestas entre equipos
+                ⇄ Ir a la conciliación de todos los equipos
             </a>
             {% endif %}
         </div>
@@ -187,7 +188,7 @@
             </div>
             {% endif %}
 
-            {% if puede_prevalidar or puede_decidir %}
+            {% if puede_prevalidar or puede_decidir or puede_publicar %}
             <form method="post"
                   action="{% url 'indicadores:validacion_decidir_iced' formulario_id=formulario.pk %}"
                   id="form-decision">
@@ -231,6 +232,25 @@
                     </button>
                 </div>
                 {% endif %}
+                {% if puede_publicar %}
+                {% if formulario.publicado %}
+                <p class="text-[11px] text-slate-400 mb-2">
+                    Publicado el {{ formulario.fecha_publicacion|date:"d/m/Y H:i" }} — visible en el módulo ICED público.
+                </p>
+                <button type="button" onclick="decidir('despublicar')"
+                        class="w-full bg-slate-500 hover:bg-slate-700 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
+                    ⏏ Retirar del módulo público
+                </button>
+                {% else %}
+                <p class="text-[11px] text-slate-400 mb-2">
+                    Aprobado pero <strong>no publicado</strong>: el organismo no lo ve aún en el módulo público ICED.
+                </p>
+                <button type="button" onclick="decidir('publicar')"
+                        class="w-full bg-violet-700 hover:bg-violet-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
+                    📣 Publicar en el módulo ICED
+                </button>
+                {% endif %}
+                {% endif %}
                 <input type="hidden" name="accion" id="inp-accion" value="">
             </form>
             {% endif %}
@@ -266,6 +286,15 @@
                 <p class="text-sm text-emerald-900 font-semibold">
                     ✅ Formulario validado el {{ formulario.fecha_validacion|date:"d/m/Y H:i" }}
                 </p>
+                {% if formulario.publicado %}
+                <p class="text-xs text-emerald-700 mt-1 font-semibold">
+                    📣 Publicado en el módulo ICED el {{ formulario.fecha_publicacion|date:"d/m/Y H:i" }}
+                </p>
+                {% else %}
+                <p class="text-xs text-emerald-700 mt-1">
+                    Aún no publicado en el módulo público ICED.
+                </p>
+                {% endif %}
                 {% if formulario.observaciones_validador %}
                 <p class="text-xs text-emerald-800 mt-2">
                     <strong>Observaciones:</strong> {{ formulario.observaciones_validador }}
@@ -510,8 +539,10 @@ tabs.forEach(function(tab) {
 function decidir(accion) {
     var obs = document.getElementById('txt-obs').value.trim();
     var mensajes = {
-        'aprobar': '¿Confirmas que apruebas y publicas este ICED?',
-        'devolver': '¿Confirmas que devuelves el formulario para correcciones?'
+        'aprobar': '¿Confirmas que apruebas este consolidado? (la publicación es un paso aparte)',
+        'devolver': '¿Confirmas que devuelves el formulario para correcciones?',
+        'publicar': '¿Publicar este ICED en el módulo público? Será visible para todos.',
+        'despublicar': '¿Retirar este ICED del módulo público?'
     };
     if (accion === 'devolver' && !obs) {
         alert('Por favor escribe las observaciones antes de devolver.');

@@ -395,6 +395,26 @@ def _contexto_fuentes(request, consulta=''):
 
     candidatos = _depurar_registros(candidatos)
 
+    # Dimensiones desagregables por indicador: dominio -> categorias de
+    # ejemplo (tematicas y geograficas). Sin esto el LLM no sabe por que
+    # variables puede romper (sexo, comuna, etnia...) y recurre siempre
+    # a la serie por anio.
+    from collections import defaultdict
+    ids_top = [c[0]['id'] for c in candidatos[:40]]
+    dims = defaultdict(lambda: defaultdict(list))
+    for campo in ('desagregaciones_tematicas',
+                  'desagregaciones_geograficas'):
+        for r in (Dato.objects.filter(indicador_id__in=ids_top)
+                  .values('indicador_id',
+                          f'{campo}__dominio__nombre',
+                          f'{campo}__nombre')
+                  .distinct()[:800]):
+            dom = r[f'{campo}__dominio__nombre']
+            nom = r[f'{campo}__nombre']
+            lst = dims[r['indicador_id']][dom]
+            if dom and nom and len(lst) < 10 and nom not in lst:
+                lst.append(nom)
+
     indicadores = [
         {
             'id': ind['id'],
@@ -403,6 +423,9 @@ def _contexto_fuentes(request, consulta=''):
             'forma': forma,
             'anios': anios,
             'filas': filas,
+            'dimensiones': [
+                {'dimension': dom, 'categorias': cats[:8]}
+                for dom, cats in dims[ind['id']].items()][:6],
         }
         for ind, forma, anios, filas in candidatos[:40]
     ]
@@ -617,12 +640,49 @@ def _resolver_tile_indicador(tile):
         except (TypeError, ValueError):
             pass
 
-    datos = list(qs.prefetch_related('desagregaciones_tematicas',
-                                     'desagregaciones_geograficas')[:5000])
+    datos = list(qs.prefetch_related(
+        'desagregaciones_tematicas__dominio',
+        'desagregaciones_geograficas__dominio')[:5000])
     if not datos:
         return {'error': 'El indicador no tiene datos cargados'}
 
+    # Catalogo de dominios reales del indicador (norm -> nombre oficial)
+    dominios = {}
+    for d in datos:
+        for dt in d.desagregaciones_tematicas.all():
+            dominios.setdefault(_norm(dt.dominio.nombre), dt.dominio.nombre)
+        for dg in d.desagregaciones_geograficas.all():
+            dominios.setdefault(_norm(dg.dominio.nombre), dg.dominio.nombre)
+
+    def _cat_de(d, dom_norm):
+        """Categoria del dominio ``dom_norm`` dentro de este dato."""
+        for dt in d.desagregaciones_tematicas.all():
+            if _norm(dt.dominio.nombre) == dom_norm:
+                return dt.nombre
+        for dg in d.desagregaciones_geograficas.all():
+            if _norm(dg.dominio.nombre) == dom_norm:
+                return dg.nombre
+        return None
+
     es_anio = dimension in ('anio', 'año', '') or tile['tipo'] == 'kpi'
+    if not es_anio and _norm(dimension) not in dominios:
+        return {'error': (
+            f"El indicador no se puede desagregar por '{dimension}'. "
+            'Dimensiones disponibles: anio'
+            + (', ' + ', '.join(sorted(dominios.values()))
+               if dominios else ''))}
+
+    # Filtros por desagregacion: {'<dominio>': '<categoria>'} — el LLM
+    # usa los nombres listados en 'dimensiones' del contexto.
+    filtro_dims = {_norm(k): _norm(v)
+                   for k, v in filtros.items() if k != 'anio'}
+    if filtro_dims:
+        datos = [d for d in datos if all(
+            (_cat_de(d, k) or '') and _norm(_cat_de(d, k)) == v
+            for k, v in filtro_dims.items())]
+        if not datos:
+            return {'error': 'Los filtros de desagregacion no dejaron '
+                             'ningun dato'}
     if es_anio:
         # Preferir la fila "total": sin desagregaciones o con todas las
         # desagregaciones en etiqueta 'Total' — evita doble conteo al
@@ -670,9 +730,9 @@ def _resolver_tile_indicador(tile):
         if dimension in ('anio', 'año', '') or tile['tipo'] == 'kpi':
             clave = d.fecha_dato.year if d.fecha_dato else None
         else:
-            # Cualquier otra dimension = agrupar por desagregacion tematica
-            tnames = [dt.nombre for dt in d.desagregaciones_tematicas.all()]
-            clave = tnames[0] if tnames else 'Sin desagregacion'
+            # Agrupar por la categoria del dominio pedido (tematico o
+            # geografico) — no por la primera desagregacion que aparezca
+            clave = _cat_de(d, _norm(dimension))
         if clave is None:
             continue
         agrupado.setdefault(clave, []).append(val)

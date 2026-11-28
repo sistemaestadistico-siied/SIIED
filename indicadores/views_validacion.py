@@ -212,6 +212,8 @@ def validacion_dashboard(request):
                 organismo=org, estado='devuelto'
             ).select_related('organismo', 'usuario_diligencia').order_by(
                 '-fecha_actualizacion')[:10]
+            for f in iced_devueltos:
+                f.n_equipos_org = cnt.get(f.periodo, 0)
     else:
       try:
         # El validador SIIED solo ve los consolidados (equipo=''): los
@@ -1400,7 +1402,11 @@ def validacion_revisar_iced(request, formulario_id):
         # Conciliar deja de ofrecerse cuando el consolidado ya está en la
         # cola del SIIED: sus correcciones las hace el validador SIIED.
         'puede_conciliar': (
-            es_org and (
+            es_org
+            # Un equipo devuelto aún espera la corrección del delegado:
+            # ofrecer conciliación ahí es prematuro y confunde.
+            and not (formulario.equipo and formulario.estado == 'devuelto')
+            and (
                 not consolidado_ref
                 or consolidado_ref.estado not in (
                     'enviado', 'en_revision', 'prevalidado', 'validado'))),
@@ -1410,6 +1416,11 @@ def validacion_revisar_iced(request, formulario_id):
         'puede_prevalidar': (
             es_org and es_consolidado
             and formulario.estado in ('enviado', 'devuelto')),
+        # Publicar/retirar del módulo público: segundo paso del facilitador
+        # SIIED, solo sobre consolidados ya validados.
+        'puede_publicar': (
+            es_sistema and es_consolidado
+            and formulario.estado == 'validado'),
         # y devuelve al delegado los formularios por equipo ya enviados
         # para que los corrijan.
         'puede_devolver': (
@@ -1653,6 +1664,33 @@ def validacion_decidir_iced(request, formulario_id):
                             formulario_id=consolidado.pk)
         return redirect('indicadores:validacion_dashboard')
 
+    # Publicar / retirar del módulo público ICED: segundo paso del
+    # facilitador SIIED, separado de aprobar. Solo aplica a consolidados
+    # ya validados (por eso va antes del gate de estados de decisión).
+    if accion in ('publicar', 'despublicar'):
+        if formulario.estado != 'validado':
+            messages.error(
+                request,
+                'Solo se puede publicar un consolidado ya validado.')
+            return redirect('indicadores:validacion_revisar_iced',
+                            formulario_id=formulario.pk)
+        formulario.publicado = (accion == 'publicar')
+        formulario.fecha_publicacion = (
+            timezone.now() if formulario.publicado else None)
+        formulario.save(update_fields=['publicado', 'fecha_publicacion'])
+        if formulario.publicado:
+            messages.success(
+                request,
+                f'📣 ICED de {formulario.organismo.nombre} publicado en el '
+                f'módulo ICED.')
+        else:
+            messages.info(
+                request,
+                f'ICED de {formulario.organismo.nombre} retirado del '
+                f'módulo público.')
+        return redirect('indicadores:validacion_revisar_iced',
+                        formulario_id=formulario.pk)
+
     # Solo se puede decidir sobre formularios enviados, pre-validados o
     # devueltos por el SIIED (si el organismo no corrige, el SIIED
     # cierra): evita aprobar borradores o re-decidir resueltos.
@@ -1678,8 +1716,8 @@ def validacion_decidir_iced(request, formulario_id):
 
         pct = round(float(formulario.puntaje_global) * 100) if formulario.puntaje_global else 0
         msg = (
-            f'✅ ICED de {formulario.organismo.nombre} aprobado y publicado. '
-            f'Puntaje: {pct}%'
+            f'✅ ICED de {formulario.organismo.nombre} aprobado: información '
+            f'oficial registrada para el cálculo del índice. Puntaje: {pct}%'
         )
         level = messages.SUCCESS
 
@@ -2173,6 +2211,7 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
         eq for eq in EQUIPOS_ICED
         if not (eq == 'ETPP' and getattr(organismo, 'sin_pp', False))
         and not (eq == 'ETOBS' and getattr(organismo, 'sin_obs', False))
+        and not (eq == 'ETASIIED' and getattr(organismo, 'sin_siied', False))
     ]
     form_por_eq = {f.equipo: f for f in formularios}
     equipos_faltantes = [

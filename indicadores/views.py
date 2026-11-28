@@ -6605,11 +6605,13 @@ def modulo_iced(request):
         total_indicadores=Count('indicadores_responsables', distinct=True),
     ).order_by('nombre')
 
-    # Periodos con consolidados evaluados (para el selector)
+    # Periodos con consolidados publicados (para el selector).
+    # Publicar es una decisión aparte del facilitador SIIED: validado no
+    # basta — y 'enviado' nunca expone puntajes aquí.
     from django.db.models import Count as _Cnt
     periodos = [r['periodo'] for r in (
         ICEDFormulario.objects
-        .filter(equipo='', estado__in=['validado', 'enviado'])
+        .filter(equipo='', estado='validado', publicado=True)
         .values('periodo').annotate(n=_Cnt('id'))
         .order_by('-periodo')
     )]
@@ -6619,7 +6621,7 @@ def modulo_iced(request):
     if periodos:
         periodo_default = (
             ICEDFormulario.objects
-            .filter(equipo='', estado__in=['validado', 'enviado'])
+            .filter(equipo='', estado='validado', publicado=True)
             .values('periodo').annotate(n=_Cnt('id'))
             .order_by('-n', '-periodo').first()['periodo'])
     periodo_sel = request.GET.get('periodo') or periodo_default
@@ -6632,7 +6634,8 @@ def modulo_iced(request):
         qs = ICEDFormulario.objects.filter(
             organismo=organismo,
             equipo='',
-            estado__in=['validado', 'enviado'])
+            estado='validado',
+            publicado=True)
         if periodo_sel:
             qs = qs.filter(periodo=periodo_sel)
         ficed = qs.order_by('-periodo').first()

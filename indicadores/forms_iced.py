@@ -153,7 +153,10 @@ _MAX_CELDA_JSON = 500     # caracteres máximos por celda de widget
 # Tope por clave de columna: sobreescribe _MAX_CELDA_JSON para
 # columnas de texto extenso (clave → máximo de caracteres).
 _LARGOS_CELDA_JSON = {
-    # P8/P9 — 'Documento, sección / actividad': admite textos largos
+    # P8/P9 — 'Documento, sección / actividad': admite textos largos.
+    # La clave real de la columna es 'documento' (la entrada anterior
+    # 'documento_seccion' nunca coincidió y quedaba sin efecto).
+    'documento': 2000,
     'documento_seccion': 10000,
 }
 _MAX_FILAS_JSON = 50      # tope de filas por widget dinámico
@@ -460,12 +463,17 @@ class ICEDBaseForm(forms.Form):
         # (A) Campos acompañantes visibles → obligatorios. Textos libres
         # (especifique/motivo/descripción) y widgets JSON condicionales;
         # los *_intro (HiddenInput sin data-iced-widget) son solo rótulos
-        # y quedan fuera.
+        # y quedan fuera. `data-required-if` afina la obligatoriedad:
+        # el campo se muestra pero solo es obligatorio si también cumple
+        # esa condición (ej. P32: el texto es opcional en la opción 1).
         for name, field in self.fields.items():
             if name in self.errors:
                 continue
             cond = field.widget.attrs.get('data-show-if')
             if not cond or not self._condicion_visible(cleaned, cond):
+                continue
+            req_cond = field.widget.attrs.get('data-required-if')
+            if req_cond and not self._condicion_visible(cleaned, req_cond):
                 continue
             valor = cleaned.get(name)
             # data-iced-widget primero: HiddenInput hereda de TextInput y
@@ -702,6 +710,13 @@ class ICEDModuloAForm(ICEDBaseForm):
             'data-config': json.dumps({
                 'min': 1,
                 'categorias_nombrado': [
+                    # Cargos directivos nombrados (solicitud Planeación)
+                    {'valor': 'DIR', 'texto': 'Director/a Organismo'},
+                    {'valor': 'SEC', 'texto': 'Secretario/a Organismo'},
+                    {'valor': 'DTEC', 'texto': 'Director/a Técnico Organismo'},
+                    {'valor': 'SUBD', 'texto': 'Subdirector/a Organismo'},
+                    {'valor': 'SUBS', 'texto': 'Subsecretario/a Organismo'},
+                    {'valor': 'JO', 'texto': 'Jefe Oficina'},
                     {'valor': 'AA', 'texto': 'Asistencial Administrativo'},
                     {'valor': 'TO', 'texto': 'Técnico Operativo'},
                     {'valor': 'TA', 'texto': 'Técnico Administrativo'},
@@ -1293,6 +1308,13 @@ class ICEDModuloC2Form(ICEDBaseForm):
                 'min_filas': 0,
                 'max_filas': 50,
                 'categorias_nombrado': [
+                    # Cargos directivos nombrados (solicitud Planeación)
+                    {'valor': 'DIR', 'texto': 'Director/a Organismo'},
+                    {'valor': 'SEC', 'texto': 'Secretario/a Organismo'},
+                    {'valor': 'DTEC', 'texto': 'Director/a Técnico Organismo'},
+                    {'valor': 'SUBD', 'texto': 'Subdirector/a Organismo'},
+                    {'valor': 'SUBS', 'texto': 'Subsecretario/a Organismo'},
+                    {'valor': 'JO', 'texto': 'Jefe Oficina'},
                     {'valor': 'AA', 'texto': 'Asistente Administrativo'},
                     {'valor': 'TO', 'texto': 'Técnico Operativo'},
                     {'valor': 'TA', 'texto': 'Técnico Administrativo'},
@@ -1828,7 +1850,7 @@ class ICEDModuloD1Form(ICEDBaseForm):
         help_text=(
             'Separe los números de BP por comas. Ejemplo: 2024001, 2024002, 2024015. '
             '🔗 <a href="https://www.cali.gov.co/planeacion/publicaciones/115111/'
-            'programas_proyectos_ejecucion_dapm/" target="_blank" rel="noopener" '
+            'programas-proyectos-ejecucion-dapm/" target="_blank" rel="noopener" '
             'style="color:#0369a1;font-weight:600;">Consulte los BP asociados aquí</a>.'
         )
     )
@@ -2422,10 +2444,14 @@ class ICEDModuloD3Form(ICEDBaseForm):
         required=False,
         widget=forms.Textarea(attrs={
             'class': 'iced-textarea iced-conditional', 'rows': 3,
+            # Visible en opciones 1-5; obligatorio solo en 2-5
+            # (la opción 1 'conoce pero no usa' no exige el texto).
             'data-show-if': 'p32_analitica_datic!=6',
+            'data-required-if': 'p32_analitica_datic=2,3,4,5',
             'placeholder': 'Describa cuál es/sería el caso de uso de analítica avanzada con DATIC'
         }),
-        label="Por favor describa cual es/seria el caso de uso de analítica avanzada con DATIC"
+        label="Por favor describa cual es/seria el caso de uso de analítica avanzada con DATIC",
+        help_text="Obligatorio para las opciones 2 a 5."
     )
 
 
@@ -2543,6 +2569,7 @@ class ICEDModuloD4Form(ICEDBaseForm):
                     {'valor': 'cultura', 'texto': 'Observatorio de la Secretaría de Cultura de Cali'},
                     {'valor': 'inmobiliario', 'texto': 'Observatorio del Inmobiliario Catastral'},
                     {'valor': 'ordenamiento', 'texto': 'Observatorio de Ordenamiento Territorial – Expediente Municipal'},
+                    {'valor': 'odraf', 'texto': 'Observatorio del Deporte, la Recreación y la Actividad Física de Santiago de Cali - ODRAF'},
                     {'valor': 'otro', 'texto': 'Otro (especificar en columna ¿Cuáles?)'},
                 ]},
                 {'name': 'fecha_creacion', 'label': 'Fecha de creación', 'tipo': 'fecha'},

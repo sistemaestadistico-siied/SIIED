@@ -118,14 +118,17 @@ class ICEDWizardView(SessionWizardView):
         if not formulario_id:
             # Formulario nuevo: el equipo técnico se define en el perfil de
             # usuario (subrol_ficed) o en el username — no se elige en la UI.
-            # Sin equipo no puede crear un FICED: equipo='' es el consolidado
-            # de validación, no un formulario de respuesta.
+            # subrol 'SIN_FICED' (equipo=None) no participa del FICED.
+            # El vacío es el delegado general: responde el formulario
+            # completo (equipo='').
             if not request.user.is_staff and _get_user_organismo(request.user) \
-                    and not _get_user_equipo(request.user):
+                    and _get_user_equipo(request.user) is None:
                 messages.error(
                     request,
-                    'Tu usuario no tiene un equipo técnico asignado. '
-                    'El administrador del SIIED debe definirlo en tu perfil de usuario.'
+                    'Tu usuario está marcado como "Sin subrol FICED" y no '
+                    'participa en el diligenciamiento del formulario. '
+                    'Si es un error, el administrador del SIIED debe '
+                    'corregirlo en tu perfil de usuario.'
                 )
                 return redirect('indicadores:iced_landing')
         if formulario_id:
@@ -137,17 +140,17 @@ class ICEDWizardView(SessionWizardView):
                 messages.error(request, 'No tiene permiso para acceder a este formulario.')
                 return redirect('indicadores:iced_landing')
             # El formulario pertenece a un equipo técnico: solo ese equipo
-            # puede editarlo (equipo='' = consolidado/completo, que tampoco
-            # es editable por delegados de equipos). El validador SIIED es
-            # la excepción: corrige el consolidado de cualquier organismo.
+            # puede editarlo (equipo='' = consolidado/completo — lo edita
+            # el delegado general; los delegados de equipos no). El
+            # validador SIIED es la excepción: corrige el consolidado de
+            # cualquier organismo.
             equipo_user = _get_user_equipo(request.user)
-            if not es_sistema and not equipo_user:
-                # Sin equipo en perfil: no puede editar nada (tampoco el
-                # consolidado equipo='').
+            if not es_sistema and equipo_user is None:
+                # Subrol 'SIN_FICED': no puede editar nada.
                 messages.error(
                     request,
-                    'Tu usuario no tiene un equipo técnico asignado. '
-                    'El administrador del SIIED debe definirlo en tu perfil de usuario.'
+                    'Tu usuario está marcado como "Sin subrol FICED" y no '
+                    'participa en el diligenciamiento del formulario.'
                 )
                 return redirect('indicadores:iced_landing')
             if (not es_sistema
@@ -498,12 +501,28 @@ class ICEDWizardView(SessionWizardView):
                     if respuestas:
                         # Los datos se guardan con prefijo del paso
                         prefix = f"{step}-"
+                        # Campos con widget JSON oculto: necesitan el valor
+                        # como STRING JSON. Si en el borrador quedó una
+                        # lista/dict parseada, el input renderiza el repr de
+                        # Python (comillas simples), JSON.parse falla y el
+                        # widget abre vacío — el usuario ve "nunca lo llené".
+                        form_cls = dict(ICED_WIZARD_FORMS).get(step)
+                        json_fields = {
+                            name for name, fld in (
+                                form_cls.base_fields.items()
+                                if form_cls else ())
+                            if 'iced-json-field' in (
+                                fld.widget.attrs.get('class') or '')
+                        }
                         for key, value in respuestas.items():
-                            if key.startswith(prefix):
-                                field_name = key[len(prefix):]
-                                initial[field_name] = value
-                            else:
-                                initial[key] = value
+                            field_name = (key[len(prefix):]
+                                          if key.startswith(prefix)
+                                          else key)
+                            if (isinstance(value, (list, dict))
+                                    and field_name in json_fields):
+                                value = _json.dumps(
+                                    value, ensure_ascii=False)
+                            initial[field_name] = value
             except ICEDFormulario.DoesNotExist:
                 pass
         
@@ -515,8 +534,11 @@ class ICEDWizardView(SessionWizardView):
                 initial['p1_nombre_organismo'] = organismo.nombre
                 initial['p1_nombre_organismo_display'] = organismo.nombre
             
-            # Pre-cargar personas de contacto desde tabla auxiliar (no de respuestas)
-            if formulario_id:
+            # Pre-cargar personas de contacto desde tabla auxiliar — solo
+            # como respaldo: el JSON de respuestas_a es la fuente viva del
+            # borrador; la tabla se materializa recién al enviar y usarla
+            # primero taparía ediciones hechas después del último envío.
+            if formulario_id and 'personas_contacto_json' not in initial:
                 try:
                     formulario = ICEDFormulario.objects.get(pk=formulario_id)
                     personas_qs = formulario.personas_contacto.all()
@@ -534,10 +556,11 @@ class ICEDWizardView(SessionWizardView):
                 except ICEDFormulario.DoesNotExist:
                     pass
 
-        # Pre-llenar P19 (RRHH) desde la tabla auxiliar si existen registros
+        # Pre-llenar P19 (RRHH) desde la tabla auxiliar — mismo criterio
+        # de respaldo: solo si el borrador no trae la clave en respuestas_c.
         if step == 'infraestructura_c2':
             formulario_id = self.kwargs.get('formulario_id')
-            if formulario_id:
+            if formulario_id and 'p19_rrhh_list' not in initial:
                 try:
                     formulario = ICEDFormulario.objects.get(pk=formulario_id)
                     rrhh_qs = formulario.recursos_humanos.all()
@@ -583,22 +606,27 @@ class ICEDWizardView(SessionWizardView):
         # respondió cada subrol durante la conciliación.
         otras = self._respuestas_otros_equipos()
         if otras:
-            # Anclar el bloque 'otras respuestas' al ÚLTIMO campo de la
-            # familia de la pregunta, no al primero: los condicionales
-            # (p28_1, p28_2, p31_1…) se declaran después del campo padre
-            # y deben aparecer ANTES de lo que respondieron otros equipos.
-            # Un código raíz ('28') cubre toda la familia p28_*; uno con
-            # decimal ('28.1') solo su grupo p28_1_*.
+            # Anclar el bloque 'otras respuestas' al PRIMER campo cuyo
+            # código coincida EXACTO con el de la respuesta (la pregunta
+            # principal, p.ej. p28_como_articulan para '28'). Anclarlo al
+            # último campo de la familia lo dejaba en un subcondicional
+            # oculto (p28_2_especificar) y la referencia de la pregunta
+            # padre nunca se desplegaba mientras la de '28.1' sí. Cuando
+            # el código no tiene campo exacto en el formulario, se usa
+            # como respaldo el último campo de la familia (raíz).
             ancla = {}
+            ancla_familia = {}
             for fname, fld in form.fields.items():
                 cod = ICEDPreguntaEquipo.codigo_de_campo(fname)
                 if not cod:
                     continue
-                if cod in otras:
+                if cod in otras and cod not in ancla:
                     ancla[cod] = fld
                 raiz = cod.split('.', 1)[0]
                 if raiz in otras:
-                    ancla[raiz] = fld
+                    ancla_familia[raiz] = fld
+            for cod, fld in ancla_familia.items():
+                ancla.setdefault(cod, fld)
             # Si dos códigos anclan al mismo campo (ej. '28' y '28.2' en
             # p28_2), sus entradas se concatenan en un solo bloque.
             bloques = {}
@@ -631,8 +659,10 @@ class ICEDWizardView(SessionWizardView):
     def _inyectar_opciones_operaciones(self, form):
         """Poblar el select 'nombre_oe' de P23 con el inventario de operaciones estadísticas.
 
-        Filtra por el organismo del usuario (por nombre o código); si no hay
-        coincidencias, muestra todas las operaciones activas como respaldo.
+        Filtra por el organismo del usuario (por nombre o código). Las filas
+        precargadas son solo las OOEE del organismo; si no hay coincidencias,
+        no se precarga ninguna fila y el inventario completo queda disponible
+        únicamente como opciones del select para agregar manualmente.
         """
         import json as _json
         widget = form.fields['p23_operaciones_estadisticas'].widget
@@ -676,15 +706,15 @@ class ICEDWizardView(SessionWizardView):
                 col['opciones'] = opciones
                 break
 
-        # El instrumento lista las OOEE del inventario y el delegado solo
-        # marca Sí/No: precargar una fila por operación (las del organismo o,
-        # si no tiene propias en el inventario, el inventario completo), con
-        # el nombre bloqueado.
-        nombres_filas = propias or opciones
-        config['filas_iniciales'] = [{'nombre_oe': n} for n in nombres_filas]
-        config['filas_bloqueadas'] = len(nombres_filas)
+        # El instrumento lista las OOEE del organismo y el delegado solo
+        # marca Sí/No: precargar una fila por operación propia, con el nombre
+        # bloqueado. Si ningún nombre/código de organismo coincide, NO se
+        # precarga el inventario completo: el widget deja una fila vacía
+        # editable y el select ofrece el inventario para agregar manualmente.
+        config['filas_iniciales'] = [{'nombre_oe': n} for n in propias]
+        config['filas_bloqueadas'] = len(propias)
         config['fila_fija_campos'] = ['nombre_oe']
-        config['min_filas'] = len(nombres_filas)
+        config['min_filas'] = len(propias)
         widget.attrs['data-config'] = _json.dumps(config, ensure_ascii=False)
 
     def done(self, form_list, **kwargs):
@@ -726,11 +756,11 @@ class ICEDWizardView(SessionWizardView):
                 return redirect('indicadores:iced_resultado', formulario_id=formulario.pk)
         else:
             equipo_user = _get_user_equipo(self.request.user)
-            if not self.request.user.is_staff and not equipo_user:
+            if not self.request.user.is_staff and equipo_user is None:
                 messages.error(
                     self.request,
-                    'Tu usuario no tiene un equipo técnico asignado. '
-                    'El administrador del SIIED debe definirlo en tu perfil de usuario.'
+                    'Tu usuario está marcado como "Sin subrol FICED" y no '
+                    'participa en el diligenciamiento del formulario.'
                 )
                 return redirect('indicadores:iced_landing')
             formulario, _ = ICEDFormulario.objects.get_or_create(
@@ -1153,11 +1183,11 @@ def iced_equipo(request):
         perfil.subrol_ficed = equipo_fijo
         perfil.save(update_fields=['subrol_ficed'])
 
-    if not _get_user_equipo(request.user):
+    if _get_user_equipo(request.user) is None:
         messages.error(
             request,
-            'Tu usuario no tiene un equipo técnico asignado. '
-            'El administrador del SIIED debe definirlo en tu perfil de usuario.'
+            'Tu usuario está marcado como "Sin subrol FICED" y no '
+            'participa en el diligenciamiento del formulario.'
         )
         return redirect('indicadores:iced_landing')
 
@@ -1268,10 +1298,9 @@ def iced_guardar_parcial(request):
                 'error': 'No se pudo determinar el organismo del usuario'
             }, status=400)
         equipo_user = _get_user_equipo(request.user)
-        if not request.user.is_staff and not equipo_user:
+        if not request.user.is_staff and equipo_user is None:
             return JsonResponse({
-                'error': 'Debes seleccionar tu equipo técnico antes de iniciar el FICED.',
-                'redirect': reverse('indicadores:iced_equipo') + '?next=formulario',
+                'error': 'Tu usuario está marcado como "Sin subrol FICED" y no participa en el formulario.',
             }, status=400)
         formulario, _ = ICEDFormulario.objects.get_or_create(
             organismo=organismo,
@@ -1281,6 +1310,18 @@ def iced_guardar_parcial(request):
                 'usuario_diligencia': request.user,
             }
         )
+        # El get_or_create puede devolver un formulario ya enviado (un
+        # borrador previo que ya se cerró): escribir sobre él mergearía
+        # respuestas en datos sellados. Mismo chequeo que con formulario_id.
+        estados = ICEDWizardView.ESTADOS_EDITABLES
+        if es_sistema:
+            estados = estados + ICEDWizardView.ESTADOS_EDITABLES_SIIED
+        if formulario.estado not in estados:
+            return JsonResponse({
+                'error': f'El formulario está en estado '
+                         f'"{formulario.get_estado_display()}" y no puede '
+                         f'modificarse'
+            }, status=400)
 
     # Ventana de diligenciamiento cerrada: el autoguardado tampoco debe
     # escribir respuestas fuera de plazo (mismo chequeo que done()).
@@ -1483,7 +1524,7 @@ def iced_chat(request):
 
 Tu ÚNICO propósito es guiar al delegado a responder el FICED correctamente. Responde en español, claro, breve (máx. ~120 palabras) y orientado a la acción. Cita el número de pregunta (P#) cuando sea relevante. Nunca inventes respuestas para el usuario: explica QUÉ debe poner y déjalo diligenciar. Si la pregunta no es del FICED, redirige amablemente al formulario.
 
-EQUIPO DEL USUARIO: {equipo_desc}. El delegado solo ve las preguntas asignadas a su equipo técnico (ETUAG_PSP, ETOBS, ETPP, ETSGC, ETGIE); si pregunta "¿por qué no veo la P#?", puede que esa pregunta no corresponda a su equipo (ej.: ETSGC no responde la P23 y salta de P22 a observaciones). Si ve un bloque "Pregunta compartida" con respuestas de otros equipos, es solo referencia: debe responder desde su propio equipo.
+EQUIPO DEL USUARIO: {equipo_desc}. El delegado solo ve las preguntas asignadas a su equipo técnico (ETUAG_PSP, ETOBS, ETPP, ETSGC, ETGIE, ETASIIED); si pregunta "¿por qué no veo la P#?", puede que esa pregunta no corresponda a su equipo (ej.: ETSGC no responde la P23 y salta de P22 a observaciones). Si ve un bloque "Pregunta compartida" con respuestas de otros equipos, es solo referencia: debe responder desde su propio equipo.
 
 FLUJO Y ESTADOS: borrador (editable) → enviado (el validador del organismo concilia) → pre-validado → validado (puntaje oficial). No hay rechazo: las devoluciones van en cadena — el facilitador del equipo SIIED devuelve el consolidado al validador del organismo y este devuelve el formulario de un equipo ("devuelto"), que vuelve a ser editable con las observaciones; el facilitador también puede corregir directamente el consolidado y aprobar. El guardado es al avanzar de módulo o con el botón "Guardar borrador".
 
@@ -1697,16 +1738,21 @@ def iced_historico(request):
 
 
 def _get_user_equipo(user):
-    """Equipo técnico FICED del usuario (subrol); '' = formulario completo.
+    """Equipo técnico FICED del usuario (subrol).
 
-    Si el username contiene un código de equipo ('DAP_ETPP'), ese código
-    manda sobre el subrol_ficed del perfil y no puede cambiarse desde la UI.
+    '' = delegado general (formulario completo); None = subrol
+    'SIN_FICED', no participa en el FICED. Si el username contiene un
+    código de equipo ('DAP_ETPP'), ese código manda sobre el
+    subrol_ficed del perfil y no puede cambiarse desde la UI.
     """
     fijo = equipo_desde_username(getattr(user, 'username', ''))
     if fijo:
         return fijo
     perfil = getattr(user, 'perfil_recolector', None)
-    return (getattr(perfil, 'subrol_ficed', '') or '') if perfil else ''
+    subrol = (getattr(perfil, 'subrol_ficed', '') or '') if perfil else ''
+    if subrol == 'SIN_FICED':
+        return None
+    return subrol
 
 
 def _get_user_organismo(user):

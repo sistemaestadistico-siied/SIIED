@@ -16,6 +16,7 @@ from . import views_educativos
 from . import views_laboratorio
 from . import views_analitica
 from . import views_analitica_dondatico
+from . import views_dondatico_voz
 from . import views_analitica_taller
 from . import views_editorial
 from . import views_taller
@@ -497,6 +498,9 @@ urlpatterns = [
     path('analitica/superset/dondatico/consultar/', views_analitica_dondatico.dondatico_consultar, name='analitica_dondatico_consultar'),
     path('analitica/superset/dondatico/analizar/', views_analitica_dondatico.dondatico_analizar, name='analitica_dondatico_analizar'),
     path('analitica/superset/dondatico/generar/', views_analitica_dondatico.dondatico_generar, name='analitica_dondatico_generar'),
+    path('dondatico/voz/', views_dondatico_voz.dondatico_voz, name='dondatico_voz'),
+    path('dondatico/voz/consultar/', views_dondatico_voz.dondatico_voz_consultar, name='dondatico_voz_consultar'),
+    path('dondatico/diagrama/<str:nombre>/', views_dondatico_voz.diagrama_siied, name='dondatico_diagrama'),
 
     # --- Submódulo: Taller de Gestión de Datos ---
     path('analitica/taller/reportes/', views_analitica_taller.taller_reportes, name='analitica_taller_reportes'),

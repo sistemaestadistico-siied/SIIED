@@ -707,9 +707,12 @@ TABLERO_SCHEMA = {
                         'type': 'string',
                         'description': (
                             'Columna/categoria del eje X (codigo de '
-                            'variable del conjunto). Para indicador con '
-                            'serie temporal usar "anio". Para kpi puede ir '
-                            'vacio.'),
+                            'variable del conjunto). Para indicador: '
+                            '"anio" para la serie temporal, o el nombre '
+                            'exacto de una "dimension" listada en el '
+                            'indicador (ej: "Sexo", "Comuna") para '
+                            'desagregar por esa variable. Para kpi puede '
+                            'ir vacio.'),
                     },
                     'medida': {
                         'type': 'string',
@@ -728,7 +731,10 @@ TABLERO_SCHEMA = {
                         'additionalProperties': True,
                         'description': (
                             'Filtros columna->valor para acotar el tile '
-                            '(ej: {"anio": "2024"}). {} si no aplica.'),
+                            '(ej: {"anio": "2024"}). Para indicador '
+                            'tambien acepta desagregacion: '
+                            '{"<dimension>": "<categoria>"} con nombres '
+                            'exactos del contexto. {} si no aplica.'),
                     },
                     'limite': {
                         'type': 'integer',
@@ -802,8 +808,16 @@ TABLERO_SYSTEM_PROMPT = (
     'ids, nombres de columna ni fuentes.\n'
     '- dimension y medida deben ser codigos de variables EXACTOS del '
     'conjunto elegido; para catalogo_consulta son los nombres de columna '
-    'del cuadro. Para fuente indicador usa dimension="anio" y medida="" '
+    'del cuadro. Para fuente indicador: dimension="anio" para la serie '
+    'temporal, o el nombre exacto de una "dimension" del indicador para '
+    'desagregar por esa variable (ej: "Sexo", "Comuna"); medida="" '
     '(los valores vienen del sistema).\n'
+    '- DESAGREGAR INDICADORES: cuando la consulta pida un corte por '
+    'variable ("por comuna", "por genero", "por etnia"...), mira las '
+    '"dimensiones" listadas en el indicador y usa el nombre exacto como '
+    'dimension; puedes filtrar con {"<dimension>": "<categoria>"} usando '
+    'categorias de la lista. Si la dimension pedida no existe, dilo en '
+    'advertencias en vez de inventarla.\n'
     '- tipo="mapa" SOLO con fuente_tipo="indicador".\n'
     '- fuente_tipo="conjunto_datos" SIEMPRE con tipo="tabla": los '
     'conjuntos de datos NUNCA se grafican (ni line/bar/pie/mapa); con '

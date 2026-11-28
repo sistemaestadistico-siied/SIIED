@@ -1150,13 +1150,24 @@ document.addEventListener('DOMContentLoaded', function() {
             if (submitter.name === 'wizard_goto_step') {
                 e.preventDefault();
                 submitter.disabled = true;
-                guardarBorrador(true).finally(() => {
+                const irAlPaso = () => {
                     const h = document.createElement('input');
                     h.type = 'hidden';
                     h.name = 'wizard_goto_step';
                     h.value = submitter.value;
                     form.appendChild(h);
                     form.submit();
+                };
+                // Si el borrador no se guarda, los cambios de esta sección
+                // se pierden al saltar (formtools descarta el POST actual):
+                // avisar antes de navegar, no continuar en silencio.
+                guardarBorrador(true).then(irAlPaso).catch(() => {
+                    submitter.disabled = false;
+                    if (confirm('No se pudo guardar el borrador de esta sección. '
+                            + 'Si continúa, los cambios no guardados se perderán. '
+                            + '¿Continuar de todos modos?')) {
+                        irAlPaso();
+                    }
                 });
                 return;
             }

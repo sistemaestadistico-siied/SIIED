@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.urls import reverse, path
+from django.templatetags.static import static
 from django.utils.html import format_html
 from django.http import HttpResponseRedirect, JsonResponse, HttpResponse
 from django.contrib import messages
@@ -2009,7 +2010,7 @@ class GraficoAdmin(admin.ModelAdmin):
                         </a>
                     </div>
                     <div id="preview-grafico-{obj.id}" style="height:400px; width:100%;"></div>
-                    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+                    <script src="{static('indicadores/js/vendor/plotly-2.32.0.min.js')}"></script>
                     <script>
                         fetch('/api/get_graficos/{obj.indicador.id}/')
                             .then(response => response.json())
@@ -2837,11 +2838,11 @@ class OrganismoAdmin(admin.ModelAdmin):
                             'inventario.'),
         }),
         ('FICED', {
-            'fields': ('sin_pp', 'sin_obs'),
+            'fields': ('sin_pp', 'sin_obs', 'sin_siied'),
             'description': ('Marcar cuando el organismo no tiene los equipos '
                             'técnicos que responden las preguntas 29 y 33; '
                             'el validador confirma el "no tiene" durante la '
-                            'conciliación.'),
+                            'conciliación. Sin apoyo SIIED exime a ETASIIED.'),
         }),
         ('URLs Generadas', {
             'fields': ('url_satisfaccion_rapida', 'url_formulario_completo'),

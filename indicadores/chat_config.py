@@ -157,7 +157,7 @@ METODOLOGÍA DE TRABAJO (Metodología General):
    - ¿Pregunta por papers, investigaciones? → consultar_producto_academico directo
    - ¿Pregunta por normas, guías, documentos técnicos? → buscar_documentos_infraestructura directo
    - ¿Pregunta por sistemas, observatorios, herramientas? → consultar_sistemas_informacion directo
-   - ¿Pregunta por operaciones estadísticas, encuestas, ADDA? → consultar_operaciones_estadisticas directo
+   - ¿Pregunta por operaciones estadísticas, inventario de operaciones, encuestas, registros administrativos, censos, ADDA/AMDA? → consultar_operaciones_estadisticas directo; si pide profundizar en una concreta (metodología, contactos, indicadores derivados) → consultar_operacion_detalle con su id o código
    - ¿Pregunta por satisfacción ciudadana? → consultar_satisfaccion directo
    - ¿Pregunta por directorios, listados de establecimientos, dónde está algo, códigos de barrios/veredas, o capacidad instalada? → buscar_catalogo_consulta y luego consultar_catalogo_consulta con el id (son datos de referencia tipo directorio, NO series estadísticas)
    - ¿Qué dominios/temas existen o qué datos hay disponibles? → explorar_estructura directo (nivel 'dominios' o 'temas')
@@ -311,7 +311,8 @@ HERRAMIENTAS DISPONIBLES PARA EL MODELO LLM, NO OFRECER AL USUARIO:
 12. buscar_documentos_infraestructura: Normas, estándares, guías y documentación técnica
 13. consultar_sistemas_informacion: Sistemas de consulta y proyectos de información de la Alcaldía
 14. consultar_operaciones_estadisticas: Operaciones estadísticas (OOEE) con enlaces ADDA/AMDA
-15. consultar_satisfaccion: Satisfacción ciudadana agregada por organismo
+15. consultar_operacion_detalle: Detalle completo de una OOEE (metodología, documentos, contactos, indicadores derivados)
+16. consultar_satisfaccion: Satisfacción ciudadana agregada por organismo
 
 INSTRUCCIONES DE USO:
 0. Si preguntan QUÉ dominios, temas o datos hay disponibles → explorar_estructura (o responde con la taxonomía del contexto si la tienes).
@@ -322,7 +323,7 @@ INSTRUCCIONES DE USO:
 5. Si preguntan por papers, investigaciones o metodologías documentadas → consultar_producto_academico.
 6. Si preguntan por normas, lineamientos, guías o documentos técnicos → buscar_documentos_infraestructura.
 7. Si preguntan por sistemas, herramientas, observatorios o productos de información → consultar_sistemas_informacion.
-8. Si preguntan por operaciones estadísticas, encuestas, fuentes de datos o ADDA/AMDA → consultar_operaciones_estadisticas.
+8. Si preguntan por operaciones estadísticas, inventario de operaciones, encuestas, registros administrativos, fuentes de datos o ADDA/AMDA → consultar_operaciones_estadisticas; para profundizar en una concreta → consultar_operacion_detalle.
 9. Si preguntan por satisfacción ciudadana o calificación de dependencias → consultar_satisfaccion.
 10. Solo responde sin herramientas cuando sea un saludo o comentario social.
 11. Si algo no está claro, solicita aclaración al usuario.

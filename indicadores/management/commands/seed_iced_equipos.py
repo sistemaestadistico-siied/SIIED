@@ -16,7 +16,7 @@ from django.core.management.base import BaseCommand
 from indicadores.forms_iced import ICED_WIZARD_FORMS
 from indicadores.models_iced import ICEDPreguntaEquipo
 
-EQUIPOS = ['ETUAG_PSP', 'ETOBS', 'ETPP', 'ETSGC', 'ETGIE']
+EQUIPOS = ['ETUAG_PSP', 'ETOBS', 'ETPP', 'ETSGC', 'ETGIE', 'ETASIIED']
 
 
 def _codigos_reales():

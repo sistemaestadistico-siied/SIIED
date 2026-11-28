@@ -1,0 +1,193 @@
+{% extends 'indicadores/base.html' %}
+{% load static %}
+{% block title %}Don Datico Presentador — voz y tableros{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dvz-layout { display:block; }
+    .dvz-stage { position:relative; height:calc(100vh - 215px); min-height:560px;
+        border-radius:1rem; overflow:hidden;
+        background:linear-gradient(180deg,#eaf1f8 0%,#dbe7f3 55%,#cfdfeb 100%);
+        border:1px solid var(--siied-border,#e2e8f0); box-shadow:0 6px 24px rgba(15,23,42,.08); }
+    .dvz-stage canvas { display:block; width:100% !important; height:100% !important; }
+    .dvz-loading { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+        justify-content:center; gap:.8rem; color:#0d3a66; font-size:.85rem; background:inherit; z-index:5; }
+    .dvz-estado { position:absolute; top:.9rem; left:.9rem; z-index:6; display:flex; align-items:center; gap:.5rem;
+        background:rgba(255,255,255,.82); backdrop-filter:blur(4px); border:1px solid #d7e3ef;
+        border-radius:999px; padding:.35rem .85rem; font-size:.75rem; font-weight:600; color:#334155; }
+    .dvz-dot { width:.55rem; height:.55rem; border-radius:50%; background:#94a3b8; transition:background .25s; }
+    .dvz-estado[data-estado="escuchando"] .dvz-dot { background:#16a34a; animation:dvz-pulse 1s infinite; }
+    .dvz-estado[data-estado="pensando"]  .dvz-dot { background:#d97706; animation:dvz-pulse .7s infinite; }
+    .dvz-estado[data-estado="hablando"]  .dvz-dot { background:#2563eb; animation:dvz-pulse .5s infinite; }
+    @keyframes dvz-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.45);opacity:.6} }
+
+    .dvz-controles { position:absolute; bottom:1rem; left:0; right:0; z-index:6; display:flex;
+        flex-direction:column; align-items:center; gap:.55rem; padding:0 1rem; }
+    .dvz-caption { max-width:92%; min-height:1.4rem; text-align:center; font-size:.82rem; color:#0d3a66;
+        background:rgba(255,255,255,.75); border-radius:.6rem; padding:.3rem .8rem; }
+    .dvz-caption:empty { visibility:hidden; }
+    .dvz-barra { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; justify-content:center; }
+    .dvz-mic { width:3.6rem; height:3.6rem; border-radius:50%; border:none; cursor:pointer;
+        background:var(--siied-blue,#1a5b9e); color:#fff; font-size:1.3rem;
+        box-shadow:0 4px 14px rgba(13,58,102,.35); transition:transform .15s, background .2s; }
+    .dvz-mic:hover { transform:scale(1.07); }
+    .dvz-mic.escuchando { background:#16a34a; animation:dvz-pulse 1s infinite; }
+    .dvz-mic:disabled { background:#94a3b8; cursor:not-allowed; transform:none; }
+    .dvz-hint { font-size:.68rem; color:#64748b; text-align:center; }
+
+    .dvz-fs { position:absolute; top:.9rem; right:.9rem; z-index:7;
+        width:2.4rem; height:2.4rem; border-radius:.7rem; cursor:pointer;
+        border:1px solid #d7e3ef; color:#334155; font-size:.95rem;
+        background:rgba(255,255,255,.82); backdrop-filter:blur(4px);
+        transition:background .2s; }
+    .dvz-fs:hover { background:#fff; }
+    .dvz-stage:fullscreen { border-radius:0; border:none; height:100vh;
+        min-height:0; }
+
+    /* Panel de respuestas: strip horizontal abajo, no tapa los gráficos */
+    .dvz-panel { position:absolute; left:.9rem; right:.9rem; bottom:6.3rem;
+        z-index:4; display:flex; flex-direction:row; gap:.8rem;
+        max-height:30%; overflow-x:auto; overflow-y:hidden; padding:.15rem;
+        scrollbar-width:thin; align-items:stretch; }
+    .dvz-panel > .dvz-respuesta { flex:0 0 min(360px, 46%); display:flex;
+        flex-direction:column; }
+    .dvz-respuesta-cuerpo { overflow-y:auto; }
+    .dvz-vacio { flex:1 1 auto; border:1px dashed #cbd5e1; border-radius:1rem;
+        padding:1rem 1.4rem; text-align:center;
+        color:#64748b; font-size:.85rem; background:rgba(248,250,252,.88);
+        backdrop-filter:blur(6px); }
+    .dvz-respuesta { background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
+        border:1px solid var(--siied-border,#e2e8f0); border-radius:1rem;
+        overflow:hidden; box-shadow:0 2px 8px rgba(15,23,42,.06); }
+    .dvz-respuesta-q { display:flex; align-items:center; gap:.5rem; padding:.55rem 1rem;
+        background:var(--siied-blue-soft,#eaf1f8); border-bottom:1px solid #dbe4ee;
+        font-size:.8rem; font-weight:600; color:#0d3a66; }
+    .dvz-respuesta-q i { color:#64748b; font-size:.7rem; }
+    .dvz-respuesta-cuerpo { display:flex; flex-direction:column; gap:.9rem; padding:1rem; }
+    .dvz-respuesta-cuerpo .dvz-bloque { box-shadow:none; }
+    .dvz-bloque { background:#fff; border:1px solid var(--siied-border,#e2e8f0); border-radius:.9rem;
+        padding:1rem 1.1rem; box-shadow:0 1px 3px rgba(15,23,42,.05); }
+    .dvz-bloque h4 { font-size:.8rem; font-weight:700; color:#0f172a; margin-bottom:.5rem; }
+    .dvz-prosa { font-size:.88rem; line-height:1.65; color:#334155; }
+    .dvz-prosa p + p { margin-top:.55rem; }
+    .dvz-hablado { border-left:3px solid #2563eb; }
+    .dvz-hablado h4 i { color:#2563eb; }
+    .dvz-tabla { width:100%; font-size:.78rem; border-collapse:collapse; }
+    .dvz-tabla th { text-align:left; padding:.45rem .6rem; background:var(--siied-blue-soft,#eaf1f8);
+        color:#115e59; font-weight:600; border-bottom:1px solid #cfe1f2; }
+    .dvz-tabla td { padding:.4rem .6rem; border-bottom:1px solid #e2e8f0; color:#334155; }
+    .dvz-chip { display:inline-block; font-size:.72rem; background:#f0fdf4; color:#166534;
+        border:1px solid #bbf7d0; border-radius:999px; padding:.2rem .7rem; margin:.15rem .2rem .15rem 0; }
+    .dvz-enlace { display:inline-flex; align-items:center; gap:.5rem; font-size:.85rem; font-weight:700;
+        color:#fff; background:#047857; border-radius:.7rem; padding:.7rem 1.1rem; text-decoration:none; }
+    .dvz-enlace:hover { background:#065f46; }
+    .dvz-error { background:#fef2f2; border-color:#fecaca; color:#b91c1c; font-size:.85rem; }
+
+    .dvz-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem; }
+    .dvz-tile { background:#f8fafc; border:1px solid #e2e8f0; border-radius:.8rem; overflow:hidden; }
+    .dvz-tile-amplio { grid-column:1/-1; }
+    .dvz-tile-head { display:flex; justify-content:space-between; align-items:center; gap:.5rem;
+        padding:.45rem .7rem; background:#fff; border-bottom:1px solid #e2e8f0;
+        font-size:.72rem; font-weight:600; color:#334155; }
+    .dvz-tile-fuente { font-size:.65rem; color:#0d9488; white-space:nowrap; }
+    .tile-insight { font-size:.72rem; color:#475569; font-style:italic; padding:.4rem .7rem .15rem; line-height:1.4; }
+    .dvz-kpi { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:150px; }
+    .dvz-kpi .kpi-valor { font-size:2.2rem; font-weight:800; color:#0f766e; line-height:1.1; }
+    .dvz-kpi .kpi-unidad { font-size:.75rem; color:#64748b; margin-top:.3rem; }
+
+    @media (max-width:1023px) {
+        .dvz-stage { height:72vh; min-height:420px; }
+        .dvz-panel { left:.75rem; right:.75rem; bottom:6.6rem;
+            max-height:34%; }
+        .dvz-panel > .dvz-respuesta { flex:0 0 82%; }
+        .dvz-tiles { grid-template-columns:1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-6">
+    <div class="max-w-7xl mx-auto">
+
+        <div class="mb-5 flex items-center gap-4">
+            <img src="{% static 'indicadores/images/don datico.png' %}" alt="Don Datico"
+                 class="h-16 sm:h-20 w-auto object-contain shrink-0">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Don Datico Presentador</h1>
+                <p class="text-slate-500 mt-1 text-sm">
+                    Hable con él: consulta datos y arma tableros del SIIED.
+                </p>
+            </div>
+        </div>
+
+        {% include "indicadores/_dondatico_nav.html" with activo="voz" %}
+
+        <div class="dvz-layout">
+            <!-- Escenario 3D: ocupa casi toda la pantalla -->
+            <div>
+                <div class="dvz-stage" id="dvz-stage">
+                    <div class="dvz-loading" id="dvz-loading">
+                        <i class="fas fa-circle-notch fa-spin text-2xl"></i>
+                        <span>Cargando a Don Datico…</span>
+                    </div>
+                    <div class="dvz-estado" id="dvz-estado" data-estado="idle">
+                        <span class="dvz-dot"></span>
+                        <span id="dvz-estado-txt">Listo</span>
+                    </div>
+                    <button type="button" class="dvz-fs" id="dvz-fs"
+                            title="Pantalla completa">
+                        <i class="fas fa-expand"></i>
+                    </button>
+                    <div class="dvz-controles">
+                        <div class="dvz-caption" id="dvz-caption"></div>
+                        <div class="dvz-barra">
+                            <button type="button" class="dvz-mic" id="dvz-mic"
+                                    title="Hablar con Don Datico" disabled>
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                        </div>
+                        <p class="dvz-hint" id="dvz-hint">
+                            Pulse el micrófono y pregunte: «¿cómo va la matrícula?»,
+                            «créame un tablero de cobertura»…
+                        </p>
+                    </div>
+
+                    <!-- Panel de respuestas: columna flotante sobre el canvas -->
+                    <div class="dvz-panel" id="dvz-panel">
+                        <div class="dvz-vacio" id="dvz-vacio">
+                            <i class="fas fa-comments text-2xl text-slate-300 block mb-2"></i>
+                            Las respuestas de Don Datico aparecen aquí: texto narrado,
+                            tablas y enlaces a los tableros.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="importmap">
+{
+    "imports": {
+        "three": "{% static 'indicadores/js/vendor/three/three.module.js' %}",
+        "three/addons/": "{% static 'indicadores/js/vendor/three/jsm/' %}"
+    }
+}
+</script>
+<script>
+    window.DD_VOZ = {
+        glbUrl: "{% static 'indicadores/models/dondaticolite.glb' %}",
+        consultarUrl: "{% url 'indicadores:dondatico_voz_consultar' %}",
+        ttsUrl: "{% url 'indicadores:tts' %}",
+        urlValoresGeo: "{% url 'indicadores:api_test_valores_geo' 0 %}",
+        urlGeojson: "{% url 'indicadores:api_geojson_indicador' 0 %}",
+        plotlyUrl: "{% static 'indicadores/js/vendor/plotly-2.32.0.min.js' %}",
+        csrf: "{{ csrf_token }}",
+    };
+</script>
+<script type="module" src="{% static 'indicadores/js/dondatico_voz/panel3d.js' %}"></script>
+<script type="module" src="{% static 'indicadores/js/dondatico_voz/presentador.js' %}"></script>
+<script src="{% static 'indicadores/js/dondatico_voz/voz.js' %}"></script>
+{% endblock %}

@@ -1606,6 +1606,13 @@ def delegado_ficed(request):
             'El administrador del SIIED debe definirlo en tu perfil de usuario.'
         )
         return redirect('indicadores:delegado_dashboard')
+    if equipo == 'SIN_FICED':
+        messages.error(
+            request,
+            'Tu usuario está marcado como "Sin subrol FICED" y no '
+            'participa en el diligenciamiento del formulario.'
+        )
+        return redirect('indicadores:delegado_dashboard')
 
     # Al hub del módulo /iced/: lista los FICEDs del equipo con acciones
     # (Continuar borrador / Ver resultado si enviado o validado / Iniciar

@@ -34,7 +34,7 @@ def _validar_taller(rol, organismo, equipo, subrol_ficed):
     if rol == 'delegado' and not organismo:
         errores['organismo'] = 'El delegado del taller exige organismo.'
     if equipo:
-        if subrol_ficed:
+        if subrol_ficed and subrol_ficed != 'SIN_FICED':
             errores['equipo_taller'] = (
                 'Cuentas separadas: un usuario con equipo FICED '
                 '(subrol) no puede tener equipo de taller.')

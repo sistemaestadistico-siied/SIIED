@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sesión actualizada — SIIED</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+            background:#f8fafc; color:#17232e; min-height:100vh;
+            display:flex; align-items:center; justify-content:center; padding:1.5rem;
+        }
+        .card {
+            background:#fff; border:1px solid #e2e8f0; border-radius:1.25rem;
+            box-shadow:0 14px 28px -12px rgba(15,23,42,.12);
+            max-width:30rem; width:100%; padding:2.5rem; text-align:center;
+        }
+        .icon {
+            width:3.5rem; height:3.5rem; margin:0 auto 1.25rem;
+            border-radius:1rem; display:flex; align-items:center; justify-content:center;
+            background:linear-gradient(135deg,#7c3aed,#ea580c); color:#fff;
+            font-size:1.5rem;
+        }
+        h1 { font-size:1.4rem; font-weight:800; margin-bottom:.75rem; }
+        p  { font-size:.9rem; color:#475569; line-height:1.6; margin-bottom:.5rem; }
+        .detail { font-size:.8rem; color:#64748b; }
+        .actions { margin-top:1.75rem; display:flex; flex-direction:column; gap:.6rem; }
+        .btn {
+            display:block; padding:.8rem 1.25rem; border-radius:.75rem;
+            font-weight:600; font-size:.9rem; text-decoration:none;
+            border:none; cursor:pointer; transition:background .2s;
+        }
+        .btn-primary   { background:#6d28d9; color:#fff; }
+        .btn-primary:hover { background:#5b21b6; }
+        .btn-secondary { background:#fff; color:#c2410c; border:1px solid #ffedd5; }
+        .btn-secondary:hover { border-color:#ea580c; }
+        .reason { margin-top:1.5rem; font-size:.7rem; color:#94a3b8; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon">&#8635;</div>
+        <h1>Tu sesión cambió</h1>
+        <p>
+            Parece que iniciaste o cerraste sesión en <strong>otra pestaña</strong>
+            mientras esta página estaba abierta, así que el formulario quedó
+            desactualizado.
+        </p>
+        <p class="detail">
+            <strong>No se guardó nada</strong> — la acción se canceló por seguridad.
+            Recarga la página y vuelve a intentarlo.
+        </p>
+        <div class="actions">
+            <button type="button" class="btn btn-primary" onclick="location.reload()">
+                Recargar esta página
+            </button>
+            <a href="javascript:history.back()" class="btn btn-secondary">
+                Volver sin recargar
+            </a>
+        </div>
+        {% if reason %}
+        <p class="reason">Detalle técnico: {{ reason }}</p>
+        {% endif %}
+    </div>
+</body>
+</html>

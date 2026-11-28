@@ -592,6 +592,27 @@ class CerebrasToolsService:
             {
                 "type": "function",
                 "function": {
+                    "name": "consultar_operacion_detalle",
+                    "description": "Detalle completo de UNA operación estadística (OOEE) ya identificada: objetivo, descripción del proceso, metodología, unidad de observación, enfoque diferencial, desagregación de resultados, documentos metodológicos, contactos responsables, estado de actualización, enlaces ADDA/AMDA/PE y la LISTA de indicadores derivados (con su id para usar consultar_indicador). Usar después de 'consultar_operaciones_estadisticas' cuando el usuario pida profundizar en una operación concreta — metodología, qué indicadores salen de ella, quién la responde, o su ficha completa.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "operacion_id": {
+                                "type": "integer",
+                                "description": "ID numérico de la operación (campo 'id' del listado)"
+                            },
+                            "codigo": {
+                                "type": "string",
+                                "description": "Código oficial de la operación, ej. '4121040RA01'"
+                            }
+                        },
+                        "required": []
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
                     "name": "consultar_satisfaccion",
                     "description": "Consulta estadísticas de satisfacción ciudadana por organismo de la Alcaldía. Incluye promedio de calificación (1-5), distribución de respuestas, tendencia temporal y número de evaluaciones. Los datos son anónimos y agregados. Usar cuando pregunten por satisfacción ciudadana, calidad del servicio, calificaciones de dependencias, o percepción de los ciudadanos.",
                     "parameters": {
@@ -932,6 +953,7 @@ class CerebrasToolsService:
                 'buscar_documentos_infraestructura': self._handle_buscar_documentos_infraestructura,
                 'consultar_sistemas_informacion': self._handle_consultar_sistemas_informacion,
                 'consultar_operaciones_estadisticas': self._handle_consultar_operaciones_estadisticas,
+                'consultar_operacion_detalle': self._handle_consultar_operacion_detalle,
                 'consultar_satisfaccion': self._handle_consultar_satisfaccion,
                 'buscar_catalogo_consulta': self._handle_buscar_catalogo_consulta,
                 'consultar_catalogo_consulta': self._handle_consultar_catalogo_consulta,
@@ -2586,6 +2608,90 @@ class CerebrasToolsService:
             self.logger.error(f"Error consultando OOEE: {e}", exc_info=True)
             return {'error': f'Error consultando operaciones estadísticas: {str(e)}'}
 
+    def _handle_consultar_operacion_detalle(self, arguments: dict) -> Dict[str, Any]:
+        """Detalle completo de una operación estadística + indicadores derivados"""
+        try:
+            oe_id = arguments.get('operacion_id')
+            codigo = (arguments.get('codigo') or '').strip()
+
+            qs = OperacionEstadistica.objects.filter(activo=True)
+            if oe_id:
+                oe = qs.filter(pk=oe_id).first()
+            elif codigo:
+                oe = qs.filter(codigo__iexact=codigo).first()
+            else:
+                return {'error': 'Se requiere operacion_id o codigo para identificar la operación.'}
+            if not oe:
+                return {'error': 'Operación no encontrada o inactiva. Usa consultar_operaciones_estadisticas para ubicarla.'}
+
+            indicadores = list(
+                Indicador.objects
+                .filter(operacion=oe, activo=True)
+                .values('id', 'codigo_indicador', 'nombre')[:50])
+
+            contactos = {k: v for k, v in {
+                'responsable_tematico': oe.nombre_tematico,
+                'correo_tematico': oe.correo_tematico,
+                'celular_tematico': oe.celular_tematico,
+                'coordinador': oe.nombre_coordinador,
+                'correo_coordinador': oe.correo_coordinador,
+                'celular_coordinador': oe.celular_coordinador,
+            }.items() if v}
+
+            documentos = {k: v for k, v in {
+                'metodologia': oe.doc_met,
+                'ficha_metodologica': oe.ficha_met,
+                'manual_operativo': oe.manual_op,
+                'diccionario_datos': oe.diccionario_datos,
+                'instrumentos_recoleccion': oe.doc_cons_valid,
+                'plan_mejoramiento': oe.acciones_fortalecimiento,
+            }.items() if v}
+
+            resultado = {
+                'id': oe.id,
+                'codigo': oe.codigo,
+                'nombre': oe.nombre,
+                'tipo_operacion': oe.tipo_operacion,
+                'periodicidad': oe.periodicidad,
+                'fecha_inicio': str(oe.fecha_inicio) if oe.fecha_inicio else None,
+                'fecha_fin': str(oe.fecha_fin) if oe.fecha_fin else None,
+                'organismo': oe.organismo,
+                'suborganismo': oe.suborganismo,
+                'grupo_productor': oe.grupo_productor,
+                'area_tematica': oe.area_tem,
+                'tema': oe.tema,
+                'unidad_observacion': oe.unidad_observ,
+                'objetivo': oe.objetivo,
+                'descripcion_proceso': oe.descripcion_proceso,
+                'metodologia': (oe.metodologia or '')[:2000],
+                'principales_resultados': oe.principales_resultados,
+                'enfoque_diferencial': oe.enfoque_diferencial,
+                'desagregacion_resultados': oe.desagregacion_resultados,
+                'estado_actualizacion': oe.estado_actualizacion,
+                'responsable_actualizacion': oe.responsable_actualizacion,
+                'observaciones': oe.observaciones,
+                'entidad_recopiladora': oe.entidad_recopiladora,
+                'contactos': contactos,
+                'documentos': documentos,
+                'enlaces': {
+                    'ficha': self._build_absolute_url(named_url='indicadores:operacion_detalle', kwargs={'pk': oe.id}),
+                    'adda': oe.link_adda,
+                    'plan_estadistico': oe.link_pe,
+                    'sitio_web': oe.url,
+                },
+                'amda': {'cantidad': oe.cant_amda, 'clasificacion': oe.amda_clas, 'anio_adda': oe.anio_adda},
+                'indicadores_derivados': {
+                    'total': len(indicadores),
+                    'lista': indicadores,
+                    'nota': 'Usa consultar_indicador con el id para ver datos y metadatos de cada uno.',
+                },
+            }
+            return {k: v for k, v in resultado.items() if v not in (None, '', {}, [])}
+
+        except Exception as e:
+            self.logger.error(f"Error consultando detalle OOEE: {e}", exc_info=True)
+            return {'error': f'Error consultando detalle de la operación: {str(e)}'}
+
     def _handle_consultar_satisfaccion(self, arguments: dict) -> Dict[str, Any]:
         """Consulta estadísticas agregadas de satisfacción ciudadana"""
         try:
@@ -4126,21 +4232,50 @@ class ChatService:
                 logger.info(f"[MCP_FIX] Tamaño total de mensajes: {total_msg_size} caracteres (~{total_msg_size//4} tokens)")
                 
                 try:
-                    # stream=True: deltas progresivos al usuario; tool_calls se
-                    # acumulan en _consume_llm_stream. Si el stream muere a
-                    # mitad o completa vacío, el helper reintenta contra
-                    # el proveedor fallback.
                     t_llm_call = time.monotonic()
-                    final_content, stream_tool_calls, emitted_content = yield from \
-                        self._stream_llm_con_fallback(messages, {
-                            'model': get_config('CEREBRAS_MODEL', 'gpt-oss-120b'),
-                            'tools': tools,
-                            'tool_choice': 'auto',
-                            'parallel_tool_calls': True,
-                            'max_tokens': get_config('CEREBRAS_TOOL_ROUND_MAX_TOKENS', 2500),
-                            'temperature': 0.2,
-                            'top_p': 0.9,
-                        })
+                    round_kwargs = {
+                        'model': get_config('CEREBRAS_MODEL', 'gpt-oss-120b'),
+                        'tools': tools,
+                        'tool_choice': 'auto',
+                        'max_tokens': get_config('CEREBRAS_TOOL_ROUND_MAX_TOKENS', 2500),
+                        'temperature': 0.2,
+                        'top_p': 0.9,
+                    }
+                    if not self._primary_is_gemini:
+                        # El OpenAI-compat de Gemini no soporta
+                        # parallel_tool_calls: con él responde 503 o
+                        # pierde los function calls.
+                        round_kwargs['parallel_tool_calls'] = True
+                    if self._primary_is_gemini:
+                        # El stream de Gemini OpenAI-compat muere a mitad
+                        # sin finish_reason y traga los function calls:
+                        # pedir la respuesta completa (stream=False).
+                        # Además, con reasoning_effort 'low' el modelo a
+                        # veces anuncia la consulta en texto en vez de
+                        # emitir el function call; 'medium' lo hace
+                        # confiable (verificado: 2/2 tool_calls).
+                        round_kwargs['reasoning_effort'] = 'medium'
+                        response = yield from \
+                            self._call_llm_nonstream_with_keepalive(
+                                messages, round_kwargs)
+                        msg0 = (response.choices[0]
+                                if getattr(response, 'choices', None) else None)
+                        _msg = getattr(msg0, 'message', None)
+                        final_content = getattr(_msg, 'content', '') or ''
+                        stream_tool_calls = getattr(_msg, 'tool_calls', None)
+                        emitted_content = ''
+                        if getattr(msg0, 'finish_reason', None) == 'length':
+                            logger.warning(
+                                "[MCP_FIX] finish_reason='length': la "
+                                "respuesta quedó cortada por max_tokens")
+                    else:
+                        # stream=True: deltas progresivos al usuario; tool_calls
+                        # se acumulan en _consume_llm_stream. Si el stream muere
+                        # a mitad o completa vacío, el helper reintenta contra
+                        # el proveedor fallback.
+                        final_content, stream_tool_calls, emitted_content = \
+                            yield from self._stream_llm_con_fallback(
+                                messages, round_kwargs)
                 except Exception as e:
                     logger.error(f"[MCP_FIX] Error LLM (principal y fallback): {e}")
                     yield {'content': 'Error de conexión. No hay servicio de respaldo disponible.', 'is_complete': False}
@@ -4271,14 +4406,28 @@ class ChatService:
                     try:
                         final_messages = self._build_optimized_messages(
                             current_history, session_state)
-                        final_content, _tc, emitted_final = yield from \
-                            self._stream_llm_con_fallback(final_messages, {
-                                'model': self.model_config["model"],
-                                'tool_choice': 'none',
-                                'max_tokens': self.model_config["max_tokens"],
-                                'temperature': self.model_config["temperature"],
-                                'top_p': self.model_config["top_p"],
-                            })
+                        final_kwargs = {
+                            'model': self.model_config["model"],
+                            'tool_choice': 'none',
+                            'max_tokens': self.model_config["max_tokens"],
+                            'temperature': self.model_config["temperature"],
+                            'top_p': self.model_config["top_p"],
+                        }
+                        if self._primary_is_gemini:
+                            response = yield from \
+                                self._call_llm_nonstream_with_keepalive(
+                                    final_messages, final_kwargs)
+                            msg0 = (response.choices[0]
+                                    if getattr(response, 'choices', None)
+                                    else None)
+                            final_content = getattr(
+                                getattr(msg0, 'message', None),
+                                'content', '') or ''
+                            emitted_final = ''
+                        else:
+                            final_content, _tc, emitted_final = yield from \
+                                self._stream_llm_con_fallback(
+                                    final_messages, final_kwargs)
                         if final_content:
                             logger.info("[MCP_FIX] Respuesta final obtenida sin herramientas")
                             if not emitted_final:
@@ -4995,6 +5144,47 @@ class ChatService:
                 continue
             return result
 
+    def _call_llm_nonstream_with_keepalive(self, messages, call_kwargs):
+        """Llama al LLM con stream=False emitiendo keepalives de estado.
+
+        El endpoint OpenAI-compat de Gemini corta los streams
+        prematuramente (terminan sin finish_reason, a mitad de texto) y
+        a veces no entrega los function calls en delta.tool_calls;
+        stream=False devuelve la respuesta completa (content +
+        tool_calls + finish_reason) en un solo JSON, inmune a ese fallo.
+        El hilo permite seguir emitiendo 'status' para que el
+        proxy/navegador no corte por inactividad mientras el proveedor
+        procesa. Retorna el objeto de respuesta vía `return`.
+        """
+        KEEPALIVE_S = float(get_config('LLM_STREAM_KEEPALIVE_SECONDS', 25.0))
+        q = queue.Queue()
+        t0 = time.monotonic()
+
+        def _worker():
+            try:
+                q.put(('ok', self._call_llm_with_fallback(
+                    messages=messages, stream=False, **call_kwargs)))
+            except Exception as e:
+                q.put(('error', e))
+
+        threading.Thread(target=_worker, daemon=True).start()
+        while True:
+            try:
+                kind, item = q.get(timeout=KEEPALIVE_S)
+            except queue.Empty:
+                logger.warning(
+                    f"[LLM_NONSTREAM] sin respuesta por {KEEPALIVE_S:.0f}s "
+                    f"(t={time.monotonic() - t0:.1f}s) - keepalive")
+                yield {'type': 'status',
+                       'message': '⏳ El asistente sigue procesando…'}
+                continue
+            if kind == 'error':
+                raise item
+            logger.info(
+                f"[LLM_NONSTREAM] respuesta completa en "
+                f"{time.monotonic() - t0:.2f}s")
+            return item
+
     def _generate_fallback_response_with_data(
         self,
         user_message: str,
@@ -5682,13 +5872,6 @@ class ChatService:
         # Preguntas comunes
         question_words = ['qué', 'cuándo', 'dónde', 'cómo', 'por qué', 'quién', 'cuál', 'cuáles']
         
-        # Determinar si es una búsqueda
-        is_search = (
-            any(keyword in query for keyword in search_keywords) or
-            query.split()[0] in question_words or
-            len(query.split()) > 3  # Consultas más largas probablemente sean búsquedas
-        )
-        
         # Detección de tipos específicos de búsqueda
         seeks_domains = any(term in query for term in domain_keywords)
         seeks_themes = any(term in query for term in theme_keywords)
@@ -5699,6 +5882,18 @@ class ChatService:
         seeks_operations = any(term in query for term in operation_keywords)
         seeks_events = any(term in query for term in event_keywords)
         seeks_conjunto_datos = any(term in query for term in conjunto_datos_keywords)
+
+        # Determinar si es una búsqueda
+        is_search = (
+            any(keyword in query for keyword in search_keywords) or
+            query.split()[0] in question_words or
+            len(query.split()) > 3 or  # Consultas más largas probablemente sean búsquedas
+            # Una frase corta que menciona un dominio del sistema también es
+            # búsqueda ("operaciones estadísticas", "indicadores", "ICED"):
+            # si no, cae al camino conversacional y responde "no tengo información"
+            any([seeks_domains, seeks_themes, seeks_subthemes, seeks_indicators,
+                 seeks_documents, seeks_operations, seeks_conjunto_datos])
+        )
         
 
         

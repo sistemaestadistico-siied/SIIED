@@ -4,6 +4,52 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'indicadores/css/siied_modulos.css' %}">
 <style>
+    /* ---------- Paleta del módulo: ciruela (primario) + naranja quemado ----------
+       Sobreescribe los --siied-accent* de siied_modulos.css solo en páginas
+       que heredan esta base. Contraste AA: violeta-600/700 con blanco,   
+       naranja-800 sobre naranja-100. */
+    :root {
+        --siied-accent:      #7C3AED;  /* violeta-600 */
+        --siied-accent-h:    #6D28D9;  /* violeta-700 */
+        --siied-accent-soft: #EDE9FE;  /* violeta-100 */
+        --siied-accent-ink:  #5B21B6;  /* violeta-800 */
+        --siied-warm:        #C2410C;  /* naranja-700 (AA con blanco) */
+        --siied-warm-h:      #9A3412;  /* naranja-800 */
+        --siied-warm-soft:   #FFEDD5;  /* naranja-100 */
+        --siied-warm-ink:    #9A3412;  /* naranja-800 */
+    }
+    /* Icono del hero del módulo en ciruela suave */
+    .hcard-ico.acc-plum { background:var(--siied-accent-soft); color:var(--siied-accent-ink); }
+
+    /* ---------- Retinte de utilidades Tailwind en todo el módulo ----------
+       Las acciones saturadas emerald/cyan (botones, links, focus) pasan a
+       ciruela. Se preservan: verdes claros (bg-emerald-50/100, text-800/900)
+       que son semánticos (éxito/aprobado) y todo el ámbar (SIIED/warn). */
+    .bg-emerald-600 { background-color:#7C3AED; }
+    .bg-emerald-700 { background-color:#6D28D9; }
+    .bg-emerald-800 { background-color:#5B21B6; }
+    .hover\:bg-emerald-700:hover { background-color:#6D28D9; }
+    .hover\:bg-emerald-800:hover { background-color:#5B21B6; }
+    .text-emerald-600 { color:#7C3AED; }
+    .text-emerald-700 { color:#6D28D9; }
+    .hover\:text-emerald-900:hover { color:#4C1D95; }
+    .border-emerald-200 { border-color:#DDD6FE; }
+    .focus\:ring-emerald-500:focus { --tw-ring-color:#8B5CF6; }
+    .focus\:border-emerald-500:focus { border-color:#8B5CF6; }
+    /* Cyan (identidad "organismo") → ciruela */
+    .bg-cyan-600 { background-color:#7C3AED; }
+    .bg-cyan-700 { background-color:#6D28D9; }
+    .hover\:bg-cyan-700:hover, .hover\:bg-cyan-800:hover { background-color:#5B21B6; }
+    .bg-cyan-100 { background-color:#EDE9FE; }
+    .bg-cyan-50 { background-color:#FAF5FF; }
+    .border-cyan-200 { border-color:#DDD6FE; }
+    .text-cyan-700 { color:#6D28D9; }
+    .text-cyan-800 { color:#5B21B6; }
+    .text-cyan-900 { color:#4C1D95; }
+    /* Teal residual → ciruela */
+    .text-teal-800 { color:#5B21B6; }
+    .border-teal-200 { border-color:#DDD6FE; }
+
     /* ---------- Estados de carga ---------- */
     .estado-borrador    { background:#FEF9C3; color:#854D0E; }
     .estado-enviado     { background:#DBEAFE; color:#1E40AF; }
@@ -28,8 +74,8 @@
     .sello-lg i { font-size:1rem; }
     .sello-sistema   { background:radial-gradient(circle,#d97706,#9a5a10); color:#fff;
                       box-shadow:0 0 0 2px #fde68a, 0 2px 6px rgba(180,83,9,.4); }
-    .sello-organismo { background:radial-gradient(circle,#1a5b9e,#0f4479); color:#fff;
-                      box-shadow:0 0 0 2px #a5f3fc, 0 2px 6px rgba(3,105,161,.35); }
+    .sello-organismo { background:radial-gradient(circle,#7c3aed,#5b21b6); color:#fff;
+                      box-shadow:0 0 0 2px #ddd6fe, 0 2px 6px rgba(109,40,217,.35); }
     .sello-sin_sello { background:#f1f5f9; color:#94a3b8; border:2px dashed #cbd5e1; }
     .sello-txt { letter-spacing:.02em; }
 
@@ -39,8 +85,8 @@
         transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease;
     }
     .vcard:hover {
-        transform:translateY(-3px); border-color:#34d399;
-        box-shadow:0 14px 28px -12px rgba(16,185,129,.28),
+        transform:translateY(-3px); border-color:#A78BFA;
+        box-shadow:0 14px 28px -12px rgba(124,58,237,.28),
                    0 8px 16px -8px rgba(15,23,42,.08);
     }
 </style>
@@ -52,7 +98,7 @@
     <div class="container mx-auto px-6 py-7">
         <div class="flex items-center justify-between mb-5">
             <div class="flex items-center gap-4">
-                <div class="hcard-ico acc-emerald !mb-0" style="width:3rem;height:3rem;font-size:1.2rem;"><i class="fas fa-clipboard-check"></i></div>
+                <div class="hcard-ico acc-plum !mb-0" style="width:3rem;height:3rem;font-size:1.2rem;"><i class="fas fa-clipboard-check"></i></div>
                 <div>
                     <h1 class="text-2xl font-extrabold text-slate-800">Panel de Validación</h1>
                     <p class="text-sm text-slate-500">

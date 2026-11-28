@@ -57,6 +57,10 @@ CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS', [
     'http://127.0.0.1',
 ])
 
+# Página amigable cuando el token CSRF no coincide (típico: dos pestañas,
+# se cambia de usuario en una y la otra envía un formulario viejo).
+CSRF_FAILURE_VIEW = 'myproject.views.csrf_failure'
+
 # FORCE_SCRIPT_NAME: Prefijo de URL para proxy reverso
 # En desarrollo local: '' (vacío)
 # En producción: '/proxy.php'
