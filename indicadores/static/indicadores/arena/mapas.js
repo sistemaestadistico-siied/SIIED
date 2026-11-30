@@ -579,7 +579,7 @@ export function buildPila(e) {
             basic(s.color, { transparent: true, opacity: .1, blending: THREE.AdditiveBlending,
                 depthWrite: false, side: THREE.DoubleSide }));
         haz.position.set(x, 10, z); e.add(haz);
-        torres.push({ serie: s, x, z, slots: [], haz });
+        torres.push({ serie: s, x, z, slots: [], haz, et });
     });
 
     // Branding: portal del patio de clasificación

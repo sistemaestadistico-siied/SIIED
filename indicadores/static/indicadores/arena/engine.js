@@ -124,16 +124,56 @@ export class Audio {
             src.start(t, Math.random() * .5); src.stop(t + dur + .02);
         } catch (e) {}
     }
-    ambient(freqs = [55, 82.5, 110], vol = .03) {
+    ambient(freqs = [55, 82.5, 110], vol = .03, viento = .02) {
         try {
-            if (this.amb) { this.amb.gain.gain.value = vol; return; }
+            if (this.amb) {
+                // Reafina por mapa sin recrear la capa.
+                this.amb.gain.gain.value = vol;
+                (this.amb.oscs || []).forEach((o, i) => { if (freqs[i]) o.frequency.value = freqs[i]; });
+                if (this.amb.viento) this.amb.viento.gain.value = viento;
+                return;
+            }
             const ac = this.ctx(), g = ac.createGain();
             g.gain.value = vol; g.connect(this.master);
-            freqs.forEach(f => {
+            const oscs = freqs.map(f => {
                 const o = ac.createOscillator();
                 o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start();
+                return o;
             });
-            this.amb = { gain: g };
+            // Capa de viento urbano: ruido filtrado con vaivén lento.
+            const w = ac.createGain(); w.gain.value = viento; w.connect(this.master);
+            const src = ac.createBufferSource(); src.buffer = this.ruido; src.loop = true;
+            const wf = ac.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 480; wf.Q.value = .6;
+            src.connect(wf).connect(w);
+            const lfo = ac.createOscillator(); lfo.frequency.value = .07;
+            const lg = ac.createGain(); lg.gain.value = viento * .5;
+            lfo.connect(lg).connect(w.gain); lfo.start(); src.start();
+            this.amb = { gain: g, oscs, viento: w };
+        } catch (e) {}
+    }
+    /* Zumbido continuo del rayo de sincronía: sube de tono con el
+     * progreso del registro alcanzado. scanHum(false) lo apaga. */
+    scanHum(on, prog = 0) {
+        try {
+            if (on) {
+                if (!this.hum) {
+                    const ac = this.ctx(), g = ac.createGain();
+                    const o = ac.createOscillator(), o2 = ac.createOscillator();
+                    o.type = 'sine'; o2.type = 'triangle';
+                    g.gain.value = .045;
+                    o.connect(g); o2.connect(g); g.connect(this.master);
+                    o.start(); o2.start();
+                    this.hum = { g, o, o2 };
+                }
+                const f = 180 + prog * 340;
+                this.hum.o.frequency.value = f;
+                this.hum.o2.frequency.value = f * 2.01;
+                this.hum.g.gain.value = .04 + prog * .05;
+            } else if (this.hum) {
+                const h = this.hum; this.hum = null;
+                h.g.gain.setTargetAtTime(.0001, this.ac.currentTime, .05);
+                setTimeout(() => { try { h.o.stop(); h.o2.stop(); } catch (x) {} }, 300);
+            }
         } catch (e) {}
     }
     get sfx() {
@@ -143,8 +183,15 @@ export class Audio {
             scan:    () => { b(620, 980, .18, 'sine', .10); b(1240, 1560, .12, 'sine', .04, .02); },
             // Tic breve mientras se escanea (retroalimentación, no estridente)
             scanTick:() => b(1500 + Math.random() * 500, 1500, .03, 'sine', .035),
-            // Registro normalizado: arpegio luminoso de confirmación
-            depurado:() => { [660, 880, 1320].forEach((f, i) => b(f, f, .14, 'sine', .13, i * .07)); },
+            // Registro normalizado: arpegio luminoso + barrido y golpe grave
+            depurado:() => { [660, 880, 1320].forEach((f, i) => b(f, f, .14, 'sine', .13, i * .07));
+                n(.3, .06, 0, 1200, 0, false, 2400); b(140, 60, .25, 'sine', .1); },
+            // Clic de interfaz (menús, paneles de decisión)
+            click:   () => b(1500, 900, .05, 'square', .05),
+            // El rayo fija un registro: pip de captura
+            lock:    () => { b(1500, 1900, .07, 'sine', .07); b(760, 760, .05, 'sine', .05, .05); },
+            // Fallo de calidad anotado para la evaluación final
+            hallazgo:() => { b(300, 210, .3, 'triangle', .12); b(210, 160, .3, 'triangle', .09, .12); },
             // Pulso del aura de ruido (estática grave, posicional)
             ruidoPulse:(pan = 0, vol = 1) => { n(.22, .10 * vol, 0, 300, pan, false, 900); b(90, 60, .22, 'sine', .06 * vol, 0, pan); },
             // Degradación de señal (crepitación suave, no "impacto de bala")
@@ -257,24 +304,69 @@ class Haz {
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
         this.glow.visible = false; this.glow.scale.setScalar(.7);
         scene.add(this.glow);
+        // Halo exterior: le da volumen al rayo (más ancho y más tenue).
+        this.halo = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({
+            color: 0x7cd8ff, transparent: true, opacity: .16,
+            depthWrite: false, blending: THREE.AdditiveBlending }));
+        this.halo.frustumCulled = false; this.halo.visible = false;
+        scene.add(this.halo);
+        // Brillo en la boca del emisor del DT-7.
+        this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: this.glow.material.map, color: 0x7cd8ff, transparent: true,
+            depthWrite: false, blending: THREE.AdditiveBlending }));
+        this.muzzle.visible = false; this.muzzle.scale.setScalar(.35);
+        scene.add(this.muzzle);
+        // Anillo de fijación sobre el registro: late y cierra con el progreso.
+        const cr = document.createElement('canvas'); cr.width = cr.height = 64;
+        const rg = cr.getContext('2d');
+        rg.strokeStyle = 'rgba(255,255,255,.95)'; rg.lineWidth = 5;
+        rg.beginPath(); rg.arc(32, 32, 24, 0, Math.PI * 2); rg.stroke();
+        rg.strokeStyle = 'rgba(255,255,255,.35)'; rg.lineWidth = 2;
+        rg.beginPath(); rg.arc(32, 32, 29, 0, Math.PI * 2); rg.stroke();
+        this.ring = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: new THREE.CanvasTexture(cr), color: 0x7cd8ff, transparent: true,
+            depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+        this.ring.visible = false;
+        scene.add(this.ring);
+        this.prog = 0;
         this.activo = false;
     }
-    mostrar(a, b, color = 0x7cd8ff) {
+    mostrar(a, b, color = 0x7cd8ff, inten = 1) {
         const dir = _v.subVectors(b, a), len = dir.length();
         if (len < .05) { this.ocultar(); return; }
-        this.mesh.visible = this.glow.visible = true;
+        this.mesh.visible = this.glow.visible = this.halo.visible = this.muzzle.visible = true;
         this.mesh.material.color.set(color); this.glow.material.color.set(color);
-        this.mesh.scale.set(.012, len, .012);
+        this.halo.material.color.set(color); this.muzzle.material.color.set(color);
+        this.ring.material.color.set(color);
+        this.mat.opacity = .5 * inten;
+        this.mesh.scale.set(.012 * (.8 + inten * .4), len, .012 * (.8 + inten * .4));
         this.mesh.position.copy(a).addScaledVector(dir, .5);
         this.mesh.quaternion.setFromUnitVectors(_v2.set(0, 1, 0), dir.normalize());
-        this.glow.position.copy(b);
+        this.halo.scale.set(.05, len, .05);
+        this.halo.position.copy(this.mesh.position);
+        this.halo.quaternion.copy(this.mesh.quaternion);
+        this.halo.material.opacity = .16 * inten;
+        this.muzzle.position.copy(a);
+        this.glow.position.copy(b); this.ring.position.copy(b);
         this.activo = true;
     }
-    ocultar() { this.mesh.visible = this.glow.visible = false; this.activo = false; }
+    ocultar() {
+        this.mesh.visible = this.glow.visible = this.halo.visible
+            = this.muzzle.visible = this.ring.visible = false;
+        this.activo = false; this.prog = 0;
+    }
     tick(dt) {
         if (!this.activo) return;
+        const now = performance.now();
         // Pulso sutil del resplandor: el haz "respira" mientras sincroniza
-        this.glow.material.opacity = .75 + Math.sin(performance.now() * .012) * .2;
+        this.glow.material.opacity = .75 + Math.sin(now * .012) * .2;
+        // El anillo de fijación late y se cierra con el progreso.
+        this.ring.visible = this.prog > 0;
+        if (this.prog > 0) {
+            this.ring.scale.setScalar(.55 + this.prog * .5 + Math.sin(now * .016) * .05);
+            this.ring.material.opacity = .5 + this.prog * .4;
+            this.halo.material.opacity = .16 + this.prog * .12 + Math.sin(now * .02) * .03;
+        }
     }
 }
 
@@ -468,9 +560,17 @@ export class Engine extends Emitter {
     get locked() { return document.pointerLockElement === this.dom || !!this.modoVirtual; }
 
     /* ----- Input táctil: joystick izq (mover) + arrastre der (mirar)
-       + botones de acción. Solo en dispositivos táctiles. ----- */
+       + botones de acción. Solo en móviles: un portátil con pantalla
+       táctil (pointer:fine) NO debe mostrar los mandos. ----- */
     _inputTouch() {
-        if (!(navigator.maxTouchPoints > 0)) return;
+        const esMovil = (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)
+            && matchMedia('(pointer: coarse)').matches;
+        if (!esMovil) return;
+        // Contenedor propio: los mandos solo existen con el juego activo.
+        const ui = this.uiTouch = document.createElement('div');
+        ui.id = 'atk-ui';
+        ui.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none;display:none';
+        document.body.appendChild(ui);
         const css = document.createElement('style');
         css.textContent = `
             .atk-zone { position:fixed; bottom:0; z-index:6; pointer-events:auto;
@@ -500,7 +600,7 @@ export class Engine extends Emitter {
         const nob = document.createElement('div');
         nob.className = 'atk-nob';
         stick.appendChild(nob);
-        document.body.append(zonaMove, zonaLook, stick);
+        ui.append(zonaMove, zonaLook, stick);
 
         const mkBtn = (label, bottom, right, code, tipo) => {
             const b = document.createElement('button');
@@ -525,13 +625,31 @@ export class Engine extends Emitter {
             };
             b.addEventListener('pointerup', up);
             b.addEventListener('pointercancel', up);
-            document.body.appendChild(b);
+            ui.appendChild(b);
         };
         mkBtn('FUEGO', '5.5rem', '.8rem', null, 'fuego');
         mkBtn('AIM', '10rem', '.8rem', null, 'aim');
         mkBtn('SALTO', '5.5rem', '5rem', 'Space');
         mkBtn('RECARGA', '10rem', '5rem', 'KeyR');
         mkBtn('AGACHAR', '14.5rem', '5rem', 'KeyC');
+        // Campaña en táctil: interactuar (E) y decisiones (1/2).
+        mkBtn('E', '14.5rem', '.8rem', 'KeyE');
+        mkBtn('1', '19rem', '.8rem', 'Digit1');
+        mkBtn('2', '19rem', '5rem', 'Digit2');
+
+        // Pausa: soltar el lock virtual equivale a Esc en escritorio.
+        const bp = document.createElement('button');
+        bp.className = 'atk-btn';
+        bp.textContent = '❚❚';
+        bp.style.top = '.8rem'; bp.style.right = '.8rem';
+        bp.addEventListener('pointerdown', e => {
+            e.preventDefault(); e.stopPropagation();
+            this._soltarTeclas();
+            this.mouseDown = false; this.mouseDer = false;
+            this.modoVirtual = null;
+            this.emit('lock', false);
+        });
+        ui.appendChild(bp);
 
         // Joystick izquierdo: origen dinámico donde cae el dedo
         let idMove = null, ox = 0, oy = 0;
@@ -971,14 +1089,29 @@ export class Engine extends Emitter {
             const imp = b.apuntado(o, d);
             if (imp && imp.t < tObj) { tObj = imp.t; obj = b; }
         }
-        if (!obj) { this._decaimientoScan(dt); return; }
+        if (!obj) {
+            // Rayo libre: el haz se ve al barrer, tenue y sin fijación.
+            const fin = o.clone().addScaledVector(d, tObj);
+            this.haz.mostrar(this._bocaMundo(), fin, 0x4d92b8, .45);
+            this.audio.scanHum(true, 0);
+            this.vm.escaneoFX(false, 0);
+            this.scan.prog = Math.max(0, this.scan.prog - dt * 1.6);
+            if (this.scan.bot) {
+                this.scan.bot.scan = Math.max(0, (this.scan.bot.scan || 0) - dt * this.scan.bot.scanTime * 1.6);
+                if (this.scan.bot.scan <= 0) this.scan.bot = null;
+            }
+            return;
+        }
         this.stats.tOn += dt;
+        if (this.scan.bot !== obj) this.sfx.lock();   // pip al fijar el registro
         this.scan.bot = obj;
         obj.scan = Math.min(obj.scanTime, (obj.scan || 0) + dt * (j.aim ? 1.5 : 1));
         this.scan.prog = obj.scan / obj.scanTime;
         // Haz + partículas de sincronía en el punto de contacto
         const fin = obj.posPecho(new THREE.Vector3());
         this.haz.mostrar(this._bocaMundo(), fin, obj.cfg.inofensivo ? 0x46d98b : 0x7cd8ff);
+        this.haz.prog = this.scan.prog;
+        this.audio.scanHum(true, this.scan.prog);
         vm.escaneoFX(true, this.scan.prog);
         this._tickScan -= dt;
         if (this._tickScan <= 0) {
@@ -989,12 +1122,17 @@ export class Engine extends Emitter {
         if (obj.scan >= obj.scanTime) {
             if (obj.cfg.inofensivo) obj.escaneadoValido();
             else obj.normalizar();
+            // Estallido de normalización: estela de partículas y sacudida breve.
+            this.particulas.emit(fin, obj.cfg.inofensivo ? 0x46d98b : 0xbfefff, 30, 5, .7, 1.8, 1.6);
+            this.sacudir(.07);
             this.scan.bot = null; this.scan.prog = 0;
             this.haz.ocultar(); vm.escaneoFX(false, 0);
+            this.audio.scanHum(false);
         }
     }
     _decaimientoScan(dt) {
         this.haz.ocultar();
+        this.audio.scanHum(false);
         this.vm.escaneoFX(false, 0);
         this.scan.prog = Math.max(0, this.scan.prog - dt * 1.6);
         if (this.scan.bot) {
@@ -1048,6 +1186,8 @@ export class Engine extends Emitter {
     }
     render() {
         const r = this.renderer;
+        // Mandos táctiles: solo con la partida en pantalla.
+        if (this.uiTouch) this.uiTouch.style.display = this.activo ? '' : 'none';
         // En VR el composer (bloom) es mono: render directo estéreo.
         // El arma overlay del viewmodel se omite — quedaría en la cara.
         if (r.xr.isPresenting || +this.ajustes.calidad < .7)

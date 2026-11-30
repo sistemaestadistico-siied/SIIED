@@ -3,8 +3,10 @@
 import { Engine } from './engine.js';
 import { cargarDatico } from './datico.js';
 import { MAPAS } from './mapas.js';
-import { MISIONES } from './missions.js';
-import { ETAPAS } from './campaign.js';
+import { CAMPANA } from './campana.js';
+import { ETAPAS, CASO } from './campaign.js';
+// Registro de misiones: solo las etapas de la campaña (sin misiones sueltas).
+const MREG = CAMPANA;
 import { HUD } from './hud.js';
 
 const $ = id => document.getElementById(id);
@@ -17,39 +19,45 @@ const IMG = (window.DD_STATIC || '/static/') + 'indicadores/images/';
 const LOGO_SIIED = IMG + 'unnamed.png';
 const LOGO_PLAN = IMG + 'planeaci%C3%B3n.png';
 
-const NIVELES = [
-    { id: 'arena', icon: '🧹', desc: 'Depuración pura: limpia 3 lotes de ruido en el arena de prueba del SIIED.' },
-    { id: 'barrio', icon: '🌃', desc: 'Cali de noche: recupera los paquetes de datos y llévalos al Kiosco SIIED.' },
-    { id: 'torres', icon: '🗼', desc: 'Atardecer en el Parque de Barras: escala las torres y activa 4 antenas.' },
-    { id: 'pila', icon: '🗂️', desc: 'La Pila: clasifica los chontaduros por color en la torre de su serie.' },
-];
-
 const engine = new Engine($('game'));
 const e = engine;
 window.__eng = e;   // hook de depuración/pruebas
 const hud = new HUD(e);
 let mision = null, nivel = null, dif = 1, tIni = 0, killsIni = 0;
 let puntos = 0;
-let camp = -1;                 // etapa de campaña activa (-1 = misión suelta)
+let camp = -1;                 // etapa de campaña activa
+let campCtx = null;            // {etapa, err, hallazgos} de la etapa en curso
 let enPantalla = null;
 let guardTimer = null;
 
-/* ---------- Progreso y ajustes ---------- */
+/* ---------- Progreso y ajustes ----------
+ * Guardar partida requiere sesión (window.LOGGED_IN lo inyecta el
+ * template). Sin login se juega en memoria: el progreso vuelve a
+ * cero al recargar. Los AJUSTES sí persisten siempre (son
+ * preferencias, no partida). */
+const PUEDE_GUARDAR = window.LOGGED_IN !== false;
+let _memPartida = {};        // respaldo en memoria para la sesión anónima
+let _memCamp = {};
 function progreso() {
+    if (!PUEDE_GUARDAR) return _memPartida;
     try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (x) { return {}; }
 }
 function guardar(id, data) {
     const p = progreso();
     p[id] = Object.assign(p[id] || {}, data);
+    if (!PUEDE_GUARDAR) { _memPartida = p; return; }
     try { localStorage.setItem(LS_KEY, JSON.stringify(p)); } catch (x) {}
 }
-/* Progreso de campaña: {paso, pts, dif} — paso = próxima etapa (0..8) */
+/* Progreso de campaña: {paso, pts, dif, err:{etapa:n}, hallazgos:[{etapa,texto}]}
+ * paso = próxima etapa (0..8); err y hallazgos acumulan la calidad entre etapas. */
 function campProgreso() {
-    try { return Object.assign({ paso: 0, pts: 0 }, JSON.parse(localStorage.getItem(LS_CAMP)) || {}); }
-    catch (x) { return { paso: 0, pts: 0 }; }
+    if (!PUEDE_GUARDAR) return Object.assign({ paso: 0, pts: 0, err: {}, hallazgos: [] }, _memCamp);
+    try { return Object.assign({ paso: 0, pts: 0, err: {}, hallazgos: [] }, JSON.parse(localStorage.getItem(LS_CAMP)) || {}); }
+    catch (x) { return { paso: 0, pts: 0, err: {}, hallazgos: [] }; }
 }
 function campGuardar(d) {
     const c = Object.assign(campProgreso(), d);
+    if (!PUEDE_GUARDAR) { _memCamp = c; return; }
     try { localStorage.setItem(LS_CAMP, JSON.stringify(c)); } catch (x) {}
 }
 
@@ -122,7 +130,7 @@ function wireAjustes(o) {
 /* ---------- Pantallas ---------- */
 function pantallaMenu() {
     e.activo = false; e.unlock(); cerrarOverlay();
-    const p = progreso(), a = ajustes(), c = campProgreso();
+    const a = ajustes(), c = campProgreso();
     const paso = Math.min(c.paso || 0, ETAPAS.length);
     const completa = paso >= ETAPAS.length;
     const track = ETAPAS.map((et, i) => {
@@ -130,16 +138,6 @@ function pantallaMenu() {
         return `<div class="cst ${st}" title="${i + 1}. ${et.etapa}">
             <span class="ci">${i < paso ? '✓' : i === paso ? et.icon : '·'}</span>
             <span class="cn">${et.etapa}</span></div>`;
-    }).join('');
-    const cards = NIVELES.map(n => {
-        const r = p[`${n.id}_d${dif}`];
-        const hecho = r ? `✓ mejor ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : '';
-        return `<button class="nivel" data-id="${n.id}">
-            <div class="nicon">${n.icon}</div>
-            <div class="nname">${MAPAS[n.id].nombre}</div>
-            <div class="ndesc">${n.desc}</div>
-            <div class="nbest">${hecho}</div>
-        </button>`;
     }).join('');
     const o = overlay(`
     <div class="card menu">
@@ -150,43 +148,47 @@ function pantallaMenu() {
           `<button class="dif ${i === dif ? 'on' : ''}" data-d="${i}">${d}</button>`).join('')}
       </div>
       <div class="campbox">
-        <div class="camptit">CAMPAÑA · LA OPERACIÓN ESTADÍSTICA</div>
+        <div class="camptit">CAMPAÑA · ${CASO.titulo.toUpperCase()}</div>
+        <div class="camppreg">${CASO.pregunta}</div>
         <div class="camptrack">${track}</div>
         <button class="btn" id="bcamp">${completa ? '↺ REINICIAR CAMPAÑA'
             : paso > 0 ? `CONTINUAR · ETAPA ${paso + 1}/${ETAPAS.length}` : '▸ COMENZAR CAMPAÑA'}</button>
         ${c.pts ? `<div class="camppts">${c.pts} pts acumulados en la operación</div>` : ''}
       </div>
-      <div class="objmini" style="margin-top:14px">— MISIONES SUELTAS —</div>
-      <div class="niveles">${cards}</div>
       ${htmlAjustes(a)}
       <div class="ctrl" style="margin-top:10px"><b>WASD</b> mover · <b>Shift</b> correr · <b>C/Ctrl</b> agacharse · <b>Espacio</b> saltar<br>
       <b>Clic izq. (mantener)</b> escanear · <b>Clic der.</b> enfocar · <b>R</b> recalibrar · <b>F</b> inspeccionar · <b>E</b> interactuar · <b>Esc</b> pausa</div>
-      <div class="ctrl dim">El DT-7 normaliza registros corruptos: mantén el rayo sobre ellos hasta sincronizar. Aléjate de su aura de ruido para no perder señal.<br>Progreso guardado en este navegador · sin conexión al servidor</div>
+      <div class="ctrl dim">El DT-7 normaliza registros corruptos: mantén el rayo sobre ellos hasta sincronizar. Aléjate de su aura de ruido para no perder señal.<br>${PUEDE_GUARDAR
+          ? 'Progreso guardado en este navegador · sin conexión al servidor'
+          : '⚠ Sin sesión: el progreso no se guarda — inicia sesión para conservar la campaña'}</div>
       ${pie()}
     </div>`);
-    o.querySelectorAll('.dif').forEach(b => b.onclick = () => { dif = +b.dataset.d; pantallaMenu(); });
-    o.querySelectorAll('.nivel').forEach(b => b.onclick = () => pantallaBriefing(b.dataset.id));
+    o.querySelectorAll('.dif').forEach(b => b.onclick = () => { e.sfx.click(); dif = +b.dataset.d; pantallaMenu(); });
     o.querySelector('#bcamp').onclick = () => {
-        if (completa) { campGuardar({ paso: 0, pts: 0 }); return pantallaMenu(); }
-        pantallaBriefing(null, paso);
+        e.sfx.click();
+        if (completa) { campGuardar({ paso: 0, pts: 0, err: {}, hallazgos: [] }); return pantallaMenu(); }
+        pantallaBriefing(paso);
     };
     wireAjustes(o);
 }
 
-function pantallaBriefing(id, campIdx = -1) {
-    const et = campIdx >= 0 ? ETAPAS[campIdx] : null;
-    const mapId = et ? et.mapa : id;
+function pantallaBriefing(campIdx) {
+    const et = ETAPAS[campIdx];
+    const mapId = et.mapa;
     const datos = MAPAS[mapId];
-    const desc = et ? et.lore : NIVELES.find(x => x.id === id).desc;
     const o = overlay(`
     <div class="card brief">
       ${marca()}
-      <div class="objmini">${et ? `CAMPAÑA · ETAPA ${campIdx + 1}/${ETAPAS.length}` : 'MISIÓN'} · ${DIFS[dif].toUpperCase()}</div>
-      <h1 style="font-size:26px">${et ? et.etapa.toUpperCase() : datos.nombre.toUpperCase()}</h1>
-      ${et ? `<div class="campmapa">${et.icon} territorio: ${datos.nombre}</div>` : ''}
+      <div class="objmini">CAMPAÑA · ETAPA ${campIdx + 1}/${ETAPAS.length} · ${DIFS[dif].toUpperCase()}</div>
+      <h1 style="font-size:26px">${et.etapa.toUpperCase()}</h1>
+      ${campIdx === 0 ? `<div class="campcaso"><b>${CASO.titulo}</b> · ${CASO.intro}<div class="camprol">${CASO.rol}</div></div>` : ''}
+      <div class="campmapa">${et.icon} territorio: ${datos.nombre}</div>
+      <div class="camppreg">❓ ${et.pregunta}</div>
       <div class="objt">BRIEFING</div>
-      <div class="objd">${desc}</div>
-      ${et ? `<div class="campnota">▸ ${et.nota}</div>` : ''}
+      <div class="objd">${et.lore}</div>
+      <div class="campencargo"><b>TU ENCARGO</b> · ${et.encargo}</div>
+      <div class="campnota">▸ ${et.nota}</div>
+      <div class="campaprende">★ ${et.aprende}</div>
       <div class="datos">
         <span>📡 Escáner DT-7 · carga autorrecargable</span>
         <span>⚠ Registros de ruido activos</span>
@@ -196,8 +198,8 @@ function pantallaBriefing(id, campIdx = -1) {
       <button class="btn ghost" id="bback">◂ MENÚ</button>
       ${pie()}
     </div>`);
-    o.querySelector('#bgo').onclick = () => iniciarMision(mapId, campIdx);
-    o.querySelector('#bback').onclick = pantallaMenu;
+    o.querySelector('#bgo').onclick = () => { e.sfx.deliver(); iniciarMision(mapId, campIdx); };
+    o.querySelector('#bback').onclick = () => { e.sfx.click(); pantallaMenu(); };
 }
 
 function pantallaPausa() {
@@ -212,8 +214,8 @@ function pantallaPausa() {
       <button class="btn ghost" id="bmenu">SALIR AL MENÚ</button>
     </div>`);
     wireAjustes(o);
-    o.querySelector('#bcont').onclick = () => { cerrarOverlay(); e.lock(); };
-    o.querySelector('#bmenu').onclick = () => { mision = null; e.limpiar(); pantallaMenu(); };
+    o.querySelector('#bcont').onclick = () => { e.sfx.click(); cerrarOverlay(); e.lock(); };
+    o.querySelector('#bmenu').onclick = () => { e.sfx.click(); mision?.cerrar?.(); mision = null; e.limpiar(); pantallaMenu(); };
 }
 
 function grado(acc, t, k) {
@@ -222,22 +224,24 @@ function grado(acc, t, k) {
 }
 
 function pantallaFin(ok, st = {}) {
-    const idx = NIVELES.findIndex(n => n.id === nivel);
-    let next = ok && camp < 0 && idx >= 0 && idx < NIVELES.length - 1 ? NIVELES[idx + 1] : null;
-    let sigLabel = next ? 'SIGUIENTE: ' + MAPAS[next.id].nombre : 'REPETIR';
-    let sigAccion = () => iniciarMision(next ? next.id : nivel, -1);
-    if (camp >= 0) {
-        if (ok) {
-            const c = campProgreso();
-            campGuardar({ paso: Math.max(c.paso || 0, camp + 1), pts: (c.pts || 0) + st.pts, dif });
+    let sigLabel = 'REPETIR';
+    let sigAccion = () => iniciarMision(nivel, camp);
+    if (ok) {
+        const c = campProgreso();
+        const err = Object.assign({}, c.err || {});
+        const hs = (c.hallazgos || []).slice();
+        if (campCtx && campCtx.err) {
+            err[campCtx.etapa] = (err[campCtx.etapa] || 0) + campCtx.err;
+            hs.push(...campCtx.hallazgos);
         }
-        const ultima = camp >= ETAPAS.length - 1;
-        if (ok && ultima) { sigLabel = 'CERRAR LA OPERACIÓN ▸'; sigAccion = pantallaCampanaFin; }
-        else if (ok) {
-            const nx = ETAPAS[camp + 1];
-            sigLabel = `SIGUIENTE: ETAPA ${camp + 2} · ${nx.etapa}`;
-            sigAccion = () => pantallaBriefing(null, camp + 1);
-        }
+        campGuardar({ paso: Math.max(c.paso || 0, camp + 1), pts: (c.pts || 0) + st.pts, dif, err, hallazgos: hs });
+    }
+    const ultima = camp >= ETAPAS.length - 1;
+    if (ok && ultima) { sigLabel = 'CERRAR LA OPERACIÓN ▸'; sigAccion = pantallaCampanaFin; }
+    else if (ok) {
+        const nx = ETAPAS[camp + 1];
+        sigLabel = `SIGUIENTE: ETAPA ${camp + 2} · ${nx.etapa}`;
+        sigAccion = () => pantallaBriefing(camp + 1);
     }
     const stats = `
       <div class="stat"><div class="v">${Math.floor(st.t / 60)}:${String(st.t % 60).padStart(2, '0')}</div><div class="k">TIEMPO</div></div>
@@ -251,37 +255,47 @@ function pantallaFin(ok, st = {}) {
       <div class="objmini">${mision?.titulo || ''}</div>
       ${ok ? `<div class="grade">${grado(st.acc / 100, st.t, st.k)}</div>` : '<div class="big">✕</div>'}
       <div class="stats">${stats}</div>
+      ${ok ? `<div class="campcierre">${ETAPAS[camp].cierre}</div>
+        <div class="campaprende">★ ${ETAPAS[camp].aprende}</div>` : ''}
+      ${campCtx && campCtx.err ? `<div class="camphall">⚠ ${campCtx.err} fallo${campCtx.err > 1 ? 's' : ''} de calidad quedaron en la operación — volverán en la evaluación</div>` : ''}
       ${ok && st.mejor ? '<div class="nbest" style="font-size:13px">★ ¡NUEVO RÉCORD! ★</div>' : ''}
       ${ok ? `<button class="btn" id="bsig">${sigLabel}</button>` : ''}
       <button class="btn ${ok ? 'ghost' : ''}" id="brep">REINTENTAR</button>
       <button class="btn ghost" id="bmenu">MENÚ</button>
       ${pie()}
     </div>`);
-    o.querySelector('#brep').onclick = () => iniciarMision(nivel, camp);
-    o.querySelector('#bmenu').onclick = () => { mision = null; e.limpiar(); pantallaMenu(); };
-    o.querySelector('#bsig')?.addEventListener('click', sigAccion);
+    o.querySelector('#brep').onclick = () => { e.sfx.click(); iniciarMision(nivel, camp); };
+    o.querySelector('#bmenu').onclick = () => { e.sfx.click(); mision?.cerrar?.(); mision = null; e.limpiar(); pantallaMenu(); };
+    o.querySelector('#bsig')?.addEventListener('click', () => { e.sfx.click(); sigAccion(); });
 }
 
 /* Cierre de la operación: resumen estilo ICED con los puntos acumulados */
 function pantallaCampanaFin() {
     const c = campProgreso();
     const pts = c.pts || 0;
-    const ices = Math.min(100, Math.round(pts / 30));      // índice ficticio sobre los puntos
-    const etapas = ETAPAS.map((et, i) =>
-        `<div class="cst ok wide"><span class="ci">${et.icon}</span><span class="cn">${i + 1}. ${et.etapa}</span></div>`).join('');
+    const errMap = c.err || {}, hall = c.hallazgos || [];
+    const totalErr = Object.values(errMap).reduce((a, b) => a + b, 0);
+    const ices = Math.max(10, 100 - totalErr * 5);         // índice de calidad real acumulada
+    const etapas = ETAPAS.map((et, i) => {
+        const n = errMap[et.id] || 0;
+        return `<div class="cst ${n ? 'ko' : 'ok'} wide"><span class="ci">${et.icon}</span><span class="cn">${i + 1}. ${et.etapa}${n ? ` · ${n} fallo${n > 1 ? 's' : ''}` : ''}</span></div>`;
+    }).join('');
+    const hallazgos = hall.slice(0, 6).map(h =>
+        `<div class="cst ko wide"><span class="ci">⚠</span><span class="cn">${h.texto}</span></div>`).join('');
     const o = overlay(`
     <div class="card fin ok">
       ${marca()}
       <h2>OPERACIÓN CERRADA</h2>
       <div class="objmini">Las 8 etapas del ciclo estadístico completadas</div>
-      <div class="grade">ÍNDICE ${ices}</div>
-      <div class="objd" style="text-align:center">Índice de capacidad estadística simulado · ${pts} puntos de operación</div>
+      <div class="grade">CALIDAD ${ices}</div>
+      <div class="objd" style="text-align:center">${CASO.pregunta} — respondida con ${totalErr} fallo${totalErr === 1 ? '' : 's'} de calidad · ${pts} puntos de operación</div>
       <div class="camptrack wrap">${etapas}</div>
+      ${hallazgos ? `<div class="objmini" style="margin-top:8px">— HALLAZGOS DE LA OPERACIÓN —</div><div class="camptrack wrap">${hallazgos}</div>` : '<div class="campaprende" style="text-align:center;margin-top:8px">★ Operación limpia: sin hallazgos pendientes</div>'}
       <button class="btn" id="breset">↺ NUEVA OPERACIÓN</button>
       <button class="btn ghost" id="bmenu">MENÚ</button>
       ${pie()}
     </div>`);
-    o.querySelector('#breset').onclick = () => { campGuardar({ paso: 0, pts: 0 }); pantallaMenu(); };
+    o.querySelector('#breset').onclick = () => { campGuardar({ paso: 0, pts: 0, err: {}, hallazgos: [] }); pantallaMenu(); };
     o.querySelector('#bmenu').onclick = pantallaMenu;
 }
 
@@ -310,8 +324,18 @@ function iniciarMision(id, campIdx = -1) {
         e.sfx.depurado();
     });
     const ctx = { spec, dif };
-    const mkey = camp >= 0 ? ETAPAS[camp].mision : id;
-    mision = MISIONES[mkey](e, ctx);
+    ctx.e = e;                    // SFX y engine a disposición de la etapa
+    ctx.camp = { etapa: ETAPAS[camp].id, err: 0, hallazgos: [] };
+    ctx.campData = campProgreso();
+    campCtx = ctx.camp;
+    const mkey = ETAPAS[camp].mision;
+    mision = MREG[mkey](e, ctx);
+    /* Las misiones de campaña exponen obj() dinámico y no siempre titulo:
+     * se adaptan al contrato {titulo, objetivo} que espera el HUD. */
+    if (mision.obj && !('objetivo' in mision))
+        Object.defineProperty(mision, 'objetivo', { get: () => mision.obj() });
+    if (!mision.titulo)
+        mision.titulo = `Etapa ${camp + 1} · ${ETAPAS[camp].etapa}`;
     mision.iniciar?.();
     tIni = e.t; killsIni = kills();
     e.stats.tOn = 0; e.stats.tTotal = 0; e.stats.depurados = 0;
@@ -320,7 +344,9 @@ function iniciarMision(id, campIdx = -1) {
     hud.obj(mision.objetivo);
     $('hud').style.display = 'block';
     e.lock();
-    e.audio.ambient(id === 'barrio' ? [48, 72, 96] : [55, 82.5, 110]);
+    // Pad + viento urbano: el barrio de noche sopla más fuerte.
+    e.audio.ambient(id === 'barrio' ? [48, 72, 96] : [55, 82.5, 110], .03,
+        id === 'barrio' ? .038 : .02);
     clearInterval(guardTimer);
     guardTimer = setInterval(() => {
         if (!mision) return;
@@ -352,6 +378,7 @@ function finMision(ok) {
     }
     $('hud').style.display = 'none';
     clearInterval(guardTimer);
+    mision.cerrar?.();
     mision = { titulo: mision.titulo, objetivo: mision.objetivo };
 }
 

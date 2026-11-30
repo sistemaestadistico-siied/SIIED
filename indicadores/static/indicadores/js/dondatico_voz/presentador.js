@@ -50,7 +50,7 @@ function _init(container, glbUrl) {
     container.appendChild(P.renderer.domElement);
 
     P.scene = new THREE.Scene();
-    P.scene.fog = new THREE.Fog(0xdbe7f3, 7, 22);
+    P.scene.fog = new THREE.Fog(0xdfd2c4, 7, 22);   // bruma cálida del atardecer
 
     P.camera = new THREE.PerspectiveCamera(38, w / h, .1, 40);
     P.camera.position.set(0, 1.3, 3.45);

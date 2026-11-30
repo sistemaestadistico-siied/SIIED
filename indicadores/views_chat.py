@@ -3767,9 +3767,18 @@ class ChatService:
                     
                     # Si el último chunk tiene el historial actualizado, devolverlo
                     if last_chunk and isinstance(last_chunk, dict) and 'updated_history' in last_chunk:
+                        # Salvaguarda legal igual que en la rama
+                        # conversacional: el bloque de limitaciones
+                        # también aplica a consultas con herramientas.
+                        yield {"content": _DISCLAIMER_IA, "is_complete": False}
+                        uh = last_chunk['updated_history']
+                        if isinstance(uh, list) and uh \
+                                and uh[-1].get('role') == 'assistant':
+                            uh[-1]['content'] = _anexar_disclaimer(
+                                uh[-1].get('content', ''))
                         yield {
                             'is_complete': True,
-                            'updated_history': last_chunk['updated_history']
+                            'updated_history': uh
                         }
                 except Exception as e:
                     logger.error(f"[STREAM] Error en _generate_with_tools_stream: {e}", exc_info=True)

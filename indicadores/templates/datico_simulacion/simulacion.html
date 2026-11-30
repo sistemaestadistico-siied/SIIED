@@ -7,13 +7,28 @@
     <meta name="theme-color" content="#101c28" />
     <meta name="description" content="Cali Vivo: evolución económica del Distrito de Santiago de Cali." />
     <title>Cali Vivo — SIIED</title>
+    {% if not user.is_authenticated %}
+    <!-- Sin sesión: el simulador juega igual pero el progreso no persiste.
+         localStorage queda como almacenamiento en memoria de la pestaña. -->
+    <script>
+      (function () {
+        const m = new Map();
+        const s = { get length() { return m.size; }, clear: () => m.clear(),
+          getItem: k => (m.has(k) ? m.get(k) : null),
+          setItem: (k, v) => m.set(k, String(v)),
+          removeItem: k => m.delete(k), key: i => [...m.keys()][i] || null };
+        try { Object.defineProperty(window, 'localStorage', { value: s }); }
+        catch (x) { /* navegadores que no permiten redefinir: sin persistencia extra */ }
+      })();
+    </script>
+    {% endif %}
     <!-- Plotly del vendor del SIIED: alimenta los gráficos del almanaque
          (misma librería que subtema_detalle) -->
     <script src="{% static 'indicadores/js/vendor/plotly-2.32.0.min.js' %}"></script>
-    <script type="module" crossorigin src="{% static 'indicadores/simulacion/assets/index-DBaOvrmy.js' %}"></script>
+    <script type="module" crossorigin src="{% static 'indicadores/simulacion/assets/index-DqMmlrXY.js' %}"></script>
     <link rel="modulepreload" crossorigin href="{% static 'indicadores/simulacion/assets/preact-uKJizvbH.js' %}">
     <link rel="modulepreload" crossorigin href="{% static 'indicadores/simulacion/assets/three-C6qCptvy.js' %}">
-    <link rel="stylesheet" crossorigin href="{% static 'indicadores/simulacion/assets/index-H67hThDn.css' %}">
+    <link rel="stylesheet" crossorigin href="{% static 'indicadores/simulacion/assets/index-BNtJT39I.css' %}">
     <link rel="stylesheet" href="{% static 'indicadores/js/vendor/font-awesome/css/all.min.css' %}">
   </head>
   <body>

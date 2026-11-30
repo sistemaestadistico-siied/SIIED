@@ -8,13 +8,16 @@ Uso: {% include "indicadores/_dondatico_nav.html" with activo="chat|laboratorio|
 {% endcomment %}
 <style>
     .dd-nav {
-        display: flex; flex-wrap: wrap; align-items: center; gap: .35rem;
+        display: flex; flex-wrap: nowrap; align-items: center; gap: .35rem;
         max-width: 46rem; margin: 0 auto .75rem; padding: .3rem .4rem;
         background: var(--siied-panel, #fff);
         border: 1px solid var(--siied-border, #e2e8f0);
         border-radius: 999px;
         box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+        overflow-x: auto; scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
     }
+    .dd-nav::-webkit-scrollbar { display: none; }
     .dd-nav .dd-brand {
         display: inline-flex; align-items: center; gap: .4rem;
         font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
@@ -25,7 +28,14 @@ Uso: {% include "indicadores/_dondatico_nav.html" with activo="chat|laboratorio|
         font-size: .78rem; font-weight: 600; text-decoration: none;
         color: var(--lab-muted, #4a5568);
         padding: .35rem .85rem; border-radius: 999px;
+        white-space: nowrap; flex-shrink: 0;
         transition: background-color .15s, color .15s;
+    }
+    @media (max-width: 540px) {
+        .dd-nav { gap: .2rem; padding: .25rem .3rem; }
+        .dd-nav .dd-brand { padding: .25rem .5rem; }
+        .dd-nav .dd-brand .dd-brand-txt { display: none; }
+        .dd-nav a.dd-item { font-size: .72rem; padding: .3rem .6rem; gap: .3rem; }
     }
     .dd-nav a.dd-item:hover { background: var(--siied-blue-soft, #eaf1f8); color: var(--siied-blue-h, #0d3a66); }
     .dd-nav a.dd-item.activo { background: var(--siied-blue, #1a5b9e); color: #fff; }
@@ -33,7 +43,7 @@ Uso: {% include "indicadores/_dondatico_nav.html" with activo="chat|laboratorio|
 </style>
 
 <nav class="dd-nav" role="navigation" aria-label="Superficies de Don Datico">
-    <span class="dd-brand"><i class="fas fa-flask"></i> Don Datico</span>
+    <span class="dd-brand"><i class="fas fa-flask"></i> <span class="dd-brand-txt">Don Datico</span></span>
     <a class="dd-item {% if activo == 'chat' %}activo{% endif %}"
        href="{% url 'indicadores:chat' %}">
         <i class="fas fa-comments"></i> Chat

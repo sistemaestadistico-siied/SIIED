@@ -144,6 +144,17 @@ _CONSULTA_META = ('hola', 'buenas', 'buenos dias', 'buenos días',
                   'que puedes', 'qué puedes', 'ayuda')
 
 
+def _quiere_tablero_nuevo(consulta):
+    """'nuevo tablero' / 'desde cero' → descarta la spec previa y
+    genera un tablero nuevo en vez de ajustar el que ya estaba."""
+    q = _normtxt(consulta)
+    return any(p in q for p in (
+        'nuevo tablero', 'otro tablero', 'tablero nuevo',
+        'desde cero', 'empezar de nuevo', 'empeza de nuevo',
+        'empezar de cero', 'borra el tablero', 'elimina el tablero',
+        'descarta el tablero'))
+
+
 def _detectar_modo(consulta):
     """Auto prefiere construir tableros: solo lo claramente
     conversacional/meta (saludos, ayuda, quién eres) va al chat."""
@@ -228,6 +239,16 @@ def _consultar_chat(request, consulta):
         r'[🔍📊⚙️⏳🔎🛠️✅❌📈ℹ️🌐]\s*'
         r'(?:Consultando|Buscando|Procesando|Analizando|Generando|'
         r'Cargando|Creando|Obteniendo)[^\n]*?(?:\.{3}|…)', '', texto)
+    # El aviso legal ("Limitaciones de la información") es para el
+    # chat escrito — el presentador no lo dibuja ni lo narra.
+    try:
+        from .views_chat import _DISCLAIMER_IA
+        texto = texto.replace(_DISCLAIMER_IA, '')
+    except Exception:
+        pass
+    idx = texto.find('Limitaciones de la información')
+    if idx > 0:
+        texto = texto[:idx].rstrip(' \n-*_⚠')
     texto = texto.replace('**', '').replace('__', '').strip()
     if hist_nuevo is None:
         historial = historial + [
@@ -328,9 +349,21 @@ def _es_consulta_inventario(consulta):
         'muestrame', 'que operaciones', 'todas'))
 
 
+_STOP_ORG = {'de', 'del', 'la', 'el', 'los', 'las', 'y', 'en',
+             'para', 'por', 'al', 'a', 'o', 'u',
+             'secretaria', 'departamento', 'oficina', 'direccion',
+             'alcaldia', 'municipal', 'distrital', 'distrito',
+             'general', 'unidad', 'dependencia'}
+
+
 def _organismo_mencionado(consulta):
-    """Devuelve el organismo del inventario nombrado en la
-    consulta (comparación normalizada), o None."""
+    """Devuelve el organismo del inventario nombrado en la consulta.
+
+    1) Match del nombre completo normalizado.
+    2) Match parcial: la consulta trae las palabras distintivas del
+       organismo (ej. 'salud' → 'Secretaría de Salud Pública'). Gana
+       el organismo con más palabras distintivas presentes.
+    """
     q = _normtxt(consulta)
     orgs = (OperacionEstadistica.objects
             .filter(activo=True)
@@ -341,6 +374,57 @@ def _organismo_mencionado(consulta):
     for org in orgs:
         if org and _normtxt(org) in q:
             return org
+    mejor, mejor_hits = None, 0
+    for org in orgs:
+        if not org:
+            continue
+        palabras = [w for w in _normtxt(org).split()
+                    if len(w) >= 4 and w not in _STOP_ORG]
+        if not palabras:
+            continue
+        hits = sum(1 for w in palabras
+                   if re.search(rf'\b{re.escape(w)}\b', q))
+        # Orgs cortos: cualquier palabra distintiva basta; orgs
+        # largos: exige la mitad+ para no atraer falsos positivos.
+        need = 1 if len(palabras) <= 2 else max(2, len(palabras) // 2 + 1)
+        if hits >= need and hits > mejor_hits:
+            mejor, mejor_hits = org, hits
+    return mejor
+
+
+_KW_TIPO_OOEE = [
+    ('censo y encuest', 'censos y encuestas por muestreo'),
+    ('censo', 'censo'),
+    ('encuesta', 'encuest'),
+    ('registro administrativo', 'registro administrativo'),
+    ('registro', 'registro'),
+    ('muestreo probabil', 'muestreo probabil'),
+    ('muestreo', 'muestreo'),
+    ('estadistica derivada', 'estadistica deriva'),
+    ('derivada', 'derivada'),
+    ('estudio', 'estudio'),
+]
+_KW_AREA_OOEE = [
+    ('econom', 'económica'),
+    ('sociodemograf', 'sociodemográfica'),
+    ('ambient', 'ambiental'),
+]
+_KW_PERIOD_OOEE = [
+    ('mensual', 'mensual'), ('trimestral', 'trimestral'),
+    ('semestral', 'semestral'), ('anual', 'anual'),
+    ('quinquenal', 'quinquenal'), ('permanente', 'permanente'),
+    ('continua', 'continua'), ('continuo', 'continuo'),
+    ('bienal', 'bienal'), ('diaria', 'diaria'),
+]
+
+
+def _kw_hit(q, mapa):
+    """Primera keyword del mapa presente en la consulta → valor
+    parcial para icontains. Coincidencia por prefijo para tolerar
+    variantes ('censo'/'censos', 'muestreo'/'muestreo probabilistico')."""
+    for kw, val in mapa:
+        if kw in q:
+            return val
     return None
 
 
@@ -348,14 +432,29 @@ def _resp_inventario(request, consulta):
     """Consulta real al inventario de OOEE: filtra por organismo si
     se nombró y devuelve una ficha por operación (las dibuja el
     presentador con la misma tarjeta de fases)."""
+    q = _normtxt(consulta)
     qs = OperacionEstadistica.objects.filter(activo=True)
     org = _organismo_mencionado(consulta)
+    aplicados = []
     if org:
         qs = qs.filter(
             Q(organismo__icontains=org) |
             Q(suborganismo__icontains=org) |
             Q(entidad_recopiladora__icontains=org) |
             Q(grupo_productor__icontains=org))
+        aplicados.append(f'organismo ~ {org}')
+    tipo_kw = _kw_hit(q, _KW_TIPO_OOEE)
+    if tipo_kw:
+        qs = qs.filter(tipo_operacion__icontains=tipo_kw)
+        aplicados.append(f'tipo ~ {tipo_kw}')
+    area_kw = _kw_hit(q, _KW_AREA_OOEE)
+    if area_kw:
+        qs = qs.filter(area_tem__icontains=area_kw)
+        aplicados.append(f'área ~ {area_kw}')
+    period_kw = _kw_hit(q, _KW_PERIOD_OOEE)
+    if period_kw:
+        qs = qs.filter(periodicidad__icontains=period_kw)
+        aplicados.append(f'periodicidad ~ {period_kw}')
     total = qs.count()
     lista = list(qs.order_by('nombre')[:8])
     if not lista:
@@ -368,7 +467,6 @@ def _resp_inventario(request, consulta):
                 'hablar': hablar, 'bloques': bloques}
     tiles = []
     for i, oe in enumerate(lista):
-        n_ind = oe.indicadores.filter(activo=True).count()
         resumen = ' · '.join(x for x in (
             oe.tipo_operacion,
             oe.organismo or oe.entidad_recopiladora) if x)
@@ -377,22 +475,29 @@ def _resp_inventario(request, consulta):
             'fase': {
                 'numero': i + 1,
                 'nombre': (oe.nombre or 'Operación')[:24],
+                'badge': 'Operación estadística',
+                'acento': '#0e7a5f',
+                'caja': '#e6f4ef',
                 'resumen': resumen[:170],
                 'etiqueta': 'Ficha',
-                'ejemplo': f"{oe.periodicidad or 's/p'} · "
-                           f"{n_ind} indicador(es) derivados",
+                'ejemplo': f"Periodicidad: {oe.periodicidad or 'N/D'} · "
+                           f"Código: {oe.codigo or 's/c'}",
             },
             'url': reverse('indicadores:operacion_detalle',
                            kwargs={'pk': oe.id}),
         })
     sujeto = f' de {org}' if org else ''
+    filtros_txt = (f' (filtros: {", ".join(aplicados)})'
+                   if aplicados else '')
+    nombres = ', '.join((oe.nombre or '')[:42] for oe in lista[:2])
     hablar = (
-        f'Oiga, encontré {total} operación'
-        f'{"es" if total != 1 else ""} estadística'
-        f'{"s" if total != 1 else ""}{sujeto} en el inventario. '
-        'Acá le muestro las fichas — cada cuadro es una operación: '
-        'tipo, organismo, periodicidad y cuántos indicadores salen '
-        'de ella. El inventario completo lo tiene en el enlace.')
+        f'Oiga, encontré {total} '
+        f'{"operación" if total == 1 else "operaciones"} '
+        f'estadística{"s" if total != 1 else ""}{sujeto}{filtros_txt} en el '
+        f'inventario. Por ejemplo: {nombres}. '
+        'Acá le muestro las fichas — cada cuadro verde es una '
+        'operación real con su tipo, organismo, periodicidad y '
+        'código. El inventario completo lo tiene en el enlace.')
     bloques = [
         {'tipo': 'diagramas', 'items': tiles},
         {'tipo': 'texto', 'contenido': hablar},
@@ -582,11 +687,20 @@ def dondatico_voz_consultar(request):
     # ---------------- ruta 'tablero' (laboratorio SIIED) ----------------
     if modo == 'tablero':
         from . import views_laboratorio as lab
+        payload = {'consulta': consulta}
+        # Memoria conversacional: la spec del tablero anterior viaja
+        # de vuelta para que "ahora agrégale/quítale/cámbiale" ajuste
+        # sobre lo montado en vez de borrar y rehacer desde cero.
+        spec_prev = request.session.get('dvoz_spec')
+        if isinstance(spec_prev, dict) and spec_prev.get('tiles')                 and not _quiere_tablero_nuevo(consulta):
+            payload['spec_actual'] = spec_prev
         data, status = _delegar(
-            request, lab.laboratorio_generar, {'consulta': consulta})
+            request, lab.laboratorio_generar, payload)
         if status == 200:
             bloques, hablar = _normalizar_tablero(data)
             if bloques is not None:
+                request.session['dvoz_spec'] = data.get('tablero') or {}
+                request.session.modified = True
                 return JsonResponse(
                     {'ok': True, 'modo': 'tablero',
                      'hablar': hablar, 'bloques': bloques})

@@ -714,6 +714,18 @@ TABLERO_SCHEMA = {
                             'desagregar por esa variable. Para kpi puede '
                             'ir vacio.'),
                     },
+                    'segmenta_por': {
+                        'type': 'string',
+                        'description': (
+                            'Segunda dimension cuyas categorias se dibujan '
+                            'como series separadas dentro del MISMO tile '
+                            '(lineas multiples o barras agrupadas; solo '
+                            'bar/line). Para indicador: nombre exacto de '
+                            'una "dimension" o "anio". Para conjunto/'
+                            'catalogo: nombre de columna. Ej: '
+                            'dimension="anio" + segmenta_por="Sexo" → '
+                            'una serie por sexo.'),
+                    },
                     'medida': {
                         'type': 'string',
                         'description': (
@@ -818,6 +830,12 @@ TABLERO_SYSTEM_PROMPT = (
     'dimension; puedes filtrar con {"<dimension>": "<categoria>"} usando '
     'categorias de la lista. Si la dimension pedida no existe, dilo en '
     'advertencias en vez de inventarla.\n'
+    '- VARIAS DIMENSIONES EN UN MISMO TILE: cuando la consulta pida '
+    'cortar por 2+ variables a la vez ("por anio y por sexo", "por '
+    'comuna segun genero"), usa dimension para el eje X y segmenta_por '
+    'para las series agrupadas (bar/line); una tercera variable puede '
+    'acotarse en filtros. Ej: dimension="anio", segmenta_por="Sexo", '
+    'filtros={"Comuna": "13"}.\n'
     '- tipo="mapa" SOLO con fuente_tipo="indicador".\n'
     '- fuente_tipo="conjunto_datos" SIEMPRE con tipo="tabla": los '
     'conjuntos de datos NUNCA se grafican (ni line/bar/pie/mapa); con '

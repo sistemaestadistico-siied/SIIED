@@ -40,13 +40,24 @@ function _piso() {
 }
 
 function _telon() {
-    // Muro lejano detrás de la ciudad (theta≈π → -z), r=15: queda
-    // tras la jungla de cemento como horizonte difuso.
-    const geo = new THREE.CylinderGeometry(15, 15, 11, 64, 1, true,
-                                           Math.PI - 1.15, 2.3);
+    // Cielo de atardecer caleño sobre la cordillera: violeta-azul
+    // arriba → banda dorada a la altura del skyline (foto de ref.).
+    const [cv, g] = _cv(64, 512);
+    const gr = g.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0.00, '#1c2b4e');   // nubes altas azul violáceo
+    gr.addColorStop(0.30, '#41507a');
+    gr.addColorStop(0.44, '#8a6a5e');   // transición cálida
+    gr.addColorStop(0.52, '#d98f4a');
+    gr.addColorStop(0.60, '#ffc76e');   // oro pleno sobre el skyline
+    gr.addColorStop(0.75, '#e8a556');
+    gr.addColorStop(1.00, '#7a4d35');   // base ocre tras los cerros
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 512);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.CylinderGeometry(15, 15, 11, 64, 1, true);
     const mat = new THREE.MeshBasicMaterial({
-        color: 0x101c33, transparent: true, opacity: .88,
-        side: THREE.DoubleSide, depthWrite: false });
+        map: tex, side: THREE.DoubleSide, depthWrite: false,
+        fog: false });
     const m = new THREE.Mesh(geo, mat);
     m.position.y = 4.4;
     m.renderOrder = -4;
@@ -55,16 +66,17 @@ function _telon() {
 
 /* Fachada procedural: rejilla de ventanas, unas iluminadas, sobre
    concreto azul oscuro. Determinística por semilla. */
-function _texEdificio(semilla) {
+function _texEdificio(semilla, base) {
     const [cv, g] = _cv(128, 256);
-    g.fillStyle = '#0c1526'; g.fillRect(0, 0, 128, 256);
+    g.fillStyle = base; g.fillRect(0, 0, 128, 256);
     let rng = semilla | 1;
     const rnd = () => (rng = (rng * 9301 + 49297) % 233280) / 233280;
     for (let y = 8; y < 244; y += 14) {
         for (let x = 8; x < 116; x += 16) {
             const r = rnd();
-            g.fillStyle = r > .74 ? '#ffd47e'
-                        : r > .38 ? '#2b3f5f' : '#16223a';
+            g.fillStyle = r > .76 ? '#ffd08a'        // ventana encendida
+                        : r > .44 ? '#4a5468'        // vidrio azulado
+                        : '#333b4c';                 // sombra de fachada
             g.fillRect(x, y, 10, 8);
         }
     }
@@ -79,31 +91,306 @@ function _texEdificio(semilla) {
    como vallas gigantes. */
 function _ciudad() {
     const grp = new THREE.Group();
-    const texs = [0, 1, 2].map(i => _texEdificio(17 + i * 31));
-    for (let i = 0; i < 26; i++) {
-        const a = (-84 + i * (168 / 25) + (i % 3) * 1.7) * Math.PI / 180;
-        const r = 9 + (i * 37 % 50) / 10;                  // 9–14
-        const h = 2.4 + (i * 53 % 56) / 10;                // 2.4–8
-        const w = 1.1 + (i * 29 % 12) / 10;
-        const d = 1.1 + (i * 17 % 10) / 10;
+    // Paleta de la foto: concreto gris, terracota, pizarra, crema,
+    // vidrio oscuro y ladrillo — sobre ventanas ámbar encendidas.
+    const PALETA = ['#7d7f88', '#a08a74', '#5d6472', '#b5a894',
+                    '#3d4553', '#8c7568'];
+    const texs = PALETA.map((c, i) => _texEdificio(17 + i * 31, c));
+    let k = 0;
+    const ERM_X = _ERM_X, ERM_Z = _ERM_Z;
+    const meter = (a, r, h, w, d) => {
+        const px = r * Math.sin(a), pz = -r * Math.cos(a) + .5;
+        const ex = px - ERM_X, ez = pz - ERM_Z;
+        if (ex * ex + ez * ez < 3.6) return;   // nadie se le encima
         const m = new THREE.Mesh(
             new THREE.BoxGeometry(w, h, d),
-            new THREE.MeshBasicMaterial({ map: texs[i % 3],
-                transparent: true, opacity: .92 }));
-        m.position.set(r * Math.sin(a), h / 2,
-                       -r * Math.cos(a) + .5);
+            new THREE.MeshBasicMaterial({ map: texs[k++ % 6] }));
+        m.position.set(px, h / 2, pz);
         m.rotation.y = -a * .4;
         grp.add(m);
-        // Antena en los edificios altos
-        if (h > 6.2) {
+        if (h > 6) {                          // antena en los altos
             const ant = new THREE.Mesh(
-                new THREE.BoxGeometry(.04, .9, .04),
-                new THREE.MeshBasicMaterial({ color: 0x1c2c48 }));
+                new THREE.BoxGeometry(.04, .8, .04),
+                new THREE.MeshBasicMaterial({ color: 0x2a3648 }));
             ant.position.copy(m.position);
-            ant.position.y = h + .45;
+            ant.position.y = h + .4;
             grp.add(ant);
         }
+        return m;
+    };
+    // Núcleo del centro: torres ±32° — la masa urbana que abraza
+    // a la Torre de Cali. Alturas 2–3.8 para que el cielo quede
+    // por encima en el encuadre (tope visible ≈4.8 a r≈11).
+    for (let i = 0; i < 18; i++) {
+        const a = (-32 + i * 3.7 + (i % 3) * .8) * Math.PI / 180;
+        meter(a, 10.6 + (i * 23 % 24) / 10,
+              2.0 + (i * 41 % 18) / 10,        // 2.0–3.8
+              1.1 + (i * 29 % 12) / 10, 1.1 + (i * 17 % 10) / 10);
     }
+    // Segunda fila detrás del núcleo: da paralaje al paneo.
+    for (let i = 0; i < 14; i++) {
+        const a = (-56 + i * 8.0 + (i % 4) * 1.2) * Math.PI / 180;
+        meter(a, 12.9 + (i * 19 % 18) / 10,
+              1.5 + (i * 37 % 15) / 10,
+              1.2 + (i * 31 % 14) / 10, 1.2);
+    }
+    // Sprawl residencial hacia los costados: manzanas bajas que
+    // envuelven hasta ±100° para que el paneo no muestre corte.
+    for (let i = 0; i < 24; i++) {
+        const a = (-100 + i * 8.4) * Math.PI / 180;
+        if (Math.abs(a) < .55) continue;       // el centro ya es denso
+        meter(a, 11.4 + (i * 13 % 22) / 10,
+              .8 + (i * 17 % 10) / 10,
+              .85 + (i * 23 % 8) / 10, .85);
+    }
+    // 🏙️ Torre de Cali — centro-derecha como en la foto: vidrio
+    // oscuro con la corona encendida, se separa ~1.5 del núcleo.
+    const tc = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 5.2, 1.0),
+        new THREE.MeshBasicMaterial({ map: _texEdificio(7, '#232a38') }));
+    tc.position.set(2.1, 2.6, -11.7);
+    grp.add(tc);
+    const corona = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, .13, 1.05),
+        new THREE.MeshBasicMaterial({ color: 0xffc978 }));
+    corona.position.set(2.1, 5.25, -11.7); grp.add(corona);
+    const antTc = new THREE.Mesh(
+        new THREE.BoxGeometry(.04, .7, .04),
+        new THREE.MeshBasicMaterial({ color: 0x1a2230 }));
+    antTc.position.set(2.1, 5.8, -11.7); grp.add(antTc);
+    return grp;
+}
+
+/* ---------- hitos urbanos de Cali ----------
+
+   Caleñización de la urbe (los mismos hitos del detalle 3D por
+   subtema, adaptados a la escala nocturna del escenario):
+   - Cordillera con Cristo Rey y Cerro de las Tres Cruces, que
+     asoma por encima del telón como horizonte de la ciudad.
+   - Río Cali con cauce sinuoso entre la tarima y los edificios.
+   - Gato de Tejada en bronce sobre la ribera.
+   - La Ermita: silueta gótica pálida entre las torres.
+   - Torre de Cali: la torre más alta y oscura del centro. */
+
+const _ERM_X = 7.6, _ERM_Z = -10.0;      // zona libre de La Ermita
+
+const _MAT = {
+    cerro:  new THREE.MeshBasicMaterial({ color: 0x4a5b80, fog: false }),
+    cerro2: new THREE.MeshBasicMaterial({ color: 0x3d4e6e, fog: false }),
+    cristo: new THREE.MeshBasicMaterial({ color: 0xf0e6d2, fog: false }),
+    rio:    new THREE.MeshBasicMaterial({ color: 0x2f5f84,
+            transparent: true, opacity: .85 }),
+    ribera: new THREE.MeshBasicMaterial({ color: 0x4a4238 }),
+    gato:   new THREE.MeshBasicMaterial({ color: 0x8b7355 }),
+    ermita: new THREE.MeshBasicMaterial({ color: 0xd9cfba }),
+    luz:    new THREE.MeshBasicMaterial({ color: 0xffc978, fog: false }),
+};
+
+function _hitosCali() {
+    const grp = new THREE.Group();
+
+    /* 🌱 Pradera que cubre todo el suelo fuera de la tarima —
+       verde donde pisa la ciudad, marrón tierra hacia los
+       costados. Sin esto los giros de cámara mostraban el
+       vacío pálido de la niebla. */
+    const prado = new THREE.Mesh(
+        new THREE.CircleGeometry(22, 48),
+        new THREE.MeshBasicMaterial({ color: 0x3f5238 }));
+    prado.rotation.x = -Math.PI / 2;
+    prado.position.set(0, .004, 0);
+    grp.add(prado);
+
+    /* ⛰️ Cordillera Occidental — crestas por encima del telón
+       (muro r=15, tope y≈9.9): las cimas se recortan contra el
+       cielo como la silueta andina al oeste de Cali. */
+    const picos = [
+        // [x, z, base, alto] — cresta lejana y baja: el borde
+        // violeta entre la ciudad y el cielo dorado.
+        [-11.5, -15.5, 3.0, 4.4],    // Cerro de las Tres Cruces
+        [ -7.0, -16.0, 3.6, 5.0],    // Cerro Cristo Rey
+        [ -2.0, -16.5, 3.3, 3.6],
+        [  3.5, -16.5, 3.5, 4.1],
+        [  8.5, -16.0, 3.0, 3.6],
+        [ 13.0, -15.5, 2.6, 3.2],
+    ];
+    for (const [x, z, rb, h] of picos) {
+        const p = new THREE.Mesh(
+            new THREE.CylinderGeometry(rb * .28, rb, h, 7),
+            x === -7 ? _MAT.cerro : _MAT.cerro2);   // cerro del Cristo más claro
+        p.position.set(x, h / 2, z);
+        grp.add(p);
+    }
+    // Fila de crestas bajas de relleno, extendida a los costados
+    for (let i = 0; i < 12; i++) {
+        const c = new THREE.Mesh(
+            new THREE.ConeGeometry(1.9 + (i * 7 % 12) / 10,
+                                   1.9 + (i * 11 % 14) / 10, 5),
+            _MAT.cerro2);
+        c.position.set(-19 + i * 3.5,
+                       (1.9 + (i * 11 % 14) / 10) / 2,
+                       -16.2 - (i % 3) * .9);
+        grp.add(c);
+    }
+
+    /* ✝️ Cerro de las Tres Cruces — tres cruces blancas en la cima */
+    [-0.95, 0, 0.95].forEach(dx => {
+        const palo = new THREE.Mesh(
+            new THREE.BoxGeometry(.07, .6, .07), _MAT.cristo);
+        palo.position.set(-11.5 + dx, 4.4 + .3, -15.5);
+        grp.add(palo);
+        const trave = new THREE.Mesh(
+            new THREE.BoxGeometry(.38, .07, .07), _MAT.cristo);
+        trave.position.set(-11.5 + dx, 4.4 + .44, -15.5);
+        grp.add(trave);
+    });
+
+    /* 🕊️ Cristo Rey — brazos abiertos sobre el pedestal,
+       el vigilante blanco del suroeste */
+    const cr = new THREE.Group();
+    const ped = new THREE.Mesh(
+        new THREE.CylinderGeometry(.35, .5, 1.1, 8),
+        new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }));
+    ped.position.y = .55; cr.add(ped);
+    const tunica = new THREE.Mesh(
+        new THREE.CylinderGeometry(.2, .34, 1.35, 8), _MAT.cristo);
+    tunica.position.y = 1.78; cr.add(tunica);
+    const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(.17, .2, .55, 8), _MAT.cristo);
+    torso.position.y = 2.72; cr.add(torso);
+    const cabeza = new THREE.Mesh(
+        new THREE.SphereGeometry(.19, 8, 8), _MAT.cristo);
+    cabeza.position.y = 3.12; cr.add(cabeza);
+    const brazo = new THREE.CylinderGeometry(.07, .06, 1.65, 6);
+    for (const sgn of [-1, 1]) {
+        const b = new THREE.Mesh(brazo, _MAT.cristo);
+        b.rotation.z = sgn * Math.PI / 2;
+        b.rotation.x = -.12;
+        b.position.set(sgn * .82, 2.7, .1);
+        cr.add(b);
+    }
+    cr.scale.setScalar(.75);
+    cr.position.set(-7, 4.9, -16.0);        // en la cima del cerro
+    grp.add(cr);
+
+    /* 🌊 Río Cali — cauce sinuoso entre la tarima (r 7.5) y las
+       torres del centro (r 9+): su S azul cruza de poniente a
+       oriente por la ribera. */
+    for (let i = 0; i < 22; i++) {
+        const x = -14 + i * 1.33;
+        const z = -8.6 + Math.sin(i * .55 + .8) * .9;
+        const cauce = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.4, 1.6), _MAT.rio);
+        cauce.rotation.x = -Math.PI / 2;
+        cauce.rotation.z = Math.sin(i * .55 + .8) * .25;
+        cauce.position.set(x, .012, z);
+        grp.add(cauce);
+        for (const lado of [-1, 1]) {
+            const orilla = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.4, .3), _MAT.ribera);
+            orilla.rotation.x = -Math.PI / 2;
+            orilla.rotation.z = Math.sin(i * .55 + .8) * .25;
+            orilla.position.set(x, .008,
+                                z + lado * (.8 + .15));
+            grp.add(orilla);
+        }
+    }
+
+    /* 🐈 Gato de Tejada — bronce de Tejadita junto a la ribera
+       sur, mirando la tarima como mira el río de verdad */
+    const gato = new THREE.Group();
+    const gbase = new THREE.Mesh(
+        new THREE.CylinderGeometry(.42, .5, .22, 8),
+        new THREE.MeshBasicMaterial({ color: 0x6a6a6a }));
+    gbase.position.y = .11; gato.add(gbase);
+    const gcuerpo = new THREE.Mesh(
+        new THREE.SphereGeometry(.22, 10, 10), _MAT.gato);
+    gcuerpo.scale.set(1, 1.35, .85);
+    gcuerpo.position.y = .55; gato.add(gcuerpo);
+    const gcabeza = new THREE.Mesh(
+        new THREE.SphereGeometry(.15, 10, 10), _MAT.gato);
+    gcabeza.position.set(0, .85, .06); gato.add(gcabeza);
+    const oreja = new THREE.ConeGeometry(.055, .12, 4);
+    for (const sgn of [-1, 1]) {
+        const o = new THREE.Mesh(oreja, _MAT.gato);
+        o.position.set(sgn * .09, .98, .03);
+        o.rotation.z = sgn * -.25;
+        gato.add(o);
+    }
+    const hocico = new THREE.Mesh(
+        new THREE.SphereGeometry(.07, 8, 8), _MAT.gato);
+    hocico.scale.set(.8, .6, .7);
+    hocico.position.set(0, .8, .18); gato.add(hocico);
+    const cola = new THREE.Mesh(
+        new THREE.CylinderGeometry(.04, .02, .5, 6), _MAT.gato);
+    cola.position.set(.22, .55, -.2);
+    cola.rotation.z = -.5; cola.rotation.x = .35;
+    gato.add(cola);
+    gato.position.set(5.6, 0, -7.3);
+    gato.rotation.y = Math.PI * .88;      // de espaldas al río
+    grp.add(gato);
+
+    /* ⛪ La Ermita — aguja gótica de la foto: una sola torre alta
+       con pináculo que se afila hacia el cielo, torrecitas bajas
+       en las esquinas de la fachada y puerta dorada. */
+    const erm = new THREE.Group();
+    const piedra = _MAT.ermita;                        // azul-gris pálido
+    const filo = new THREE.MeshBasicMaterial({ color: 0xd8dfe5 });
+    // Nave alargada con gablete sobre la fachada
+    const nave = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 1.65, 2.2), piedra);
+    nave.position.y = .82; erm.add(nave);
+    const techo = new THREE.Mesh(
+        new THREE.ConeGeometry(.92, .75, 4), filo);
+    techo.position.y = 2.0; techo.rotation.y = Math.PI / 4;
+    erm.add(techo);
+    // Cuerpo de la torre central (el característico de La Ermita)
+    const torre = new THREE.Mesh(
+        new THREE.BoxGeometry(.62, 2.3, .62), piedra);
+    torre.position.set(0, 1.15, .95); erm.add(torre);
+    // Aguja: dos conos decrecientes apilados — se afila al cielo
+    const aguja1 = new THREE.Mesh(
+        new THREE.ConeGeometry(.42, 1.05, 8), filo);
+    aguja1.position.set(0, 2.85, .95); erm.add(aguja1);
+    const aguja2 = new THREE.Mesh(
+        new THREE.ConeGeometry(.22, .9, 8), filo);
+    aguja2.position.set(0, 3.75, .95); erm.add(aguja2);
+    // Cruz coronando la aguja
+    const cruzV = new THREE.Mesh(
+        new THREE.BoxGeometry(.035, .3, .035), filo);
+    cruzV.position.set(0, 4.3, .95); erm.add(cruzV);
+    const cruzH = new THREE.Mesh(
+        new THREE.BoxGeometry(.16, .035, .035), filo);
+    cruzH.position.set(0, 4.32, .95); erm.add(cruzH);
+    // Torrecitas bajas en las cuatro esquinas de la fachada
+    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+        const t = new THREE.Mesh(
+            new THREE.BoxGeometry(.22, 1.35, .22), piedra);
+        t.position.set(sx * .58, .68, sz * .98);
+        erm.add(t);
+        const p = new THREE.Mesh(
+            new THREE.ConeGeometry(.16, .5, 4), filo);
+        p.position.set(sx * .58, 1.6, sz * .98);
+        p.rotation.y = Math.PI / 4;
+        erm.add(p);
+    }
+    // Pináculos del arbotante en los flancos de la nave
+    for (const sgn of [-1, 1]) {
+        for (let z = -.6; z <= .6; z += .6) {
+            const pin = new THREE.Mesh(
+                new THREE.ConeGeometry(.09, .4, 4), filo);
+            pin.position.set(sgn * .7, 1.85, z);
+            pin.rotation.y = Math.PI / 4;
+            erm.add(pin);
+        }
+    }
+    // Puerta dorada de la fachada
+    const puerta = new THREE.Mesh(
+        new THREE.BoxGeometry(.34, .5, .06), _MAT.luz);
+    puerta.position.set(0, .25, 1.12); erm.add(puerta);
+    erm.position.set(_ERM_X, 0, _ERM_Z);
+    erm.rotation.y = -.12;
+    grp.add(erm);
+
     return grp;
 }
 
@@ -254,26 +541,32 @@ function _texFase(tile) {
     tile._aspect = W / H;
     const [cv, g] = _cv(W, H);
     const f = tile.fase || {};
+    const acento = f.acento || '#16336e';
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-    // Cabecera: círculo numerado + nombre.
-    g.fillStyle = '#16336e';
+    // Cabecera: círculo numerado + nombre + etiqueta de tipo.
+    g.fillStyle = acento;
     g.beginPath(); g.arc(64, 62, 30, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '800 34px system-ui, sans-serif';
     g.fillText(String(f.numero || ''), 64, 64);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.fillStyle = '#16336e';
+    g.fillStyle = acento;
     g.font = '700 36px system-ui, sans-serif';
-    g.fillText(String(f.nombre || tile.titulo || 'Fase').slice(0, 24), 112, 76);
+    g.fillText(String(f.nombre || tile.titulo || 'Fase').slice(0, 24), 112, 70);
+    if (f.badge) {
+        g.font = '600 18px system-ui, sans-serif';
+        g.fillStyle = '#5b7a99';
+        g.fillText(String(f.badge).toUpperCase().slice(0, 34), 112, 98);
+    }
     g.strokeStyle = '#dbe4ee'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(24, 104); g.lineTo(W - 24, 104); g.stroke();
-    // Qué se hace en la fase.
+    g.beginPath(); g.moveTo(24, 116); g.lineTo(W - 24, 116); g.stroke();
+    // Qué se hace en la fase / de qué trata la operación.
     g.fillStyle = '#0f172a';
     g.font = '400 25px system-ui, sans-serif';
-    const y = _wrap(g, f.resumen, 32, 148, W - 64, 34);
-    // Ejemplo práctico en caja.
-    const ejTop = Math.max(y + 30, 258);
-    g.fillStyle = '#eaf1f8';
+    const y = _wrap(g, f.resumen, 32, 156, W - 64, 34);
+    // Caja destacada (ejemplo en fases, ficha en OOEE).
+    const ejTop = Math.max(y + 30, 262);
+    g.fillStyle = f.caja || '#eaf1f8';
     _rr(g, 24, ejTop, W - 48, H - ejTop - 32, 14); g.fill();
     g.fillStyle = '#0d3a66'; g.font = '700 22px system-ui, sans-serif';
     g.fillText(f.etiqueta || 'Ejemplo práctico', 44, ejTop + 36);
@@ -639,6 +932,7 @@ function init(scene, camera, dom) {
     S.root = new THREE.Group();
     S.root.add(_telon());          // el piso/tarima ya lo crea el presentador
     S.root.add(_ciudad());         // jungla de cemento caleña
+    S.root.add(_hitosCali());      // Cali: cordillera, río, hitos
     scene.add(S.root);
     if (dom) {
         S.ray = new THREE.Raycaster();

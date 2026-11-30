@@ -493,6 +493,10 @@ def _resolver_tile_conjunto(tile):
     for col in filtros:
         if col not in cols_validas:
             return {'error': f"Columna de filtro '{col}' no existe"}
+    seg = (tile.get('segmenta_por') or '').strip()
+    if seg and seg not in cols_validas:
+        return {'error': f"Columna de segmento '{seg}' no existe en "
+                         f"'{cd.nombre}'"}
 
     try:
         with cd.archivo_csv.open('rb') as f:
@@ -543,6 +547,14 @@ def _resolver_df(df, tile, fuente_nombre):
             return {'error': f"La columna de filtro '{col}' no esta "
                              f"en '{fuente_nombre}'"}
 
+    # Segunda dimension → series agrupadas (solo bar/line).
+    segmenta = (tile.get('segmenta_por') or '').strip()
+    if tile['tipo'] not in ('bar', 'line') or segmenta == dimension:
+        segmenta = ''
+    if segmenta and segmenta not in df.columns:
+        return {'error': f"La columna de segmento '{segmenta}' no esta "
+                         f"en '{fuente_nombre}'"}
+
     # Filtros columna -> valor literal (comparacion como string)
     for col, val in filtros.items():
         df = df[df[col].astype(str).str.strip() == str(val).strip()]
@@ -590,6 +602,35 @@ def _resolver_df(df, tile, fuente_nombre):
         grupos = (df.groupby(dimension, dropna=False).size()
                   .reset_index(name='conteo'))
         medida_col = 'conteo'
+
+    # Series agrupadas por segunda dimension (mismo tile).
+    if segmenta:
+        if medida and medida in df.columns:
+            piv = (df.groupby([dimension, segmenta], dropna=False)[medida]
+                     .agg(pd_agg).reset_index().dropna())
+            col_med = medida
+        else:
+            piv = (df.groupby([dimension, segmenta], dropna=False)
+                     .size().reset_index(name='conteo'))
+            col_med = 'conteo'
+        xs = (piv.groupby(dimension)[col_med].sum()
+                .sort_values(ascending=False).head(limite)
+                .index.tolist())
+        if tile['tipo'] == 'line':
+            try:
+                xs = sorted(xs, key=lambda v: float(v))
+            except (TypeError, ValueError):
+                xs = sorted(xs, key=lambda v: str(v))
+        data = []
+        for sg, sub in piv.groupby(segmenta):
+            ymap = dict(zip(sub[dimension], sub[col_med]))
+            data.append(_trace_xy(
+                tile['tipo'], [str(v) for v in xs],
+                [float(ymap.get(v, 0.0)) for v in xs], str(sg)))
+        layout = {'margin': {'t': 10, 'b': 60, 'l': 55, 'r': 15}}
+        if tile['tipo'] == 'bar':
+            layout['barmode'] = 'group'
+        return {'plotly': {'data': data, 'layout': layout}}
 
     # Serie temporal / orden natural vs ranking por valor
     if tile['tipo'] == 'line':
@@ -683,6 +724,27 @@ def _resolver_tile_indicador(tile):
         if not datos:
             return {'error': 'Los filtros de desagregacion no dejaron '
                              'ningun dato'}
+
+    # Segunda dimension → series separadas (barras agrupadas / lineas).
+    segmenta = (tile.get('segmenta_por') or '').strip()
+    seg_norm = _norm(segmenta) if segmenta else ''
+    if tile['tipo'] not in ('bar', 'line') or seg_norm == _norm(dimension):
+        seg_norm = ''
+    if seg_norm and seg_norm not in ('anio', 'ano')             and seg_norm not in dominios:
+        return {'error': (
+            f"El indicador no se puede segmentar por '{segmenta}'. "
+            'Dimensiones disponibles: anio'
+            + (', ' + ', '.join(sorted(dominios.values()))
+               if dominios else ''))}
+    if seg_norm:
+        # Con segmenta_por las filas 'Total' no sirven: preferir las
+        # que tienen categoria real en esa dimension. Si no hay,
+        # queda lo que haya (saldrá una sola traza 'Total').
+        desag = [d for d in datos
+                 if (_cat_de(d, seg_norm) or '')
+                 and 'total' not in _cat_de(d, seg_norm).lower()]
+        if desag:
+            datos = desag
     if es_anio:
         # Preferir la fila "total": sin desagregaciones o con todas las
         # desagregaciones en etiqueta 'Total' — evita doble conteo al
@@ -735,6 +797,13 @@ def _resolver_tile_indicador(tile):
             clave = _cat_de(d, _norm(dimension))
         if clave is None:
             continue
+        if seg_norm:
+            seg = ((d.fecha_dato.year if d.fecha_dato else None)
+                   if seg_norm in ('anio', 'ano')
+                   else _cat_de(d, seg_norm))
+            if seg is None:
+                continue
+            clave = (clave, seg)
         agrupado.setdefault(clave, []).append(val)
 
     if not agrupado:
@@ -752,6 +821,28 @@ def _resolver_tile_indicador(tile):
             'unidad': ind.unidad_medida or '',
             'nota': f'Anio {anio}',
         }}}
+
+    if seg_norm:
+        # Series por segunda dimension: x = eje principal, una traza
+        # por categoria del segmento.
+        xs_all = sorted({k[0] for k in agrupado},
+                        key=lambda k: (0, k) if isinstance(k, int)
+                        else (1, str(k)))[:limite]
+        segs = []
+        for k in agrupado:
+            if k[1] not in segs:
+                segs.append(k[1])
+        data = []
+        for sg in segs[:12]:
+            ys = [float(_agregar(agrupado.get((xv, sg), []), agg))
+                  for xv in xs_all]
+            data.append(_trace_xy(
+                tile['tipo'], [str(v) for v in xs_all], ys, str(sg)))
+        layout = {'margin': {'t': 10, 'b': 60, 'l': 55, 'r': 15},
+                  'yaxis': {'title': ind.unidad_medida or ''}}
+        if tile['tipo'] == 'bar':
+            layout['barmode'] = 'group'
+        return {'plotly': {'data': data, 'layout': layout}}
 
     if tile['tipo'] in ('bar', 'pie', 'tabla'):
         items = sorted(agrupado.items(), key=lambda kv: -_agregar(kv[1], agg))
