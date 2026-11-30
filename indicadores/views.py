@@ -5837,20 +5837,18 @@ def text_to_speech(request):
         response['Content-Disposition'] = 'inline; filename="tts_cached.wav"'
         return response
 
-    # Intentar con Coqui TTS usando lazy loading
-    tts_instance = get_tts_instance()
-
-    if tts_instance:
+    # Cadena de síntesis: edge-tts (neural online) → piper (local
+    # offline) → pico2wave (último recurso). Si todo falla, 503 y el
+    # cliente usa speechSynthesis del navegador.
+    try:
+        response = _generate_audio_edge_tts(text, lang)
+    except Exception as e:
+        print(f"edge-tts no disponible ({e}) — probando piper…")
         try:
-            response = _generate_audio_coqui_tts(
-                tts_instance, text, lang, accent, _tts_model_name)
-        except Exception as e:
-            print(f"Error con Coqui TTS: {e}")
-            print("Intentando con pico2wave...")
+            response = _generate_audio_piper(text, lang)
+        except Exception as e2:
+            print(f"piper no disponible ({e2}) — cayendo a pico2wave…")
             response = _generate_audio_pico2wave(text, lang)
-    else:
-        # Si no hay TTS disponible, usar pico2wave
-        response = _generate_audio_pico2wave(text, lang)
 
     # Guardar en cache solo respuestas de audio válidas (7 días)
     if getattr(response, 'status_code', 0) == 200 and getattr(response, 'content', None):
@@ -5922,6 +5920,88 @@ def _generate_audio_coqui_tts(tts, text, lang, accent="latino",
     except Exception as e:
         print(f"Error generando audio con Coqui TTS: {e}")
         raise
+
+def _generate_audio_edge_tts(text, lang):
+    """Principal: voz neural de Microsoft Edge. es-CO-GonzaloNeural da
+    el dejo caleño de Don Datico. Devuelve MP3 — el cliente lo
+    decodifica igual que el wav (decodeAudioData agnóstico)."""
+    import asyncio
+    import edge_tts
+
+    voice_map = {
+        'es': 'es-CO-GonzaloNeural',
+        'en': 'en-US-GuyNeural',
+        'fr': 'fr-FR-HenriNeural',
+        'de': 'de-DE-ConradNeural',
+        'it': 'it-IT-DiegoNeural',
+    }
+    voice = voice_map.get(lang, 'es-CO-GonzaloNeural')
+
+    tmp = tempfile.NamedTemporaryFile(suffix='.mp3', delete=False)
+    out = tmp.name
+    tmp.close()
+    try:
+        async def _synth():
+            comm = edge_tts.Communicate(text=text, voice=voice)
+            await comm.save(out)
+        asyncio.run(_synth())
+        with open(out, 'rb') as f:
+            audio_data = f.read()
+        if not audio_data:
+            raise RuntimeError('edge-tts devolvió audio vacío')
+    finally:
+        if os.path.exists(out):
+            os.unlink(out)
+
+    response = HttpResponse(audio_data, content_type='audio/mpeg')
+    response['Content-Disposition'] = 'inline; filename="tts_edge.mp3"'
+    return response
+
+
+_PIPER_VOICES_DIR = os.path.join(
+    settings.BASE_DIR, 'indicadores', 'tts_voices')
+_piper_voice = None
+
+
+def _generate_audio_piper(text, lang):
+    """Respaldo local offline: Piper TTS. Carga la voz ES una vez y
+    sintetiza a wav — calidad muy superior a pico2wave."""
+    global _piper_voice
+    from piper import PiperVoice
+    import wave
+
+    if _piper_voice is None:
+        # Preferir voces latinoamericanas (es_MX/es_AR) — la castellana
+        # es_ES queda como último recurso para no sonar peninsular.
+        if not os.path.isdir(_PIPER_VOICES_DIR):
+            raise RuntimeError('sin directorio de voces piper')
+        onx = [f for f in os.listdir(_PIPER_VOICES_DIR)
+               if f.endswith('.onnx')]
+        if not onx:
+            raise RuntimeError('sin modelo piper en ' + _PIPER_VOICES_DIR)
+        latam = [f for f in onx if f.startswith(('es_MX', 'es_AR', 'es_CO', 'es_419'))]
+        pick = (latam or onx)[0]
+        _piper_voice = PiperVoice.load(
+            os.path.join(_PIPER_VOICES_DIR, pick))
+
+    tmp = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+    out = tmp.name
+    tmp.close()
+    try:
+        with wave.open(out, 'wb') as wav:
+            _piper_voice.synthesize_wav(text, wav)
+        with open(out, 'rb') as f:
+            audio_data = f.read()
+        if not audio_data:
+            raise RuntimeError('piper devolvió audio vacío')
+    finally:
+        if os.path.exists(out):
+            os.unlink(out)
+
+    response = HttpResponse(audio_data, content_type='audio/wav')
+    response['Content-Disposition'] = 'inline; filename="tts_piper.wav"'
+    return response
+
 
 def _generate_audio_pico2wave(text, lang):
     """Genera audio usando pico2wave como fallback"""

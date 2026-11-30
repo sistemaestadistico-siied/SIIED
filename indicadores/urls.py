@@ -668,5 +668,12 @@ urlpatterns = [
     # Todo corre en el navegador (Three.js local); sin servidor de juego.
     path('datico-arena/', login_required(TemplateView.as_view(
         template_name='datico_arena/arena.html')), name='datico_arena'),
+
+    # ── DLC: Proyecto Valle — simulación de desarrollo económico y urbano ──
+    # Build Vite estático (Preact + Three.js) servido desde static; sin
+    # backend de simulación: todo corre en el navegador.
+    path('datico-simulacion/', login_required(TemplateView.as_view(
+        template_name='datico_simulacion/simulacion.html')),
+        name='datico_simulacion'),
     path('editorial/catalogo-consulta/<int:pk>/eliminar/', views_editorial.catalogo_consulta_eliminar, name='editorial_catalogo_consulta_eliminar'),
 ]

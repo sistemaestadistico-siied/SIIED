@@ -3047,7 +3047,7 @@ class CerebrasToolsService:
 
     def _generate_fallback_response(self, user_message: str) -> str:
         """Genera respuesta de fallback cuando no se necesitan herramientas"""
-        return f"""¡Hola parce! Soy Don Datico, del SIIED de Cali.
+        return f"""¡Oe, qué más! Soy Don Datico, del SIIED de Cali.
 
 Tu consulta sobre "{user_message[:50]}..." es interesante, pero necesito un poco más de información específica para ayudarte mejor.
 

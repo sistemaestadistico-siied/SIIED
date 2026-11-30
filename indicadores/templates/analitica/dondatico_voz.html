@@ -35,6 +35,19 @@
     .dvz-mic:disabled { background:#94a3b8; cursor:not-allowed; transform:none; }
     .dvz-hint { font-size:.68rem; color:#64748b; text-align:center; }
 
+    /* Entrada de texto: fallback cuando no hay STT (visores, Firefox)
+       o el ambiente no permite hablar */
+    .dvz-texto { height:3.6rem; width:min(16rem,42vw); border-radius:999px;
+        border:1px solid #d7e3ef; padding:0 1.1rem; font-size:.85rem;
+        background:rgba(255,255,255,.92); color:#0f172a; outline:none;
+        box-shadow:0 4px 14px rgba(13,58,102,.12);
+        -webkit-appearance:none; appearance:none; }
+    .dvz-texto:focus { border-color:var(--siied-blue,#1a5b9e); }
+    .dvz-send { width:3.6rem; height:3.6rem; border-radius:50%; border:none;
+        cursor:pointer; background:#0d3a66; color:#fff; font-size:1.15rem;
+        box-shadow:0 4px 14px rgba(13,58,102,.35); transition:transform .15s; }
+    .dvz-send:hover { transform:scale(1.07); }
+
     .dvz-fs { position:absolute; top:.9rem; right:.9rem; z-index:7;
         width:2.4rem; height:2.4rem; border-radius:.7rem; cursor:pointer;
         border:1px solid #d7e3ef; color:#334155; font-size:.95rem;
@@ -44,10 +57,10 @@
     .dvz-stage:fullscreen { border-radius:0; border:none; height:100vh;
         min-height:0; }
 
-    /* Panel de respuestas: strip horizontal abajo, no tapa los gráficos */
-    .dvz-panel { position:absolute; left:.9rem; right:.9rem; bottom:6.3rem;
-        z-index:4; display:flex; flex-direction:row; gap:.8rem;
-        max-height:30%; overflow-x:auto; overflow-y:hidden; padding:.15rem;
+    /* Panel de respuestas: strip horizontal debajo del escenario, fuera del canvas */
+    .dvz-panel { display:flex; flex-direction:row; gap:.8rem;
+        margin-top:.8rem; min-height:9rem; max-height:16rem;
+        overflow-x:auto; overflow-y:hidden; padding:.15rem;
         scrollbar-width:thin; align-items:stretch; }
     .dvz-panel > .dvz-respuesta { flex:0 0 min(360px, 46%); display:flex;
         flex-direction:column; }
@@ -102,19 +115,46 @@
         .dvz-panel > .dvz-respuesta { flex:0 0 82%; }
         .dvz-tiles { grid-template-columns:1fr; }
     }
+
+    /* Teléfonos en vertical: el escenario no puede medir 72vh porque el
+       header + nav comen la pantalla; se compacta todo el cromo. */
+    @media (max-width:640px) {
+        .dvz-stage { height:calc(100dvh - 150px); min-height:0; }
+        .dvz-estado { top:.6rem; left:.6rem; padding:.25rem .65rem;
+            font-size:.68rem; }
+        .dvz-fs { top:.6rem; right:.6rem; width:2.1rem; height:2.1rem;
+            font-size:.85rem; border-radius:.55rem; }
+        .dvz-controles { bottom:.6rem; gap:.4rem; padding:0 .6rem; }
+        .dvz-caption { font-size:.72rem; max-width:96%; padding:.25rem .6rem; }
+        .dvz-mic { width:3rem; height:3rem; font-size:1.1rem; }
+        .dvz-texto { height:3rem; width:min(11rem,44vw); font-size:.8rem; }
+        .dvz-send { width:3rem; height:3rem; font-size:1rem; }
+        .dvz-hint { display:none; }
+        .dvz-panel { left:.5rem; right:.5rem; bottom:5.1rem; gap:.5rem;
+            max-height:38%; }
+        .dvz-panel > .dvz-respuesta { flex:0 0 92%; }
+        .dvz-vacio { padding:.7rem .9rem; font-size:.78rem; }
+        .dvz-respuesta-q { padding:.4rem .7rem; font-size:.72rem; }
+        .dvz-respuesta-cuerpo { padding:.7rem; gap:.6rem; }
+        .dvz-bloque { padding:.7rem .8rem; }
+        .dvz-prosa { font-size:.8rem; }
+        .dvz-tabla { font-size:.72rem; }
+        .dvz-kpi { min-height:110px; }
+        .dvz-kpi .kpi-valor { font-size:1.7rem; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-6">
+<div class="container mx-auto px-3 sm:px-4 py-3 sm:py-6">
     <div class="max-w-7xl mx-auto">
 
-        <div class="mb-5 flex items-center gap-4">
+        <div class="mb-3 sm:mb-5 flex items-center gap-3 sm:gap-4">
             <img src="{% static 'indicadores/images/don datico.png' %}" alt="Don Datico"
-                 class="h-16 sm:h-20 w-auto object-contain shrink-0">
+                 class="h-10 sm:h-20 w-auto object-contain shrink-0">
             <div>
-                <h1 class="text-2xl font-bold text-slate-900">Don Datico Presentador</h1>
-                <p class="text-slate-500 mt-1 text-sm">
+                <h1 class="text-lg sm:text-2xl font-bold text-slate-900">Don Datico Presentador</h1>
+                <p class="text-slate-500 mt-1 text-xs sm:text-sm hidden sm:block">
                     Hable con él: consulta datos y arma tableros del SIIED.
                 </p>
             </div>
@@ -141,9 +181,17 @@
                     <div class="dvz-controles">
                         <div class="dvz-caption" id="dvz-caption"></div>
                         <div class="dvz-barra">
+                            <input type="text" class="dvz-texto" id="dvz-texto"
+                                   placeholder="O escríbele aquí…"
+                                   maxlength="300" autocomplete="off"
+                                   aria-label="Escribir consulta para Don Datico">
                             <button type="button" class="dvz-mic" id="dvz-mic"
                                     title="Hablar con Don Datico" disabled>
                                 <i class="fas fa-microphone"></i>
+                            </button>
+                            <button type="button" class="dvz-send" id="dvz-send"
+                                    title="Enviar consulta" aria-label="Enviar consulta">
+                                <i class="fas fa-paper-plane"></i>
                             </button>
                         </div>
                         <p class="dvz-hint" id="dvz-hint">
@@ -152,13 +200,14 @@
                         </p>
                     </div>
 
-                    <!-- Panel de respuestas: columna flotante sobre el canvas -->
-                    <div class="dvz-panel" id="dvz-panel">
-                        <div class="dvz-vacio" id="dvz-vacio">
-                            <i class="fas fa-comments text-2xl text-slate-300 block mb-2"></i>
-                            Las respuestas de Don Datico aparecen aquí: texto narrado,
-                            tablas y enlaces a los tableros.
-                        </div>
+                </div>
+
+                <!-- Panel de respuestas: debajo del escenario, fuera del canvas 3D -->
+                <div class="dvz-panel" id="dvz-panel">
+                    <div class="dvz-vacio" id="dvz-vacio">
+                        <i class="fas fa-comments text-2xl text-slate-300 block mb-2"></i>
+                        Las respuestas de Don Datico aparecen aquí: texto narrado,
+                        tablas y enlaces a los tableros.
                     </div>
                 </div>
             </div>
@@ -187,7 +236,7 @@
         csrf: "{{ csrf_token }}",
     };
 </script>
-<script type="module" src="{% static 'indicadores/js/dondatico_voz/panel3d.js' %}"></script>
-<script type="module" src="{% static 'indicadores/js/dondatico_voz/presentador.js' %}"></script>
-<script src="{% static 'indicadores/js/dondatico_voz/voz.js' %}"></script>
+<script type="module" src="{% static 'indicadores/js/dondatico_voz/panel3d.js' %}?v=5"></script>
+<script type="module" src="{% static 'indicadores/js/dondatico_voz/presentador.js' %}?v=2"></script>
+<script src="{% static 'indicadores/js/dondatico_voz/voz.js' %}?v=5"></script>
 {% endblock %}

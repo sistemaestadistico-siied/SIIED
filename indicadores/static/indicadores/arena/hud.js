@@ -1,6 +1,6 @@
-/* HUD: mira dinámica según dispersión, munición y recarga del viewmodel,
- * hitmarkers, arcos de daño direccionales, brújula, marcadores 3D
- * proyectados, killfeed, marcador y FPS. */
+/* HUD: anillo de sincronía del escáner, carga y recalibrado del viewmodel,
+ * avisos de interferencia (aura de ruido), brújula, marcadores 3D
+ * proyectados, feed de normalizados, marcador y FPS. */
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
@@ -38,8 +38,8 @@ export class HUD {
             : pct > 25 ? 'linear-gradient(90deg,#a06a1c,#e8a83c)'
             : 'linear-gradient(90deg,#8f1f1f,#e84c3c)';
         $('hpnum').innerHTML = pct < 30 && pct > 0
-            ? `<span class="low">⚠ INTEGRIDAD ${pct}%</span><span class="low">CRÍTICO</span>`
-            : `<span>INTEGRIDAD ${pct}%</span><span>DT-7</span>`;
+            ? `<span class="low">⚠ SEÑAL ${pct}%</span><span class="low">CRÍTICO</span>`
+            : `<span>SEÑAL ${pct}%</span><span>DT-7</span>`;
         $('vign').classList.toggle('low', pct < 30 && pct > 0);
     }
     obj(t) { $('objtext').textContent = t; }
@@ -52,10 +52,10 @@ export class HUD {
         while ($('feed').children.length > 4) $('feed').lastChild.remove();
         setTimeout(() => d.remove(), 6000);
     }
-    depurado(registro, preciso = false) {
+    depurado(registro, limpio = false) {
         const d = document.createElement('div');
-        if (preciso) d.className = 'hs';
-        d.innerHTML = `✓ ${registro}${preciso ? ' · pulso preciso' : ''}`;
+        if (limpio) d.className = 'hs';
+        d.innerHTML = `✓ ${registro}${limpio ? ' · sincronía limpia' : ''}`;
         $('kfeed').prepend(d);
         while ($('kfeed').children.length > 5) $('kfeed').lastChild.remove();
         setTimeout(() => d.remove(), 5200);
@@ -65,11 +65,9 @@ export class HUD {
         b.innerHTML = `<div class="bt">${t}</div>${sub ? `<div class="bs">${sub}</div>` : ''}`;
         b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     }
-    hitmark(cabeza = false, mato = false) {
-        const h = $('hitm');
-        h.className = (mato ? 'kill' : cabeza ? 'head' : '') + ' show';
-    }
-    /* Arco de daño desde una posición del mundo */
+    /* Destello verde al normalizar un registro */
+    syncFlash() { this._flash = .5; }
+    /* Aviso de interferencia (aura de ruido) desde una posición del mundo */
     danio(desde) {
         const e = this.e, j = e.jugador;
         let ang = 0;
@@ -78,7 +76,7 @@ export class HUD {
             ang = Math.atan2(dx, -dz) - j.yaw;          // 0 = frente
         }
         const d = this._arcPool[this._arcIdx++ % this._arcPool.length];
-        d.style.background = `conic-gradient(from ${(ang * 180 / Math.PI - 22 + 360) % 360}deg, rgba(232,76,60,.8) 0deg, transparent 44deg)`;
+        d.style.background = `conic-gradient(from ${(ang * 180 / Math.PI - 22 + 360) % 360}deg, rgba(255,170,80,.75) 0deg, transparent 44deg)`;
         d.classList.add('on');
         setTimeout(() => d.classList.remove('on'), 650);
         $('vign').classList.add('dmg');
@@ -88,29 +86,51 @@ export class HUD {
 
     /* Llamado cada frame */
     tick(dt) {
-        const e = this.e, j = e.jugador, vm = e.vm;
-        // — Mira: separación = dispersión real proyectada a píxeles
-        const fovV = THREE.MathUtils.degToRad(e.camera.fov);
-        const px = Math.tan(e.spread) * (innerHeight / 2) / Math.tan(fovV / 2);
-        $('cross').style.setProperty('--gap', Math.round(Math.min(56, px) + 4) + 'px');
-        $('cross').classList.toggle('ads', j.aim);
-        $('cross').classList.toggle('sprint', j.corriendo);
-        // — Munición
-        if (vm) {
-            const rec = vm.estado === 'reload';
-            $('magnum').innerHTML = rec ? '—' : `${vm.mag}<small>/${vm.cap}</small>`;
-            $('magnum').classList.toggle('vacio', !rec && vm.mag === 0);
-            $('magfill').style.width = rec ? `${Math.min(100, vm.tEst / 1.95 * 100)}%` : `${vm.mag / vm.cap * 100}%`;
-            $('magfill').style.background = rec ? 'linear-gradient(90deg,#a06a1c,#ffd98a)' : '';
-            $('maghint').textContent = rec ? 'RECALIBRANDO…' : vm.mag === 0 ? '[R] RECALIBRAR' : vm.mag <= 5 ? 'PULSOS BAJOS' : '';
-            $('maghint').classList.toggle('on', rec || vm.mag <= 5);
-        }
+        const e = this.e;
+        // — Retícula de escaneo: anillo de sincronía (ya no hay dispersión)
+        this._reticula(dt);
+        // — Carga del escáner (autorrecargable; R = recalibrar)
+        const c = Math.max(0, Math.min(1, e.carga ?? 1));
+        const rec = e.recal > 0;
+        $('magnum').innerHTML = rec ? '—' : `${Math.round(c * 100)}<small>%</small>`;
+        $('magnum').classList.toggle('vacio', !rec && c <= .05);
+        $('magfill').style.width = rec ? `${Math.min(100, (1 - e.recal / 1.1) * 100)}%` : `${c * 100}%`;
+        $('magfill').style.background = rec ? 'linear-gradient(90deg,#a06a1c,#ffd98a)' : '';
+        $('maghint').textContent = rec ? 'RECALIBRANDO…' : c <= .05 ? '[R] RECALIBRAR' : c <= .2 ? 'CARGA BAJA' : '';
+        $('maghint').classList.toggle('on', rec || c <= .2);
         // — FPS
         $('fps').textContent = Math.round(e.fps || 60) + ' FPS';
         // — Brújula
         this._brujula();
         // — Marcadores 3D
         this._marcas();
+    }
+
+    /* Anillo de sincronía: progreso del registro escaneado + destello al
+     * normalizar. Es una retícula de lectura, no una mira de arma. */
+    _reticula(dt) {
+        const c = $('scanring');
+        if (!c) return;
+        const g = c.getContext('2d'), w = c.width, h = c.height, cx = w / 2, cy = h / 2;
+        g.clearRect(0, 0, w, h);
+        const e = this.e, prog = e.scan.prog || 0, activo = !!e.scan.bot;
+        this._flash = Math.max(0, (this._flash || 0) - dt * 2);
+        const R = 26;
+        g.lineWidth = 3;
+        g.strokeStyle = activo ? 'rgba(124,216,255,.9)' : 'rgba(200,230,255,.45)';
+        g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+        if (prog > 0) {
+            g.lineWidth = 5;
+            g.strokeStyle = prog > .85 ? '#46d98b' : '#7cd8ff';
+            g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); g.stroke();
+        }
+        if (this._flash > 0) {
+            g.strokeStyle = `rgba(70,217,139,${Math.min(1, this._flash * 2)})`;
+            g.lineWidth = 7;
+            g.beginPath(); g.arc(cx, cy, R + 6, 0, Math.PI * 2); g.stroke();
+        }
+        g.fillStyle = activo ? '#bfe9ff' : 'rgba(230,245,255,.85)';
+        g.beginPath(); g.arc(cx, cy, 2.5, 0, Math.PI * 2); g.fill();
     }
 
     _brujula() {

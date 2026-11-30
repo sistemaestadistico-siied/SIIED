@@ -35,9 +35,9 @@ export const ETAPAS = [
     {
         id: 'procesamiento', mapa: 'pila', mision: 'procesamiento', icon: '⚙️',
         etapa: 'Procesamiento',
-        breve: 'Depura el acervo: elimina NULLs y duplicados. Los registros válidos son intocables.',
-        lore: 'Los datos crudos siempre traen ruido: valores nulos, duplicados, formatos rotos. En el patio de normalización toca depurar a mano — pero ojo: los REGISTROS VÁLIDOS (verde) son intocables. Eliminar tres y la operación queda degradada.',
-        nota: 'ROJO = ruido, se elimina. VERDE = registro válido, huye de ti. 3 errores = misión no completada.',
+        breve: 'Depura el acervo: normaliza NULLs y duplicados. Los registros válidos son intocables.',
+        lore: 'Los datos crudos siempre traen ruido: valores nulos, duplicados, formatos rotos. En el patio de normalización toca depurar a mano — pero ojo: los REGISTROS VÁLIDOS (verde) son intocables. Alterar tres por error y la operación queda degradada.',
+        nota: 'ROJO = ruido, se escanea. VERDE = registro válido, huye de ti. 3 errores = misión no completada.',
     },
     {
         id: 'analisis', mapa: 'pila', mision: 'analisis', icon: '🗂️',

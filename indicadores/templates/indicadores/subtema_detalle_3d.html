@@ -183,6 +183,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
 
 document.addEventListener('DOMContentLoaded', function() {
     // --- Variables y referencias (mismo flujo que template original) ---
@@ -341,6 +342,9 @@ document.addEventListener('DOMContentLoaded', function() {
             // 2. Detener animación
             if (old.animationId) {
                 cancelAnimationFrame(old.animationId);
+            }
+            if (old.renderer) {
+                old.renderer.setAnimationLoop(null);  // loop vía WebXR
             }
             
             // 3. Limpiar eventos
@@ -612,11 +616,18 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
     camera.position.set(0, 15, 60); // Desde el río (sur), mirando hacia las montañas (norte)
 
+    // Rig VR: en sesión inmersiva el HMD posee la cámara; el orbit se
+    // transfiere al rig para conservar el punto de vista actual.
+    const camRig = new THREE.Group();
+    camRig.add(camera);
+    scene.add(camRig);
+
     // renderizador
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false }); // sin antialias = más pixelado
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.xr.enabled = true;
     
     // Crear wrapper para el canvas y controles (importante para móviles)
     const canvasWrapper = document.createElement('div');
@@ -629,6 +640,19 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     `;
     canvasWrapper.appendChild(renderer.domElement);
     container.appendChild(canvasWrapper);
+
+    // Botón "Enter VR" dentro del tile: solo se habilita en navegadores
+    // con WebXR (visores); en desktop queda deshabilitado.
+    const vrBtn = VRButton.createButton(renderer);
+    vrBtn.style.position = 'absolute';
+    vrBtn.style.bottom = '12px';
+    vrBtn.style.left = '12px';
+    vrBtn.style.zIndex = '10';
+    if (navigator.xr && navigator.xr.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        if (ok) canvasWrapper.appendChild(vrBtn);
+      });
+    }
     
     // Agregar botón de sonido - posición diferente según dispositivo
     const soundButton = document.createElement('button');
@@ -3709,7 +3733,6 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     let ultimoTiempoFrame = performance.now();
 
     function animate() {
-        animationId = requestAnimationFrame(animate);
         controls.update();
         // Delta de tiempo real para el sistema de animación (limitado para evitar saltos)
         const ahoraFrame = performance.now();
@@ -3850,9 +3873,19 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             }
         });
 
+        // En VR el HMD sobreescribe la pose local de la cámara; se
+        // transfiere el encuadre del orbit al rig.
+        if (renderer.xr.isPresenting) {
+            camRig.position.copy(camera.position);
+            camRig.quaternion.copy(camera.quaternion);
+            camera.position.set(0, 0, 0);
+            camera.quaternion.identity();
+        }
         renderer.render(scene, camera);
     }
-    animate();
+    // setAnimationLoop (no rAF): requerido por WebXR. animationId queda
+    // null; la limpieza usa renderer.setAnimationLoop(null).
+    renderer.setAnimationLoop(animate);
 
     // Resize handler - diferente para móvil y desktop
     if (esMobil) {

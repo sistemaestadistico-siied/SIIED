@@ -519,8 +519,8 @@ export function mDiseno(e, ctx) {
 }
 
 /* Etapa 5 · PROCESAMIENTO (pila)
- * Normalización: elimina NULLs y DUPLICADOS (registros de ruido) pero NO
- * pulses a los REGISTROS VÁLIDOS (verdes, inofensivos — huyen). 3 errores = falla. */
+ * Normalización: escanea NULLs y DUPLICADOS (registros de ruido) pero NO
+ * escanees los REGISTROS VÁLIDOS (verdes, inofensivos — huyen). 3 errores = falla. */
 export function mProcesamiento(e, ctx) {
     const RONDAS = [
         { validos: 2, ruido: 3 }, { validos: 2, ruido: 4 }, { validos: 3, ruido: 5 },
@@ -532,20 +532,17 @@ export function mProcesamiento(e, ctx) {
 
     const M = {
         titulo: 'Etapa 5 · Procesamiento',
-        objetivo: 'Normaliza: elimina NULLs y duplicados. ¡No pulses a los registros válidos (verdes)!',
+        objetivo: 'Normaliza: escanea los NULLs y duplicados. ¡No escanees los registros válidos (verdes)!',
         ronda: 0, errores: 0, fin: false, entra: 0,
         iniciar() {
-            e.on('acierto', d => {
-                if (!d.mato) return;
-                if (d.b?.cfg?.inofensivo) {
-                    this.errores++;
-                    e.emit('puntos', -150, '¡registro válido destruido!');
-                    e.emit('bandera', 'ERROR DE NORMALIZACIÓN', `${this.errores}/3 registros válidos eliminados`);
-                    e.sfx.wrong();
-                    if (this.errores >= 3 && !this.fin) {
-                        this.fin = true; this.entra = 0;
-                        e.emit('mision_fail', 'La operación quedó degradada: 3 registros válidos perdidos');
-                    }
+            e.on('escaneo_valido', () => {
+                this.errores++;
+                e.emit('puntos', -150, '¡escaneaste un registro válido!');
+                e.emit('bandera', 'ERROR DE NORMALIZACIÓN', `${this.errores}/3 registros válidos alterados`);
+                e.sfx.wrong();
+                if (this.errores >= 3 && !this.fin) {
+                    this.fin = true; this.entra = 0;
+                    e.emit('mision_fail', 'La operación quedó degradada: 3 registros válidos alterados');
                 }
             });
             this.spawnRonda();

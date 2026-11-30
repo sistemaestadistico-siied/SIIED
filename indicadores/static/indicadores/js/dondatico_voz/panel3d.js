@@ -234,6 +234,56 @@ async function _texImg(tile) {
     return tex;
 }
 
+function _wrap(g, texto, x, y, maxW, lh) {
+    const palabras = String(texto || '').split(/\s+/);
+    let linea = '';
+    for (const p of palabras) {
+        const prueba = linea ? linea + ' ' + p : p;
+        if (g.measureText(prueba).width > maxW && linea) {
+            g.fillText(linea, x, y); y += lh; linea = p;
+        } else linea = prueba;
+    }
+    if (linea) { g.fillText(linea, x, y); y += lh; }
+    return y;
+}
+
+/* Ficha de UNA fase de la operación estadística: número, nombre,
+   qué se hace y un ejemplo práctico en caja. */
+function _texFase(tile) {
+    const W = 760, H = 540;
+    tile._aspect = W / H;
+    const [cv, g] = _cv(W, H);
+    const f = tile.fase || {};
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    // Cabecera: círculo numerado + nombre.
+    g.fillStyle = '#16336e';
+    g.beginPath(); g.arc(64, 62, 30, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 34px system-ui, sans-serif';
+    g.fillText(String(f.numero || ''), 64, 64);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#16336e';
+    g.font = '700 36px system-ui, sans-serif';
+    g.fillText(String(f.nombre || tile.titulo || 'Fase').slice(0, 24), 112, 76);
+    g.strokeStyle = '#dbe4ee'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(24, 104); g.lineTo(W - 24, 104); g.stroke();
+    // Qué se hace en la fase.
+    g.fillStyle = '#0f172a';
+    g.font = '400 25px system-ui, sans-serif';
+    const y = _wrap(g, f.resumen, 32, 148, W - 64, 34);
+    // Ejemplo práctico en caja.
+    const ejTop = Math.max(y + 30, 258);
+    g.fillStyle = '#eaf1f8';
+    _rr(g, 24, ejTop, W - 48, H - ejTop - 32, 14); g.fill();
+    g.fillStyle = '#0d3a66'; g.font = '700 22px system-ui, sans-serif';
+    g.fillText(f.etiqueta || 'Ejemplo práctico', 44, ejTop + 36);
+    g.fillStyle = '#1e3a5f'; g.font = '400 23px system-ui, sans-serif';
+    _wrap(g, f.ejemplo, 44, ejTop + 70, W - 88, 32);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    return tex;
+}
+
 function _rr(g, x, y, w, h, r) {
     g.beginPath();
     g.moveTo(x + r, y);
@@ -320,6 +370,8 @@ async function _texTile(tile) {
     try {
         if (tile.tipo === 'fases' && tile.fases)
             return _texFases(tile);
+        if (tile.tipo === 'fase' && tile.fase)
+            return _texFase(tile);
         if (tile.tipo === 'diagrama' && tile.svg)
             return await _texImg(tile);
         if (tile.plotly && tile.plotly.data)
@@ -388,11 +440,28 @@ function _panelMesh(tex, w, h, titulo) {
 }
 
 function _layout(n) {
-    // Paneles como vallas sobre la jungla: una sola fila muy amplia,
-    // alternando fila BAJA-cercana y ALTA-lejana por índice, de modo
-    // que en los acercamientos un panel nunca tape a su vecino —
-    // están a distinta altura Y distinta profundidad.
+    // Muro ordenado: dos filas centradas detrás del ave, lectura
+    // izquierda→derecha y de arriba abajo — nada se empalma.
     if (n <= 1) return [{ x: 0, y: 2.3, z: -3.2, ry: 0, w: 3.4, h: 2.0 }];
+    if (n >= 5) {
+        const top = Math.ceil(n / 2), bottom = n - top;
+        const filas = [{ m: top, y: 3.12 }, { m: bottom, y: 1.5 }];
+        const slots = [];
+        for (const f of filas) {
+            const paso = Math.min(2.75, 11.5 / Math.max(f.m, 1));
+            for (let c = 0; c < f.m; c++) {
+                const x = (c - (f.m - 1) / 2) * paso;
+                slots.push({
+                    x, y: f.y,
+                    z: -4.7 - Math.abs(x) * .14,   // curva suave al fondo
+                    ry: -x * .055,                 // leve giro hacia la cámara
+                    w: 2.05, h: 1.45,
+                });
+            }
+        }
+        return slots;
+    }
+    // 2-4 paneles: arco amplio como antes.
     const abertura = Math.min(66, 24 + n * 7);   // semiancho del arco
     const slots = [];
     for (let i = 0; i < n; i++) {
@@ -440,6 +509,7 @@ function _tieneContenido(t) {
     if (!t || typeof t !== 'object' || t.error) return false;
     if (t.tipo === 'diagrama' && t.svg) return true;
     if (t.tipo === 'fases' && t.fases && t.fases.length) return true;
+    if (t.tipo === 'fase' && t.fase) return true;
     const p = t.plotly;
     return !!(p && ((p.data && p.data.length) || p.kpi || p.tabla));
 }
@@ -470,6 +540,8 @@ async function montar(tiles) {
         L.w *= esc; L.h *= esc;
         try {
             const tex = await _texTile(tile);
+            if (tile._aspect)
+                L.h = Math.max(.7, L.w / tile._aspect); // imagen real
             const grp = _panelMesh(tex, L.w, L.h, tile.titulo);
             grp.position.set(L.x, L.y, L.z);
             grp.rotation.y = L.ry;
@@ -491,8 +563,6 @@ async function montar(tiles) {
 }
 
 function limpiar(instantaneo) {
-            if (tile._aspect)
-                L.h = Math.max(.7, L.w / tile._aspect); // imagen real
     S.panels.forEach(grp => {
         S.root.remove(grp);
         grp.traverse(o => {

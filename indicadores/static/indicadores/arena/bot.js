@@ -1,9 +1,9 @@
-/* Bot enemigo: Don Datico con IA local.
+/* Registro de ruido (antes "bot enemigo"): Don Datico con IA local.
  * Estados: 'patrulla' (waypoints) → 'alerta' (vio al jugador, pausa
- * breve antes de disparar) → 'combate' (strafe + fuego) → 'buscar'
- * (última posición conocida) → 'patrulla'.
- * La puntería empeora con distancia, movimiento del jugador y si el
- * jugador corre/agacha ritmo — da tiempo justo de reacción. */
+ * breve) → 'combate' (se acerca para CONTAMINAR con su aura de ruido)
+ * → 'buscar' (última posición conocida) → 'patrulla'.
+ * No dispara: degrada la SEÑAL del jugador por proximidad. El jugador
+ * lo normaliza con el escáner DT-7 (ver normalizar()). */
 import * as THREE from 'three';
 import { Datico } from './datico.js';
 
@@ -32,19 +32,59 @@ export class Bot extends Datico {
         this.perdioT = 0;                 // tiempo sin ver (buscar)
         this.strafe = Math.random() < .5 ? 1 : -1;
         this.strafeT = 0;
-        this.nextShot = 0;
-        this.cargaT = 0;                        // telegrafía de disparo
         this.stuck = 0;
         this.muertoT = 0;
         this.velReal = 0;                       // m/s medidos (alimenta la zancada)
         this.plantadoT = 0;                     // en combate: ventanas sin strafe
         this.scanBase = 0;
+        // Aura de ruido: el registro degrada la SEÑAL por proximidad.
+        // No dispara: te busca para contaminarte el dato.
+        this.ruidoR = this.cfg.ruidoR ?? 6.5;
+        this._pulsoT = 0;
         this.aparecer();
         this.pos.set(o.pos[0], o.pos[1], o.pos[2]);
         this.group.position.copy(this.pos);
         this.yaw = Math.random() * Math.PI * 2;
         this.id = 'bot-' + (_rid++);
         this.marca = null;
+        if (!this.cfg.inofensivo) {
+            // Anillo tenue que delimita el aura: el jugador VE dónde le
+            // degrada la señal y puede alejarse (legibilidad del peligro).
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(this.ruidoR - .12, this.ruidoR, 48),
+                new THREE.MeshBasicMaterial({ color: 0xff8a5c, transparent: true,
+                    opacity: .12, side: THREE.DoubleSide, depthWrite: false }));
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = .06;
+            this.group.add(ring);
+            this._aura = ring;
+            const pulso = ring.clone();
+            pulso.material = ring.material.clone();
+            pulso.visible = false;
+            this.group.add(pulso);
+            this._pulso = pulso;
+        }
+    }
+
+    /* El escáner completó la sincronía: el registro queda NORMALIZADO.
+     * Emite 'depurado' y arranca la disolución en verde (no "muere"). */
+    normalizar() {
+        if (!this.vivo) return;
+        this.vivo = false;
+        this.normalizado = true;
+        this.anim.dead = 0;
+        if (this._aura) this._aura.visible = false;
+        if (this._pulso) this._pulso.visible = false;
+        this.engine.particulas.emit(this.posPecho(new THREE.Vector3()), 0x46d98b, 22, 3.5, .8, 1.6);
+        this.engine.emit('depurado', { b: this, pos: this.pos.clone() });
+    }
+    /* Escaneo de un REGISTRO VÁLIDO: error de normalización. No se
+     * destruye nada — el registro se asusta y huye; la misión lo cuenta. */
+    escaneadoValido() {
+        this.scan = 0;
+        this.estado = 'huir';
+        this.huirT = this.engine.t + 4;
+        this.engine.emit('escaneo_valido', { b: this, pos: this.pos.clone() });
     }
 
     /* ——— Sensores ——— */
@@ -73,9 +113,9 @@ export class Bot extends Datico {
         const pecho = _d.copy(j.pos); pecho.y += 1.2;
         return e.los(ojo, pecho);
     }
-    _oyeDisparo() {
+    _oyeEscaneo() {
         const e = this.engine;
-        if (!e.jugador.vivo || e.t - e.jugador.ultDisparo > .05) return false;
+        if (!e.jugador.vivo || e.t - e.jugador.ultEscaneo > .05) return false;
         return _v.set(e.jugador.pos.x - this.pos.x, 0, e.jugador.pos.z - this.pos.z).length() < this.cfg.oidoDisparo;
     }
 
@@ -97,35 +137,6 @@ export class Bot extends Datico {
             this.pos.x += Math.cos(a) * .6; this.pos.z += Math.sin(a) * .6;
             this.engine.colisionar(this.pos);
             this.wp = null; this.strafe *= -1;
-        }
-    }
-
-    _disparar(jugador, dist, e, t) {
-        this.nextShot = t + this.cfg.cadenciaMin + Math.random() * (this.cfg.cadenciaMax - this.cfg.cadenciaMin);
-        const ojo = this.posOjos(_o);
-        // Apuntar al pecho con algo de lead si el jugador corre
-        const pecho = _d.copy(jugador.pos); pecho.y += 1.15;
-        const lead = jugador.moviendo ? Math.min(.35, dist * .015) : 0;
-        if (jugador.moviendo && this._velJ) { pecho.x += this._velJ.x * lead; pecho.z += this._velJ.z * lead; }
-        pecho.sub(ojo).normalize();
-        // Dispersión que empeora con distancia y movimiento del jugador
-        const sp = this.cfg.precision * (1 + dist / 22) * (jugador.moviendo ? 1.5 : 1) * (jugador.corriendo ? 1.3 : 1);
-        pecho.x += (Math.random() - .5) * sp; pecho.y += (Math.random() - .5) * sp; pecho.z += (Math.random() - .5) * sp;
-        pecho.normalize();
-        const { t: tw } = e.rayMuros(ojo, pecho);
-        const tj = e.rayCapsula(ojo, pecho, jugador.pos, .55, jugador.alto);
-        const fin = ojo.clone().addScaledVector(pecho, Math.min(tw, this.cfg.alcanceDisparo));
-        const boca = this.posBoca(_v);
-        e.trazas.disparo(boca, fin, this.color, .012, .08);
-        e.trazas.flash(boca, this.color, .28);
-        this.dispararFX();
-        e.sfx.botShot(this._pan(e), this._volPan(e));
-        if (tj !== null && tj < tw) {
-            e.daniar(this.cfg.dano, this.pos);
-            e.sfx.hurt();
-            e.particulas.emit(fin, 0xff6a5c, 6, 2, .3, .8);
-        } else if (tw < Infinity) {
-            e.particulas.emit(fin, 0xff9a5c, 5, 1.8, .25, .8);
         }
     }
 
@@ -172,13 +183,10 @@ export class Bot extends Datico {
         // del desplazamiento voluntario (el empujón no cuenta como zancada)
         const px0 = this.pos.x, pz0 = this.pos.z;
 
-        if (!this.vivo) {
-            if (!this._caido && this.anim.dead > .55) { this._caido = true; e.sfx.fall(this._pan(e)); }
-            this.animar(dt, {}); return;
-        }
+        if (!this.vivo) { this.animar(dt, {}); return; }
 
         let ve = this._veJugador();
-        const oye = this._oyeDisparo();
+        const oye = this._oyeEscaneo();
         const dj = _v.set(j.pos.x - this.pos.x, 0, j.pos.z - this.pos.z).length();
 
         // Velocidad horizontal estimada del jugador (para lead y dispersión)
@@ -191,15 +199,13 @@ export class Bot extends Datico {
 
         let moviendo = false, scan = false;
 
-        // Registro válido (procesamiento): jamás entra en combate ni
-        // dispara. Si lo dañan o el jugador se le acerca, huye con zigzag.
+        // Registro válido (procesamiento): jamás combate ni contamina.
+        // Si lo escanean o el jugador se le acerca, huye con zigzag.
         if (this.cfg.inofensivo) {
             ve = false;
-            if (this._hpAnt === undefined) this._hpAnt = this.hp;
-            if (this.hp < this._hpAnt || dj < 3) {
-                this.estado = 'huir'; this.huirT = t + (this.hp < this._hpAnt ? 4 : 2.5);
+            if (this.scan > 0 || dj < 3) {
+                this.estado = 'huir'; this.huirT = t + (this.scan > 0 ? 4 : 2.5);
             }
-            this._hpAnt = this.hp;
             if (this.estado === 'huir' && t < this.huirT) {
                 const dx = this.pos.x - j.pos.x, dz = this.pos.z - j.pos.z, l = Math.hypot(dx, dz) || 1;
                 const zig = Math.sin(t * 3.2) * .55;
@@ -246,8 +252,8 @@ export class Bot extends Datico {
                 } else this.perdioT = 0;
                 this.mirarHacia(j.pos.x, j.pos.z);
                 // Strafe perpendicular + ajuste de distancia. Cada cierto
-                // tiempo se planta a disparar (ventana sin strafe) para que
-                // el movimiento no sea un péndulo constante.
+                // tiempo se planta (ventana sin strafe) para que el
+                // movimiento no sea un péndulo constante.
                 const dx = j.pos.x - this.pos.x, dz = j.pos.z - this.pos.z;
                 const l = Math.hypot(dx, dz) || 1;
                 if (t > this.strafeT) {
@@ -260,24 +266,26 @@ export class Bot extends Datico {
                 }
                 this.plantadoT = Math.max(0, this.plantadoT - dt);
                 const sf = this.plantadoT > 0 ? 0 : this.strafe;
-                const hacia = dj > 15 ? .35 : dj < 6 ? -.45 : 0;
+                // Se acerca hasta que su aura alcanza al jugador: el
+                // peligro es la proximidad del ruido, no un proyectil.
+                const hacia = dj > this.ruidoR * .75 ? .5 : dj < 2.5 ? -.4 : 0;
                 const mvx = (-dz / l) * sf + dx / l * hacia;
                 const mvz = (dx / l) * sf + dz / l * hacia;
                 if (Math.hypot(mvx, mvz) > .05) {
                     this._avanzar(mvx, mvz, dt, this.cfg.vel * .75);
                     moviendo = true;
                 }
-                // Telegrafía: el orbe carga ~.32 s antes del disparo;
-                // si el jugador rompe la línea de visión, se disipa.
-                if (ve && t >= this.nextShot && this.cargaT <= 0) {
-                    this.cargaT = .32;
-                    e.sfx.charge(this._pan(e), this._volPan(e));
-                }
-                if (this.cargaT > 0) {
-                    this.cargaT -= dt;
-                    if (!ve) { this.cargaT = 0; this.cargando(0); this.nextShot = t + .4; }
-                    else if (this.cargaT <= 0) this._disparar(j, dj, e, t);
-                    else this.cargando(1 - this.cargaT / .32);
+                // Aura de ruido: dentro del radio y con línea de vista,
+                // degrada la señal del jugador. Sin disparos.
+                if (dj < this.ruidoR && ve) {
+                    e.contaminar(this.cfg.dano * .35 * dt, this.pos);
+                    this._pulsoT -= dt;
+                    if (this._pulsoT <= 0) {
+                        this._pulsoT = 1.4;
+                        e.sfx.ruidoPulse(this._pan(e), this._volPan(e));
+                        this._pulsoT0 = t;
+                        if (this._pulso) this._pulso.visible = true;
+                    }
                 }
                 break;
             }
@@ -313,14 +321,23 @@ export class Bot extends Datico {
             }
         }
 
+        // Pulso visual del aura: anillo que se expande y se apaga
+        if (this._pulso && this._pulso.visible) {
+            const u = (t - (this._pulsoT0 || 0)) / 1.4;
+            if (u >= 1) this._pulso.visible = false;
+            else {
+                this._pulso.scale.setScalar(.15 + u * 1.1);
+                this._pulso.material.opacity = .3 * (1 - u);
+            }
+        }
+
         this.aplicarYaw(dt);
         this._medirVelocidad(dt, px0, pz0);
 
-        const combate = this.estado === 'combate' || this.estado === 'alerta';
         this.animar(dt, {
             moviendo: moviendo && this.velReal > .15,
             corriendo: this.estado === 'buscar',
-            aire: false, aim: combate, pitch: 0,
+            aire: false, aim: false, pitch: 0,
             vel: this.velReal, dirF: this._dirF, dirR: this._dirR, scan,
         });
     }

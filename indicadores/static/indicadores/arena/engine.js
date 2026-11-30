@@ -1,17 +1,23 @@
 /* Don Datico — Misiones · motor single-player
- * Render, input, controlador de jugador, colisiones AABB, hitscan,
- * partículas/trazas y audio sintetizado. Sin red: todo corre local. */
+ * Render, input, controlador de jugador, colisiones AABB, rayo de escaneo,
+ * partículas y audio sintetizado. Sin red: todo corre local.
+ *
+ * NO es un shooter: el DT-7 es un ESCÁNER. Mantener clic proyecta un rayo
+ * de sincronía que NORMALIZA registros corruptos (no los "mata"). Los
+ * registros no disparan: emiten un AURA DE RUIDO que degrada la SEÑAL del
+ * jugador por proximidad. El escáner usa CARGA autorrecargable, no munición. */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Arma } from './arma.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
 
 export const WALK = 6.2, SPRINT = 9.8, CROUCH = 3.2, ADS = 3.9, JUMP_V = 8.3, GRAV = -22, EYE = 1.62, EYE_C = 1.08;
 export const RADIUS = 0.45, ALTO = 1.8, ALTO_C = 1.25, STEP = 0.4;
 const ACC_SUELO = 70, FRICCION = 11, ACC_AIRE = 14, COYOTE = .11, BUFFER_SALTO = .13;
-export const DANO_CUERPO = 26, MULT_CABEZA = 2.4;
+export const ALCANCE_ESCANER = 30;      // metros del rayo de sincronía
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 
@@ -133,22 +139,20 @@ export class Audio {
     get sfx() {
         const b = this.beep.bind(this), n = this.noise.bind(this);
         return {
-            shoot:   () => {
-                b(160, 42, .14, 'sine', .42); n(.1, .24, 0, 900, 0, true);
-                b(1700, 260, .07, 'square', .045); n(.025, .06, .015, 4200);
-            },
-            botShot: (pan = 0, vol = 1) => {
-                b(520, 90, .14, 'square', .06 * vol, 0, pan); n(.08, .1 * vol, 0, 700, pan, true, 3000);
-            },
-            charge:  (pan = 0, vol = 1) => b(320, 980, .26, 'sine', .05 * vol, 0, pan),
-            hit:     () => { n(.02, .14, 0, 3000); b(1250, 1250, .035, 'square', .07); },
-            head:    () => { b(1900, 1900, .07, 'triangle', .16); b(2850, 2850, .1, 'sine', .12, .04); n(.02, .12, 0, 3000); },
-            kill:    () => { [523, 659, 784].forEach((f, i) => b(f, f, .12, 'square', .1, i * .08)); },
-            hurt:    () => { b(220, 90, .2, 'sawtooth', .2); b(80, 40, .2, 'sine', .3); },
-            reloadOut: () => { n(.03, .12, 0, 3000); b(900, 600, .05, 'square', .04, .02); },
-            reloadIn:  () => { n(.025, .14, 0, 2500); n(.02, .12, .07, 3500); b(500, 950, .12, 'sine', .07, .05); },
-            rack:    () => { n(.04, .14, 0, 2200); n(.03, .12, .06, 3000); },
-            dry:     () => b(2200, 2000, .025, 'square', .06),
+            // Escáner: inicio del rayo de sincronía (suave, electrónico)
+            scan:    () => { b(620, 980, .18, 'sine', .10); b(1240, 1560, .12, 'sine', .04, .02); },
+            // Tic breve mientras se escanea (retroalimentación, no estridente)
+            scanTick:() => b(1500 + Math.random() * 500, 1500, .03, 'sine', .035),
+            // Registro normalizado: arpegio luminoso de confirmación
+            depurado:() => { [660, 880, 1320].forEach((f, i) => b(f, f, .14, 'sine', .13, i * .07)); },
+            // Pulso del aura de ruido (estática grave, posicional)
+            ruidoPulse:(pan = 0, vol = 1) => { n(.22, .10 * vol, 0, 300, pan, false, 900); b(90, 60, .22, 'sine', .06 * vol, 0, pan); },
+            // Degradación de señal (crepitación suave, no "impacto de bala")
+            hurt:    () => { n(.12, .12, 0, 1800, 0, false, 2500); b(320, 240, .1, 'sine', .05); },
+            // Recalibrar el escáner (purga de carga)
+            vent:    () => { n(.18, .12, 0, 1400, 0, false, 700); b(500, 240, .18, 'sine', .07, .02); },
+            recalOk: () => { [740, 990].forEach((f, i) => b(f, f, .1, 'sine', .09, i * .08)); },
+            dry:     () => b(900, 700, .05, 'sine', .05),
             beat:    () => { b(70, 48, .12, 'sine', .32); b(64, 44, .12, 'sine', .25, .18); },
             fall:    (pan = 0) => { n(.14, .12, 0, 150, pan, false, 900); b(90, 40, .16, 'triangle', .12, 0, pan); },
             spawn:   (pan = 0) => { b(200, 1200, .35, 'sine', .06, 0, pan); n(.3, .04, 0, 2000, pan); },
@@ -165,7 +169,6 @@ export class Audio {
             lose:    () => { [400, 350, 300, 200].forEach((f, i) => b(f, f * .9, .3, 'sawtooth', .14, i * .25)); },
             tick:    () => b(1000, 1000, .04, 'square', .06),
             alert:   () => { b(700, 900, .08, 'square', .08); b(700, 900, .08, 'square', .08, .12); },
-            ricochet:() => { b(2400 + Math.random() * 800, 600, .09, 'sine', .05); },
         };
     }
 }
@@ -231,107 +234,48 @@ class Particulas {
     }
 }
 
-/* ---------- Trazas de disparo (pool) ---------- */
-class Trazas {
+/* ---------- Haz de escaneo (rayo continuo de sincronía) ----------
+ * Un cilindro aditivo suave del escáner al objetivo + un resplandor en el
+ * punto de contacto. No es una bala: permanece mientras se escanea. */
+class Haz {
     constructor(scene) {
-        this.scene = scene; this.pool = []; this.vivas = [];
-        this.geo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
-        this.flashTex = (() => {
-            const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-            const g = cv.getContext('2d');
-            const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-            gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,240,180,.9)');
-            gr.addColorStop(1, 'rgba(255,200,80,0)');
-            g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-            return new THREE.CanvasTexture(cv);
-        })();
-    }
-    _get(color) {
-        let t = this.pool.pop();
-        if (!t) {
-            t = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({
-                transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending }));
-            t.frustumCulled = false;
-        }
-        t.material.color.set(color);
-        return t;
-    }
-    disparo(a, b, color, grosor = .014, vida = .09) {
-        const dir = _v.subVectors(b, a), len = dir.length();
-        if (len < .01) return;
-        const t = this._get(color);
-        t.scale.set(grosor, len, grosor);
-        t.position.copy(a).addScaledVector(dir, .5);
-        t.quaternion.setFromUnitVectors(_v2.set(0, 1, 0), dir.normalize());
-        t.userData.life = t.userData.life0 = vida;
-        this.scene.add(t); this.vivas.push(t);
-    }
-    flash(pos, color, size = .5) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flashTex, color,
-            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-        sp.scale.setScalar(size * (.8 + Math.random() * .5));
-        sp.position.copy(pos);
-        sp.userData.life = sp.userData.life0 = .06;
-        sp.userData.sprite = true;
-        this.scene.add(sp); this.vivas.push(sp);
-    }
-    tick(dt) {
-        for (let i = this.vivas.length - 1; i >= 0; i--) {
-            const t = this.vivas[i];
-            t.userData.life -= dt;
-            t.material.opacity = Math.max(0, t.userData.life / t.userData.life0) * .9;
-            if (t.userData.life <= 0) {
-                this.scene.remove(t); this.vivas.splice(i, 1);
-                if (t.userData.sprite) t.material.dispose(); else this.pool.push(t);
-            }
-        }
-    }
-}
-
-/* ---------- Marcas de impacto en superficies (pool) ---------- */
-class Marcas {
-    constructor(scene, max = 60) {
+        this.scene = scene;
+        this.geo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true);
+        this.mat = new THREE.MeshBasicMaterial({ color: 0x7cd8ff, transparent: true,
+            opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending });
+        this.mesh = new THREE.Mesh(this.geo, this.mat);
+        this.mesh.frustumCulled = false; this.mesh.visible = false;
+        scene.add(this.mesh);
         const cv = document.createElement('canvas'); cv.width = cv.height = 64;
         const g = cv.getContext('2d');
-        const gr = g.createRadialGradient(32, 32, 1, 32, 32, 30);
-        gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.18, 'rgba(160,255,210,.95)');
-        gr.addColorStop(.35, 'rgba(10,20,25,.9)'); gr.addColorStop(1, 'rgba(10,20,25,0)');
+        const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+        gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(150,230,255,.8)');
+        gr.addColorStop(1, 'rgba(80,180,255,0)');
         g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-        const tex = new THREE.CanvasTexture(cv);
-        this.geo = new THREE.PlaneGeometry(.2, .2);
-        this.lista = [];
-        for (let i = 0; i < max; i++) {
-            const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true,
-                depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-            m.visible = false; m.userData.vida = 0; scene.add(m); this.lista.push(m);
-        }
-        this.i = 0;
+        this.glow = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: new THREE.CanvasTexture(cv), color: 0x7cd8ff,
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        this.glow.visible = false; this.glow.scale.setScalar(.7);
+        scene.add(this.glow);
+        this.activo = false;
     }
-    poner(p, normal) {
-        const m = this.lista[this.i = (this.i + 1) % this.lista.length];
-        m.position.copy(p).addScaledVector(normal, .012);
-        m.lookAt(_v.copy(m.position).add(normal));
-        m.rotation.z = Math.random() * 6.28;
-        m.scale.setScalar(.7 + Math.random() * .5);
-        m.visible = true; m.userData.vida = 9; m.material.opacity = 1;
+    mostrar(a, b, color = 0x7cd8ff) {
+        const dir = _v.subVectors(b, a), len = dir.length();
+        if (len < .05) { this.ocultar(); return; }
+        this.mesh.visible = this.glow.visible = true;
+        this.mesh.material.color.set(color); this.glow.material.color.set(color);
+        this.mesh.scale.set(.012, len, .012);
+        this.mesh.position.copy(a).addScaledVector(dir, .5);
+        this.mesh.quaternion.setFromUnitVectors(_v2.set(0, 1, 0), dir.normalize());
+        this.glow.position.copy(b);
+        this.activo = true;
     }
+    ocultar() { this.mesh.visible = this.glow.visible = false; this.activo = false; }
     tick(dt) {
-        for (const m of this.lista) {
-            if (!m.visible) continue;
-            m.userData.vida -= dt;
-            if (m.userData.vida < 2) m.material.opacity = Math.max(0, m.userData.vida / 2);
-            if (m.userData.vida <= 0) m.visible = false;
-        }
+        if (!this.activo) return;
+        // Pulso sutil del resplandor: el haz "respira" mientras sincroniza
+        this.glow.material.opacity = .75 + Math.sin(performance.now() * .012) * .2;
     }
-    ocultar() { for (const m of this.lista) m.visible = false; }
-}
-
-/* Normal de la cara de una AABB tocada en el punto p */
-function normalCaja(b, p, out) {
-    const d = [[p.x - b.min.x, -1, 0, 0], [b.max.x - p.x, 1, 0, 0], [p.y - b.min.y, 0, -1, 0],
-        [b.max.y - p.y, 0, 1, 0], [p.z - b.min.z, 0, 0, -1], [b.max.z - p.z, 0, 0, 1]];
-    let m = d[0]; for (const x of d) if (x[0] < m[0]) m = x;
-    return out.set(m[1], m[2], m[3]);
 }
 
 /* ---------- Motor ---------- */
@@ -345,23 +289,43 @@ export class Engine extends Emitter {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.1;
+        this.renderer.xr.enabled = true;
+        this.renderer.xr.setReferenceSpaceType('local-floor');
         container.appendChild(this.renderer.domElement);
         this.dom = this.renderer.domElement;
+        // "Enter VR": auto-deshabilitado cuando no hay WebXR.
+        if (navigator.xr && navigator.xr.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        if (ok) document.body.appendChild(VRButton.createButton(this.renderer));
+      });
+    }
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, .05, 400);
         this.camera.rotation.order = 'YXZ';
-        this.scene.add(this.camera);
+        // Rig VR: en sesión el HMD posee la pose local de la cámara;
+        // la locomoción (pos + yaw del jugador) se escribe en el rig.
+        this.camRig = new THREE.Group();
+        this.camRig.add(this.camera);
+        this.scene.add(this.camRig);
         this.clock = new THREE.Clock();
         this.audio = new Audio();
         this.sfx = this.audio.sfx;
         this.ajustes = { sens: 1, fov: 75, vol: .8, calidad: 'alta' };
 
         this.keys = {};
+        this._phys = {};               // teclas reales del teclado
+        this._virt = {};               // teclas virtuales (touch/gamepad)
+        this.modoVirtual = null;       // 'touch' | 'gamepad' → lock virtual
+        this._padPrev = [];            // botones previos del gamepad
         this.mouseDown = false; this.mouseDer = false;
         this.mouseDX = 0; this.mouseDY = 0;
-        this.trauma = 0; this.spread = 0; this.recoil = { p: 0, y: 0 };
-        this.stats = { disparos: 0, aciertos: 0, cabezas: 0, bajas: 0, danioRecibido: 0 };
+        this.trauma = 0;
+        // Escáner: carga autorrecargable + progreso de sincronía por registro
+        this.carga = 1; this.recal = 0;
+        this.scan = { bot: null, prog: 0 };
+        this._tickScan = 0; this._ultFeed = -9;
+        this.stats = { depurados: 0, tOn: 0, tTotal: 0, danioRecibido: 0 };
         this.boxes = [];
         this.bounds = { minX: -22, maxX: 22, minZ: -22, maxZ: 22 };
         this.ents = [];          // objetos con tick(dt)
@@ -374,13 +338,12 @@ export class Engine extends Emitter {
         this.jugador = {
             pos: new THREE.Vector3(), vy: 0, yaw: 0, pitch: 0, grounded: true,
             hp: 100, hpMax: 100, vivo: true, ultDanio: -99, corriendo: false, moviendo: false,
-            fovBase: 75, bob: 0, retro: 0, kickPitch: 0, ultDisparo: -99, cadencia: .12,
+            fovBase: 75, bob: 0, retro: 0, ultEscaneo: -99,
             vel: new THREE.Vector3(), agachado: false, alto: ALTO, ojo: EYE, coyote: 0, bufSalto: 0,
             ultSuelo: 0, aim: false,
         };
         this.particulas = new Particulas(this.scene);
-        this.trazas = new Trazas(this.scene);
-        this.marcas = new Marcas(this.scene);
+        this.haz = new Haz(this.scene);
         this.vm = new Arma(this.renderer);
         this.vm.sfx = this.sfx;
         this._post();
@@ -419,19 +382,19 @@ export class Engine extends Emitter {
         addEventListener('keydown', e => {
             if (e.code === 'Tab' || (e.code === 'KeyF' && this.locked)) e.preventDefault();
             if (!e.repeat && this.activo && this.locked && this.jugador.vivo) {
-                if (e.code === 'KeyR' && this.vm.recargar()) this.emit('recarga');
+                if (e.code === 'KeyR' && this.recalibrar()) this.emit('recarga');
                 if (e.code === 'KeyF') this.vm.inspeccionar();
             }
-            this.keys[e.code] = true;
-            this.emit('key', e.code, true);
+            this._phys[e.code] = true;
+            this._syncKey(e.code);
         });
-        addEventListener('keyup', e => { this.keys[e.code] = false; this.emit('key', e.code, false); });
+        addEventListener('keyup', e => { this._phys[e.code] = false; this._syncKey(e.code); });
         addEventListener('contextmenu', e => { if (this.locked) e.preventDefault(); });
         addEventListener('mousedown', e => {
             if (document.pointerLockElement !== this.dom) return;
             if (e.button === 0) {
                 this.mouseDown = true;
-                if (this.vm.mag <= 0 && this.activo) { this.sfx.dry(); if (this.vm.recargar()) this.emit('recarga'); }
+                if (this.activo && this.jugador.vivo) this.sfx.scan();
             }
             if (e.button === 2) this.mouseDer = true;
         });
@@ -447,7 +410,7 @@ export class Engine extends Emitter {
         document.addEventListener('pointerlockchange', () => {
             const lock = document.pointerLockElement === this.dom;
             this.emit('lock', lock);
-            if (!lock) { this.mouseDown = false; this.mouseDer = false; for (const k in this.keys) this.keys[k] = false; }
+            if (!lock) { this.mouseDown = false; this.mouseDer = false; this._soltarTeclas(); }
         });
         addEventListener('resize', () => {
             this.camera.aspect = innerWidth / innerHeight;
@@ -456,11 +419,264 @@ export class Engine extends Emitter {
             this.composer.setSize(innerWidth, innerHeight);
             this.vm.resize(innerWidth / innerHeight);
         });
-        addEventListener('blur', () => { for (const k in this.keys) this.keys[k] = false; this.mouseDown = false; this.mouseDer = false; });
+        addEventListener('blur', () => { this._soltarTeclas(); this.mouseDown = false; this.mouseDer = false; });
+        this._inputTouch();
+        this._xrSession();
     }
+
+    /* Sesión XR: modo 'xr' = lock virtual con prioridad sobre touch/
+       gamepad plano; los inputSources se leen cada frame en _pollXR. */
+    _xrSession() {
+        this.renderer.xr.addEventListener('sessionstart', () => {
+            this.modoVirtual = 'xr';
+            if (this.activo) this.emit('lock', true);
+            this.emit('xr', true);
+        });
+        this.renderer.xr.addEventListener('sessionend', () => {
+            if (this.modoVirtual === 'xr') this.modoVirtual = null;
+            this.emit('lock', false);
+            this.emit('xr', false);
+            this.camRig.position.set(0, 0, 0);
+            this.camRig.rotation.set(0, 0, 0);
+        });
+    }
+
+    /* Tecla efectiva = física || virtual. Emite solo en transición. */
+    _syncKey(code) {
+        const v = !!this._phys[code] || !!this._virt[code];
+        if (this.keys[code] !== v) { this.keys[code] = v; this.emit('key', code, v); }
+    }
+    _soltarTeclas() {
+        for (const k in this._phys) this._phys[k] = false;
+        for (const k in this._virt) this._virt[k] = false;
+        for (const k in this.keys) this.keys[k] = false;
+    }
+    /* Tecla virtual (touch/gamepad): replica las acciones del keydown
+       físico (recarga, inspección) y sincroniza el estado combinado. */
+    _teclaVirtual(code, abajo) {
+        if (this._virt[code] === abajo) return;
+        this._virt[code] = abajo;
+        if (abajo && this.activo && this.locked && this.jugador.vivo) {
+            if (code === 'KeyR' && this.recalibrar()) this.emit('recarga');
+            if (code === 'KeyF') this.vm.inspeccionar();
+        }
+        this._syncKey(code);
+    }
+
     lock() { try { this.dom.requestPointerLock?.()?.catch?.(() => {}); } catch (x) {} }
     unlock() { document.exitPointerLock?.(); }
-    get locked() { return document.pointerLockElement === this.dom; }
+    get locked() { return document.pointerLockElement === this.dom || !!this.modoVirtual; }
+
+    /* ----- Input táctil: joystick izq (mover) + arrastre der (mirar)
+       + botones de acción. Solo en dispositivos táctiles. ----- */
+    _inputTouch() {
+        if (!(navigator.maxTouchPoints > 0)) return;
+        const css = document.createElement('style');
+        css.textContent = `
+            .atk-zone { position:fixed; bottom:0; z-index:6; pointer-events:auto;
+                touch-action:none; -webkit-user-select:none; user-select:none; }
+            .atk-stick { position:absolute; width:6.4rem; height:6.4rem;
+                border-radius:50%; border:2px solid rgba(255,255,255,.25);
+                background:rgba(15,23,42,.25); display:none; }
+            .atk-nob { position:absolute; width:2.6rem; height:2.6rem;
+                border-radius:50%; background:rgba(255,255,255,.5);
+                left:50%; top:50%; transform:translate(-50%,-50%); }
+            .atk-btn { position:fixed; z-index:7; width:3.4rem; height:3.4rem;
+                border-radius:50%; border:2px solid rgba(255,255,255,.3);
+                background:rgba(15,23,42,.45); color:#e2e8f0; font:700 .62rem/1
+                system-ui; pointer-events:auto; touch-action:none;
+                -webkit-user-select:none; user-select:none; }
+            .atk-btn.on { background:rgba(37,99,235,.65); border-color:#93c5fd; }`;
+        document.head.appendChild(css);
+
+        const zonaMove = document.createElement('div');
+        zonaMove.className = 'atk-zone';
+        zonaMove.style.cssText += ';left:0;width:45%;height:65%';
+        const zonaLook = document.createElement('div');
+        zonaLook.className = 'atk-zone';
+        zonaLook.style.cssText += ';right:0;width:55%;height:65%';
+        const stick = document.createElement('div');
+        stick.className = 'atk-stick';
+        const nob = document.createElement('div');
+        nob.className = 'atk-nob';
+        stick.appendChild(nob);
+        document.body.append(zonaMove, zonaLook, stick);
+
+        const mkBtn = (label, bottom, right, code, tipo) => {
+            const b = document.createElement('button');
+            b.className = 'atk-btn';
+            b.textContent = label;
+            b.style.bottom = bottom; b.style.right = right;
+            b.addEventListener('pointerdown', e => {
+                e.preventDefault(); e.stopPropagation();
+                b.setPointerCapture(e.pointerId);
+                b.classList.add('on');
+                this._activarTouch();
+                if (tipo === 'fuego') { this.mouseDown = true; if (this.activo && this.jugador.vivo) this.sfx.scan(); }
+                else if (tipo === 'aim') this.mouseDer = true;
+                else this._teclaVirtual(code, true);
+            });
+            const up = e => {
+                e.preventDefault();
+                b.classList.remove('on');
+                if (tipo === 'fuego') this.mouseDown = false;
+                else if (tipo === 'aim') this.mouseDer = false;
+                else this._teclaVirtual(code, false);
+            };
+            b.addEventListener('pointerup', up);
+            b.addEventListener('pointercancel', up);
+            document.body.appendChild(b);
+        };
+        mkBtn('FUEGO', '5.5rem', '.8rem', null, 'fuego');
+        mkBtn('AIM', '10rem', '.8rem', null, 'aim');
+        mkBtn('SALTO', '5.5rem', '5rem', 'Space');
+        mkBtn('RECARGA', '10rem', '5rem', 'KeyR');
+        mkBtn('AGACHAR', '14.5rem', '5rem', 'KeyC');
+
+        // Joystick izquierdo: origen dinámico donde cae el dedo
+        let idMove = null, ox = 0, oy = 0;
+        const DIR = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft'];
+        zonaMove.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            this._activarTouch();
+            idMove = e.pointerId; ox = e.clientX; oy = e.clientY;
+            zonaMove.setPointerCapture(idMove);
+            stick.style.display = 'block';
+            stick.style.left = (ox - 51) + 'px';
+            stick.style.top = (oy - 51) + 'px';
+        });
+        zonaMove.addEventListener('pointermove', e => {
+            if (e.pointerId !== idMove) return;
+            const dx = e.clientX - ox, dy = e.clientY - oy;
+            const mag = Math.min(1, Math.hypot(dx, dy) / 48);
+            const nx = dx / 48, ny = dy / 48;
+            nob.style.transform = `translate(calc(-50% + ${Math.max(-38, Math.min(38, dx))}px), calc(-50% + ${Math.max(-38, Math.min(38, dy))}px))`;
+            this._teclaVirtual('KeyW', ny < -.28);
+            this._teclaVirtual('KeyS', ny > .28);
+            this._teclaVirtual('KeyA', nx < -.28);
+            this._teclaVirtual('KeyD', nx > .28);
+            this._teclaVirtual('ShiftLeft', mag > .92 && ny < -.4);  // sprint empujando al fondo
+        });
+        const sueltaMove = e => {
+            if (e.pointerId !== idMove) return;
+            idMove = null; stick.style.display = 'none';
+            DIR.forEach(c => this._teclaVirtual(c, false));
+        };
+        zonaMove.addEventListener('pointerup', sueltaMove);
+        zonaMove.addEventListener('pointercancel', sueltaMove);
+
+        // Mirar: arrastre en la mitad derecha (multi-touch: puntero aparte)
+        let idLook = null, lx = 0, ly = 0;
+        zonaLook.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            this._activarTouch();
+            idLook = e.pointerId; lx = e.clientX; ly = e.clientY;
+            zonaLook.setPointerCapture(idLook);
+        });
+        zonaLook.addEventListener('pointermove', e => {
+            if (e.pointerId !== idLook) return;
+            const j = this.jugador;
+            const s = .0042 * this.ajustes.sens * (this.vm.aim > .5 ? .62 : 1);
+            j.yaw -= (e.clientX - lx) * s;
+            j.pitch = THREE.MathUtils.clamp(j.pitch - (e.clientY - ly) * s, -1.45, 1.45);
+            lx = e.clientX; ly = e.clientY;
+        });
+        const sueltaLook = e => { if (e.pointerId === idLook) idLook = null; };
+        zonaLook.addEventListener('pointerup', sueltaLook);
+        zonaLook.addEventListener('pointercancel', sueltaLook);
+    }
+
+    _activarTouch() {
+        if (this.modoVirtual === 'touch') return;
+        this.modoVirtual = 'touch';
+        if (this.activo) this.emit('lock', true);  // juega sin pointer lock
+    }
+
+    /* ----- Gamepad (mandos BT / gafas con mandos): sticks + botones.
+       Poll cada frame dentro del loop principal. ----- */
+    _pollGamepad(dt) {
+        if (this.modoVirtual === 'xr') return;  // XR tiene prioridad
+        const gp = navigator.getGamepads &&
+            [...navigator.getGamepads()].find(g => g && g.connected);
+        if (!gp) {
+            if (this.modoVirtual === 'gamepad') {
+                this.modoVirtual = null; this.emit('lock', false);
+            }
+            return;
+        }
+        const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+        const dz = v => Math.abs(v) < .17 ? 0 : v;
+        const mx = dz(gp.axes[0] || 0), my = dz(gp.axes[1] || 0);
+        const hay = b(0) || b(6) || b(7) || mx || my;
+        if (hay && this.modoVirtual !== 'touch' && this.activo) {
+            if (this.modoVirtual !== 'gamepad') {
+                this.modoVirtual = 'gamepad';
+                this.emit('lock', true);  // el mando juega sin pointer lock
+            }
+        }
+        if (this.modoVirtual !== 'gamepad') return;
+        const j = this.jugador;
+        // Stick derecho → mirar
+        const s = 2.4 * this.ajustes.sens * (this.vm.aim > .5 ? .62 : 1);
+        j.yaw -= dz(gp.axes[2] || 0) * s * dt;
+        j.pitch = THREE.MathUtils.clamp(
+            j.pitch + dz(gp.axes[3] || 0) * s * dt, -1.45, 1.45);
+        // Stick izquierdo → mover
+        this._teclaVirtual('KeyW', my < -.3);
+        this._teclaVirtual('KeyS', my > .3);
+        this._teclaVirtual('KeyA', mx < -.3);
+        this._teclaVirtual('KeyD', mx > .3);
+        this._teclaVirtual('ShiftLeft', b(10) || (my < -.85 && Math.hypot(mx, my) > .9));
+        // Botones estándar del mapping
+        this._teclaVirtual('Space', b(0));           // A: saltar
+        this._teclaVirtual('KeyC', b(1));            // B: agacharse
+        this._teclaVirtual('KeyR', b(2));            // X: recargar
+        this._teclaVirtual('KeyF', b(3));            // Y: inspeccionar
+        const aim = b(6), fuego = b(7);              // LT / RT
+        if (aim !== this.mouseDer) this.mouseDer = aim;
+        if (fuego !== this.mouseDown) {
+            this.mouseDown = fuego;
+            if (fuego && this.activo && j.vivo) this.sfx.scan();
+        }
+    }
+
+    /* Mandos XR (Quest/Pico): stick izq mueve, stick der snap-turn,
+       gatillo escáner, squeeze aim, A/B salto/agacharse, X recarga. */
+    _pollXR(dt) {
+        const session = this.renderer.xr.getSession?.();
+        if (!session || !this.renderer.xr.isPresenting) return;
+        const dz = v => Math.abs(v) < .17 ? 0 : v;
+        for (const src of session.inputSources) {
+            const gp = src.gamepad;
+            if (!gp) continue;
+            const ax = i => gp.axes[i] || 0;
+            const bx = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+            // Thumbstick estándar XR en axes[2],[3] (fallback [0],[1])
+            const sx = dz(ax(2) || ax(0)), sy = dz(ax(3) || ax(1));
+            if (src.handedness === 'left') {
+                this._teclaVirtual('KeyW', sy < -.3);
+                this._teclaVirtual('KeyS', sy > .3);
+                this._teclaVirtual('KeyA', sx < -.3);
+                this._teclaVirtual('KeyD', sx > .3);
+                this._teclaVirtual('ShiftLeft', bx(3));
+                this._teclaVirtual('KeyR', bx(4));        // X: recargar
+            } else if (src.handedness === 'right') {
+                // Snap turn 30° con borde (confort, sin giro continuo)
+                if (Math.abs(sx) > .6 && this._snapListo !== false) {
+                    this.jugador.yaw -= Math.sign(sx) * (Math.PI / 6);
+                    this._snapListo = false;
+                } else if (Math.abs(sx) < .45) this._snapListo = true;
+                const fuego = bx(0), aim = bx(1);
+                if (fuego !== this.mouseDown) {
+                    this.mouseDown = fuego;
+                    if (fuego && this.activo && this.jugador.vivo) this.sfx.scan();
+                }
+                if (aim !== this.mouseDer) this.mouseDer = aim;
+                this._teclaVirtual('Space', bx(4));       // A: saltar
+                this._teclaVirtual('KeyC', bx(5));        // B: agacharse
+            }
+        }
+    }
 
     /* ----- Mapa: colisiones y limpieza ----- */
     limpiar() {
@@ -478,13 +694,15 @@ export class Engine extends Emitter {
         // entre clones — NO disponer); retirarlos de la escena.
         for (const b of this.bots) this.scene.remove(b.group);
         this.cuerpos = []; this.boxes = []; this.ents = []; this.bots = [];
-        // Listeners de misión (pickup/antena/acierto) se re-registran en cada
+        // Listeners de misión (pickup/antena/depurado) se re-registran en cada
         // intento — hay que limpiarlos o se acumulan y duplican conteos.
-        // main.js re-registra su handler de 'acierto' en iniciarMision().
-        this.off('pickup'); this.off('antena'); this.off('acierto');
+        // main.js re-registra su handler de 'depurado' en iniciarMision().
+        this.off('pickup'); this.off('antena'); this.off('depurado'); this.off('escaneo_valido');
         this.scene.fog = null;
         this.mapa = null;
-        this.marcas.ocultar();
+        this.haz.ocultar();
+        this.scan = { bot: null, prog: 0 };
+        this.carga = 1; this.recal = 0;
     }
     add(obj) { this.scene.add(obj); this.cuerpos.push(obj); return obj; }
     /* Caja sólida: mesh opcional + AABB de colisión */
@@ -575,8 +793,10 @@ export class Engine extends Emitter {
         const j = this.jugador;
         j.pos.set(pos[0], pos[1], pos[2]); j.vy = 0; j.yaw = yaw; j.pitch = 0; j.vel.set(0, 0, 0);
         j.hp = j.hpMax; j.vivo = true; j.grounded = true; j.ultDanio = -99;
-        j.agachado = false; j.alto = ALTO; j.ojo = EYE; j.kickPitch = 0; j.ultDisparo = -99;
-        this.recoil.p = this.recoil.y = 0; this.trauma = 0; this.bloomFuego = 0;
+        j.agachado = false; j.alto = ALTO; j.ojo = EYE; j.ultEscaneo = -99;
+        this.trauma = 0;
+        this.carga = 1; this.recal = 0;
+        this.scan = { bot: null, prog: 0 };
         this.camera.fov = j.fovBase; this.vm.sacar();
     }
     daniar(n, desde = null) {
@@ -586,8 +806,23 @@ export class Engine extends Emitter {
         j.ultDanio = this.t;
         this.stats.danioRecibido += n;
         this.sacudir(.2 + n * .012);
-        j.kickPitch += .02;
         this.emit('danio', n, desde, j.hp);
+        if (j.hp <= 0) { j.vivo = false; this.emit('muerte'); }
+    }
+    /* Degradación continua por AURA DE RUIDO: sin sacudida ni golpe de
+     * cámara — la señal se va apagando. La regen de `daniar` se pausa
+     * igual (ultDanio). El aviso al HUD se estrangula a ~2/s. */
+    contaminar(n, desde = null) {
+        const j = this.jugador;
+        if (!j.vivo) return;
+        j.hp = Math.max(0, j.hp - n);
+        j.ultDanio = this.t;
+        this.stats.danioRecibido += n;
+        this.emit('hp', j.hp);
+        if (this.t - this._ultFeed > .5) {
+            this._ultFeed = this.t;
+            this.emit('danio', n, desde, j.hp);
+        }
         if (j.hp <= 0) { j.vivo = false; this.emit('muerte'); }
     }
     _techo(j) {
@@ -617,7 +852,7 @@ export class Engine extends Emitter {
         const hayInput = mv.lengthSq() > 0;
         if (hayInput) mv.normalize();
         const corriendo = j.vivo && (k.ShiftLeft || k.ShiftRight) && k.KeyW && !k.KeyS && !j.agachado &&
-            !j.aim && !this.mouseDown && this.t - j.ultDisparo > .25;
+            !j.aim && !this.mouseDown && this.t - j.ultEscaneo > .25;
         const vmax = j.agachado ? CROUCH : j.aim ? ADS : corriendo ? SPRINT : WALK;
         // Aceleración + fricción en suelo; control aéreo reducido
         const vh = j.vel;
@@ -676,7 +911,8 @@ export class Engine extends Emitter {
         j._beat = (j._beat ?? 0) - dt;
         if (j.vivo && j.hp < 30 && j._beat <= 0) { this.sfx.beat(); j._beat = .85; }
 
-        // Cámara: bob, retroceso con recuperación, sacudida, FOV
+        // Cámara: bob, sacudida (solo aterrizajes/caídas) y FOV. Sin
+        // retroceso de disparo ni patada: el escáner no patea.
         const bobVel = j.moviendo ? (j.corriendo ? 13 : j.agachado ? 6.5 : 9.5) * Math.min(1, velH / WALK + .3) : 0;
         j.bob += dt * bobVel;
         const amp = j.moviendo ? (j.corriendo ? .05 : j.agachado ? .018 : .03) * (j.aim ? .35 : 1) : 0;
@@ -684,25 +920,24 @@ export class Engine extends Emitter {
         j.bobImpacto = Math.max(0, (j.bobImpacto ?? 0) - dt * 1.2);
         const by = Math.abs(Math.sin(j.bob)) * j.bobAmp - j.bobImpacto;
         const bx = Math.sin(j.bob * .5) * j.bobAmp * .6;
-        const rec = this.recoil, recup = Math.min(1, dt * (this.mouseDown ? 3.5 : 9));
-        rec.p -= rec.p * recup; rec.y -= rec.y * recup;
         this.trauma = Math.max(0, this.trauma - dt * 1.6);
         const sh = this.trauma * this.trauma, tt = this.t * 26;
-        this.camera.position.set(j.pos.x + bx * Math.cos(j.yaw), j.pos.y + j.ojo + by, j.pos.z - bx * Math.sin(j.yaw));
-        j.kickPitch = lerp(j.kickPitch, 0, Math.min(1, dt * 12));
-        this.camera.rotation.y = j.yaw + rec.y + sh * .035 * Math.sin(tt * 1.1 + 4);
-        this.camera.rotation.x = j.pitch + j.kickPitch + rec.p + sh * .035 * Math.sin(tt * 1.3 + 1);
-        this.camera.rotation.z = lerp(this.camera.rotation.z, -latVel / WALK * .014, Math.min(1, dt * 6))
-            + sh * .04 * Math.sin(tt * .9 + 2);
-        const fovObj = j.fovBase + (j.corriendo ? 7 : 0) - vm.aim * 19;
-        this.camera.fov = lerp(this.camera.fov, fovObj, Math.min(1, dt * 10));
-        this.camera.updateProjectionMatrix();
-        this.camera.updateMatrixWorld();
-
-        // Dispersión dinámica (alimenta la mira del HUD)
-        this.bloomFuego = Math.max(0, (this.bloomFuego || 0) - dt * .1);
-        this.spread = ((j.aim ? .0015 : .011) + Math.min(1, velH / WALK) * (j.aim ? .008 : .028) +
-            (j.grounded ? 0 : .045) + this.bloomFuego) * (j.agachado ? .7 : 1);
+        if (this.renderer.xr.isPresenting) {
+            // VR: el rig lleva la pos de pies + yaw de locomoción; el
+            // HMD es dueño de la pose local (altura real, pitch, roll).
+            this.camRig.position.set(j.pos.x, j.pos.y, j.pos.z);
+            this.camRig.rotation.set(0, j.yaw, 0);
+        } else {
+            this.camera.position.set(j.pos.x + bx * Math.cos(j.yaw), j.pos.y + j.ojo + by, j.pos.z - bx * Math.sin(j.yaw));
+            this.camera.rotation.y = j.yaw + sh * .035 * Math.sin(tt * 1.1 + 4);
+            this.camera.rotation.x = j.pitch + sh * .035 * Math.sin(tt * 1.3 + 1);
+            this.camera.rotation.z = lerp(this.camera.rotation.z, -latVel / WALK * .014, Math.min(1, dt * 6))
+                + sh * .04 * Math.sin(tt * .9 + 2);
+            const fovObj = j.fovBase + (j.corriendo ? 7 : 0) - vm.aim * 19;
+            this.camera.fov = lerp(this.camera.fov, fovObj, Math.min(1, dt * 10));
+            this.camera.updateProjectionMatrix();
+            this.camera.updateMatrixWorld();
+        }
 
         vm.tick(dt, { aim: j.aim, sprint: j.corriendo, amp: j.bobAmp * 1.2, ph: j.bob,
             swayX: this.mouseDX, swayY: this.mouseDY, aire: !j.grounded, agachado: j.agachado, vivo: j.vivo });
@@ -715,60 +950,67 @@ export class Engine extends Emitter {
             .applyMatrix4(this.camera.matrixWorld);
     }
 
-    /* Disparo del jugador: hitscan contra muros, suelo y bots (cabeza/cuerpo). */
-    disparar() {
+    /* ----- Escáner DT-7 -----
+     * Mantener clic: proyecta el rayo de sincronía. El primer registro
+     * alcanzado con línea de vista acumula progreso; al completarlo se
+     * NORMALIZA (evento 'depurado'). Escanear un registro válido emite
+     * 'escaneo_valido' (error de normalización, no "baja"). */
+    escanear(dt) {
         const j = this.jugador, vm = this.vm;
-        if (!j.vivo || this.t - j.ultDisparo < j.cadencia) return null;
-        if (!vm.puedeDisparar()) {
-            if (vm.mag <= 0 && vm.estado === 'idle' && vm.recargar()) this.emit('recarga');
-            return null;
-        }
-        j.ultDisparo = this.t;
-        vm.disparo(j.aim);
-        this.stats.disparos++;
-        this.camera.updateMatrixWorld();
+        this.stats.tTotal += dt;
+        if (this.recal > 0 || !vm.puedeEscanear()) { this._decaimientoScan(dt); return; }
+        this.carga = Math.max(0, this.carga - dt * .22);   // ~4.5 s de rayo continuo
+        if (this.carga <= 0) { this.sfx.dry(); this._decaimientoScan(dt); return; }
+        j.ultEscaneo = this.t;
         const o = this.camera.getWorldPosition(new THREE.Vector3());
         const d = this.camera.getWorldDirection(new THREE.Vector3());
-        const ang = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * this.spread;
-        const up = _v.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
-        const der = _v2.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
-        d.addScaledVector(der, Math.cos(ang) * rad).addScaledVector(up, Math.sin(ang) * rad).normalize();
-        const { t: tw, box } = this.rayMuros(o, d);
-        const tSuelo = d.y < -1e-4 ? -o.y / d.y : Infinity;
-        let victima = null, tv = Math.min(tw, tSuelo), cabeza = false;
+        const { t: tw } = this.rayMuros(o, d);
+        let obj = null, tObj = Math.min(tw, ALCANCE_ESCANER);
         for (const b of this.bots) {
             if (!b.vivo) continue;
-            const imp = b.impacto(o, d);
-            if (imp && imp.t < tv) { tv = imp.t; victima = b; cabeza = imp.cabeza; }
+            const imp = b.apuntado(o, d);
+            if (imp && imp.t < tObj) { tObj = imp.t; obj = b; }
         }
-        const fin = o.clone().addScaledVector(d, Math.min(tv, 150));
-        this.trazas.disparo(this._bocaMundo(), fin, 0xbfffe0, .01, .06);
-        // Retroceso: patrón vertical creciente + deriva lateral en ráfaga
-        const kk = (j.aim ? .55 : 1) * (j.agachado ? .75 : 1);
-        this._racha = this.t - (this._ultR ?? -9) < .3 ? (this._racha || 0) + 1 : 0; this._ultR = this.t;
-        const n = this._racha;
-        const kp = (.011 + Math.min(n, 8) * .0015) * kk;
-        const ky = (n > 4 ? Math.sin(n * .9) * .006 : (Math.random() - .5) * .004) * kk;
-        j.pitch = THREE.MathUtils.clamp(j.pitch + kp * .35, -1.45, 1.45); j.yaw += ky * .35;
-        this.recoil.p += kp * .65; this.recoil.y += ky * .65;
-        this.bloomFuego = Math.min(.045, (this.bloomFuego || 0) + .006);
-        this.sacudir(.035);
-        this.sfx.shoot();
-        if (victima) {
-            const dmg = Math.round(DANO_CUERPO * (cabeza ? MULT_CABEZA : 1));
-            const mato = victima.recibir(dmg, d, true, cabeza);
-            this.stats.aciertos++; if (cabeza) this.stats.cabezas++;
-            if (mato) { this.stats.bajas++; this.sfx.kill(); }
-            if (cabeza) this.sfx.head(); else this.sfx.hit();
-            this.particulas.emit(fin, cabeza ? 0xffe066 : 0xff8a5c, cabeza ? 18 : 10, 3, .35, 1.2);
-            this.emit('acierto', { b: victima, cabeza, mato, dmg, pos: fin });
-        } else if (tv < Infinity) {
-            const nrm = tSuelo <= tw ? _v3.set(0, 1, 0) : (box ? normalCaja(box, fin, _v3) : null);
-            if (nrm) this.marcas.poner(fin, nrm);
-            this.particulas.emit(fin, 0x9fd3ff, 8, 2.4, .3, 1);
-            if (Math.random() < .35) this.sfx.ricochet();
+        if (!obj) { this._decaimientoScan(dt); return; }
+        this.stats.tOn += dt;
+        this.scan.bot = obj;
+        obj.scan = Math.min(obj.scanTime, (obj.scan || 0) + dt * (j.aim ? 1.5 : 1));
+        this.scan.prog = obj.scan / obj.scanTime;
+        // Haz + partículas de sincronía en el punto de contacto
+        const fin = obj.posPecho(new THREE.Vector3());
+        this.haz.mostrar(this._bocaMundo(), fin, obj.cfg.inofensivo ? 0x46d98b : 0x7cd8ff);
+        vm.escaneoFX(true, this.scan.prog);
+        this._tickScan -= dt;
+        if (this._tickScan <= 0) {
+            this._tickScan = .12;
+            this.sfx.scanTick();
+            this.particulas.emit(fin, obj.cfg.inofensivo ? 0x46d98b : 0x7cd8ff, 3, 1.4, .3, .8);
         }
-        return { victima, fin, cabeza };
+        if (obj.scan >= obj.scanTime) {
+            if (obj.cfg.inofensivo) obj.escaneadoValido();
+            else obj.normalizar();
+            this.scan.bot = null; this.scan.prog = 0;
+            this.haz.ocultar(); vm.escaneoFX(false, 0);
+        }
+    }
+    _decaimientoScan(dt) {
+        this.haz.ocultar();
+        this.vm.escaneoFX(false, 0);
+        this.scan.prog = Math.max(0, this.scan.prog - dt * 1.6);
+        if (this.scan.bot) {
+            this.scan.bot.scan = Math.max(0, (this.scan.bot.scan || 0) - dt * this.scan.bot.scanTime * 1.6);
+            if (this.scan.bot.scan <= 0) this.scan.bot = null;
+        }
+    }
+    _soltarEscaner(dt) {
+        this.carga = Math.min(1, this.carga + dt * .34);   // autorrecarga ~3 s
+        this._decaimientoScan(dt);
+    }
+    recalibrar() {
+        if (this.recal > 0 || !this.vm.recalibrar()) return false;
+        this.recal = 1.1;
+        this.haz.ocultar();
+        return true;
     }
 
     /* ----- Loop ----- */
@@ -776,30 +1018,42 @@ export class Engine extends Emitter {
         this._loopFn = fn;
         if (this._raf) return;
         const loop = () => {
-            this._raf = requestAnimationFrame(loop);
+            this._raf = true;   // marca de loop vivo (setAnimationLoop)
             const dt = Math.min(this.clock.getDelta(), .05);
             if (dt > 0) this.fps = this.fps ? this.fps * .92 + (1 / dt) * .08 : 1 / dt;
             if (this.activo && !this.pausa) {
                 this.t += dt;
+                this._pollGamepad(dt);
+                this._pollXR(dt);
                 this._jugador(dt);
-                if (this.mouseDown) this.disparar();
+                if (this.recal > 0) {
+                    this.recal -= dt;
+                    if (this.recal <= 0) { this.carga = 1; this.sfx.recalOk(); }
+                }
+                if (this.mouseDown) this.escanear(dt); else this._soltarEscaner(dt);
+                this.vm.carga = this.carga;
                 for (const e of this.ents) e.tick?.(dt, this.t);
                 for (const b of this.bots) b.tick(dt, this.t);
                 this.mapa?.tick?.(dt, this.t);
                 this._loopFn?.(dt, this.t);
             }
             this.particulas.tick(dt);
-            this.trazas.tick(dt);
-            this.marcas.tick(dt);
+            this.haz.tick(dt);
             this.render();
         };
-        loop();
+        // setAnimationLoop (no rAF): requerido por WebXR para que el
+        // reloj siga al del visor durante la sesión.
+        this._raf = true;
+        this.renderer.setAnimationLoop(loop);
     }
     render() {
         const r = this.renderer;
-        if (+this.ajustes.calidad < .7) r.render(this.scene, this.camera);
+        // En VR el composer (bloom) es mono: render directo estéreo.
+        // El arma overlay del viewmodel se omite — quedaría en la cara.
+        if (r.xr.isPresenting || +this.ajustes.calidad < .7)
+            r.render(this.scene, this.camera);
         else this.composer.render();
-        if (this.activo) {
+        if (this.activo && !r.xr.isPresenting) {
             r.autoClear = false; r.clearDepth();
             r.render(this.vm.scene, this.vm.cam);
             r.autoClear = true;

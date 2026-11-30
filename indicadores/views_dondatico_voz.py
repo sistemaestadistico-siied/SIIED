@@ -20,6 +20,7 @@ import os
 import re
 
 from django.conf import settings
+from django.db.models import Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -284,28 +285,122 @@ _DIAGRAMAS_SIIED = {
 }
 
 _GUION_SIIED = (
-    'El SIIED es la plataforma estadística del Distrito: integra sus '
-    'datos con un fuerte componente tecnológico y está pensada para la '
-    'demanda de información. Te muestro el ciclo de vida del dato. '
-    'Primero: inventariamos y sincronizamos con el archivo distrital '
-    'las operaciones estadísticas, procesos formalizados ante el DANE '
-    'que recolectan información por censos o registros administrativos. '
-    'De ahí nacen los conjuntos de datos, formales o no, que guardamos '
-    'documentados en la bodega. Y de cada conjunto extraemos '
-    'indicadores con sus series y desagregaciones: se grafican, se '
-    'descargan y se mapean cuando tienen geografía. Para consumirlos '
-    'tienes la API, el servidor MCP, skills de IA, mi chat y mis '
-    'tableros, este presentador, SIIED BI, el comparador de '
-    'indicadores y el explorador de datos; además del FICED, el Taller '
-    'de Gestión de Datos, los formularios dinámicos y la gamificación '
-    'del Libro 3D.'
+    'Oiga, el SIIED es la plataforma estadística del Distrito: integra '
+    'los datos con un fuerte componente tecnológico y está pensada pa '
+    'lo que la gente necesita saber. Mirá cómo viaja el dato. Primero: '
+    'inventariamos y sincronizamos con el archivo distrital las '
+    'operaciones estadísticas — procesos formalizados ante el DANE '
+    'que levantan información por censos o registros administrativos. '
+    'De ahí salen los conjuntos de datos, formales o no, que guardamos '
+    'documentados en la bodega. Y de cada conjunto sacamos indicadores '
+    'con series y desagregaciones: se grafican, se descargan y se '
+    'mapean cuando tienen geografía. Para consultarlos tenés la API, '
+    'el servidor MCP, skills de IA, mi chat y mis tableros, este '
+    'presentador, SIIED BI, el comparador y el explorador de datos; y '
+    'de yapa el FICED, el Taller de Gestión de Datos, los formularios '
+    'dinámicos y la gamificación del Libro 3D.'
 )
+
+
+from .models import OperacionEstadistica
 
 
 def _normtxt(t):
     import unicodedata
     return ''.join(c for c in unicodedata.normalize(
         'NFKD', (t or '').lower()) if not unicodedata.combining(c))
+
+
+def _es_consulta_inventario(consulta):
+    """'qué operaciones hay', 'lista las operaciones', 'cuántas
+    tiene la secretaría de X' — consulta real al inventario, no
+    pregunta de concepto (esa va al guion de las fases)."""
+    q = _normtxt(consulta)
+    if 'operacion' not in q:
+        return False
+    # preguntas de concepto → guion de las 8 fases
+    if any(p in q for p in ('fases', 'que es', 'que son', 'significa',
+                            'consiste', 'definicion')):
+        return False
+    return any(p in q for p in (
+        'cuales', 'cuantas', 'lista', 'listame', 'inventario',
+        ' hay', 'existen', ' tiene', 'registrad', 'muestra',
+        'muestrame', 'que operaciones', 'todas'))
+
+
+def _organismo_mencionado(consulta):
+    """Devuelve el organismo del inventario nombrado en la
+    consulta (comparación normalizada), o None."""
+    q = _normtxt(consulta)
+    orgs = (OperacionEstadistica.objects
+            .filter(activo=True)
+            .exclude(organismo__isnull=True)
+            .exclude(organismo__exact='')
+            .values_list('organismo', flat=True)
+            .distinct())
+    for org in orgs:
+        if org and _normtxt(org) in q:
+            return org
+    return None
+
+
+def _resp_inventario(request, consulta):
+    """Consulta real al inventario de OOEE: filtra por organismo si
+    se nombró y devuelve una ficha por operación (las dibuja el
+    presentador con la misma tarjeta de fases)."""
+    qs = OperacionEstadistica.objects.filter(activo=True)
+    org = _organismo_mencionado(consulta)
+    if org:
+        qs = qs.filter(
+            Q(organismo__icontains=org) |
+            Q(suborganismo__icontains=org) |
+            Q(entidad_recopiladora__icontains=org) |
+            Q(grupo_productor__icontains=org))
+    total = qs.count()
+    lista = list(qs.order_by('nombre')[:8])
+    if not lista:
+        hay = OperacionEstadistica.objects.filter(activo=True).count()
+        hablar = ('Uy, no encontré operaciones estadísticas con ese '
+                  f'filtro, ve. En total hay {hay} operaciones '
+                  'activas en el inventario distrital.')
+        bloques = [{'tipo': 'texto', 'contenido': hablar}]
+        return {'ok': True, 'modo': 'siied',
+                'hablar': hablar, 'bloques': bloques}
+    tiles = []
+    for i, oe in enumerate(lista):
+        n_ind = oe.indicadores.filter(activo=True).count()
+        resumen = ' · '.join(x for x in (
+            oe.tipo_operacion,
+            oe.organismo or oe.entidad_recopiladora) if x)
+        tiles.append({
+            'titulo': (oe.nombre or 'Operación')[:44],
+            'fase': {
+                'numero': i + 1,
+                'nombre': (oe.nombre or 'Operación')[:24],
+                'resumen': resumen[:170],
+                'etiqueta': 'Ficha',
+                'ejemplo': f"{oe.periodicidad or 's/p'} · "
+                           f"{n_ind} indicador(es) derivados",
+            },
+            'url': reverse('indicadores:operacion_detalle',
+                           kwargs={'pk': oe.id}),
+        })
+    sujeto = f' de {org}' if org else ''
+    hablar = (
+        f'Oiga, encontré {total} operación'
+        f'{"es" if total != 1 else ""} estadística'
+        f'{"s" if total != 1 else ""}{sujeto} en el inventario. '
+        'Acá le muestro las fichas — cada cuadro es una operación: '
+        'tipo, organismo, periodicidad y cuántos indicadores salen '
+        'de ella. El inventario completo lo tiene en el enlace.')
+    bloques = [
+        {'tipo': 'diagramas', 'items': tiles},
+        {'tipo': 'texto', 'contenido': hablar},
+        {'tipo': 'enlace', 'titulo': 'Ver el inventario completo',
+         'url': reverse('indicadores:inventario_operaciones')},
+    ]
+    return {'ok': True, 'modo': 'siied',
+            'hablar': hablar, 'bloques': bloques}
 
 
 def _es_pregunta_siied(consulta):
@@ -347,25 +442,60 @@ def _resp_siied(request):
 # ----------------------------------------------------------------------
 
 _FASES_OPERACION = [
-    'Necesidades', 'Diseño', 'Construcción', 'Recolección',
-    'Procesamiento', 'Análisis', 'Difusión', 'Evaluación',
+    {'numero': 1, 'nombre': 'Necesidades',
+     'resumen': 'Qué información hace falta y para qué decisión se '
+                'necesita.',
+     'ejemplo': 'La Secretaría de Salud necesita saber cuántos niños '
+                'tienen el esquema de vacunación completo para decidir '
+                'dónde reforzar jornadas.'},
+    {'numero': 2, 'nombre': 'Diseño',
+     'resumen': 'Qué se va a medir, a quién y con qué método.',
+     'ejemplo': 'Se decide medir vacunación en niños de 0 a 5 años, por '
+                'comuna, cruzando encuesta a cuidadores con el registro '
+                'del PAI.'},
+    {'numero': 3, 'nombre': 'Construcción',
+     'resumen': 'Formularios, instrumentos y protocolos de la '
+                'medición.',
+     'ejemplo': 'Se diseña el formulario digital, el manual del '
+                'encuestador y un piloto en la comuna 20.'},
+    {'numero': 4, 'nombre': 'Recolección',
+     'resumen': 'El dato sale del campo o de los registros '
+                'administrativos.',
+     'ejemplo': 'Encuestadores visitan 1.200 hogares y se descarga el '
+                'registro de vacunas de la red hospitalaria.'},
+    {'numero': 5, 'nombre': 'Procesamiento',
+     'resumen': 'Depurar, validar y consolidar lo recolectado.',
+     'ejemplo': 'Se eliminan duplicados, se imputan vacíos y se cruza '
+                'la encuesta con el registro administrativo.'},
+    {'numero': 6, 'nombre': 'Análisis',
+     'resumen': 'Calcular resultados e indicadores.',
+     'ejemplo': 'Se calcula la cobertura de vacunación por comuna y se '
+                'compara con la meta del POT.'},
+    {'numero': 7, 'nombre': 'Difusión',
+     'resumen': 'Publicarlo para la ciudadanía y la administración.',
+     'ejemplo': 'El indicador entra al SIIED, al tablero de salud y al '
+                'informe del Concejo.'},
+    {'numero': 8, 'nombre': 'Evaluación',
+     'resumen': 'Revisar qué funcionó y qué mejorar del ciclo.',
+     'ejemplo': 'Se revisa el costo por encuesta y se ajusta el diseño '
+                'para el próximo corte anual.'},
 ]
 
 _GUION_OPERACION = (
-    'Una operación estadística es un proceso organizado para producir '
-    'información oficial: censos, encuestas o registros '
-    'administrativos que el Distrito formaliza ante el DANE. Según la '
-    'Ley 2335 tiene ocho fases. Primero, necesidades: qué información '
-    'hace falta y para qué decisión. Segundo, diseño: qué se va a '
-    'medir, a quién y cómo. Tercero, construcción: los instrumentos, '
-    'formularios y protocolos. Cuarto, recolección: el dato sale del '
-    'campo o de los registros administrativos. Quinto, procesamiento: '
-    'depurar, validar y consolidar. Sexto, análisis: calcular '
-    'resultados e indicadores. Séptimo, difusión: publicarlo para la '
-    'ciudadanía y la administración. Y octavo, evaluación: revisar '
-    'qué funcionó y qué mejorar en el próximo ciclo. En el SIIED cada '
-    'operación queda inventariada y sincronizada con el archivo '
-    'distrital.'
+    'Mirá, una operación estadística es un proceso organizado para '
+    'producir información oficial: censos, encuestas o registros '
+    'administrativos que el Distrito formaliza ante el DANE. La Ley '
+    '2335 le pone ocho fases — acá te muestro un cuadro por cada una '
+    'con su ejemplo. Primero, necesidades: qué información hace falta '
+    'y para qué decisión. Segundo, diseño: qué se mide, a quién y '
+    'cómo. Tercero, construcción: formularios, instrumentos y '
+    'protocolos. Cuarto, recolección: el dato sale del campo o de los '
+    'registros administrativos. Quinto, procesamiento: depurar, '
+    'validar y consolidar. Sexto, análisis: calcular resultados e '
+    'indicadores. Séptimo, difusión: publicarlo para la ciudadanía y '
+    'la administración. Y octavo, evaluación: ver qué funcionó y qué '
+    'toca mejorar pa el próximo ciclo. En el SIIED cada operación '
+    'queda inventariada y sincronizada con el archivo distrital, ve.'
 )
 
 
@@ -384,15 +514,16 @@ def _es_pregunta_operacion(consulta):
 
 
 def _resp_operacion(request):
-    """Guion de las 8 fases + diagrama procedural del ciclo (lo
-    dibuja el presentador en canvas: círculo de 8 nodos)."""
+    """Guion de las 8 fases + una ficha por fase con su ejemplo
+    práctico (las dibuja el presentador en canvas)."""
+    url_inv = reverse('indicadores:inventario_operaciones')
     bloques = [{
         'tipo': 'diagramas',
         'items': [{
-            'titulo': 'Las 8 fases de una operación estadística',
-            'fases': _FASES_OPERACION,
-            'url': reverse('indicadores:inventario_operaciones'),
-        }],
+            'titulo': f"Fase {f['numero']} · {f['nombre']}",
+            'fase': f,
+            'url': url_inv,
+        } for f in _FASES_OPERACION],
     }, {'tipo': 'texto', 'contenido': _GUION_OPERACION}]
     return {'ok': True, 'modo': 'siied',
             'hablar': _GUION_OPERACION, 'bloques': bloques}
@@ -435,6 +566,8 @@ def dondatico_voz_consultar(request):
 
     # Pregunta institucional pre-programada: no es consulta de datos
     # ni tablero → guion fijo + diagramas ya elaborados.
+    if _es_consulta_inventario(consulta):
+        return JsonResponse(_resp_inventario(request, consulta))
     if _es_pregunta_siied(consulta):
         return JsonResponse(_resp_siied(request))
     if _es_pregunta_operacion(consulta):

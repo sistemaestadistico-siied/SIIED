@@ -43,7 +43,12 @@ export class Datico {
         this.pos = this.group.position;
         this.yaw = 0;
         this.vivo = true;
+        this.normalizado = false;         // true al ser escaneado por completo
         this.hp = o.hp ?? 100; this.hpMax = this.hp;
+        // Escaneo: segundos de sincronía necesarios para normalizar el
+        // registro (su "integridad" ya no es vida: es tiempo de escaneo).
+        this.scan = 0;
+        this.scanTime = .5 + (this.hpMax / 100) * .9;
         this.escala = o.escala ?? 1.15;
         this.hMod = this.escala * .998;           // altura real del GLB
         // Estado de animación que alimenta driveRig
@@ -72,7 +77,7 @@ export class Datico {
         });
         this.wrap.add(this.model);
         this._rig();
-        this._arma();
+        // Sin blaster en la mano: los registros son DATOS, no combatientes.
         if (o.etiqueta !== false) {
             this.label = sprite(this.nombre, o.labelColor || '#c98bff', 30);
             this.label.position.y = this.hMod * 1.55;
@@ -113,63 +118,19 @@ export class Datico {
             this.rig.upv[n] = aLocal(b, up);        // eje de giro (yaw)
         }
     }
-    /* Blaster en la mano derecha, apuntando al frente del modelo */
-    _arma() {
-        const hand = this.rig.bones.R_Hand; if (!hand) return;
-        const g = new THREE.Group();
-        const dark = new THREE.MeshStandardMaterial({ color: 0x1a2430, roughness: .35, metalness: .75 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(.09, .13, .4), dark);
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .3, 10), dark);
-        barrel.rotation.x = Math.PI / 2; barrel.position.z = .28;
-        const tip = new THREE.Mesh(new THREE.CylinderGeometry(.042, .042, .05, 10), new THREE.MeshBasicMaterial({ color: this.color }));
-        tip.rotation.x = Math.PI / 2; tip.position.z = .44;
-        // Orbe de carga: crece mientras el bot telegrafía su disparo
-        this.orbe = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8),
-            new THREE.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0,
-                blending: THREE.AdditiveBlending, depthWrite: false }));
-        this.orbe.position.z = .5; g.add(this.orbe);
-        const grip = new THREE.Mesh(new THREE.BoxGeometry(.08, .16, .09), dark);
-        grip.position.set(0, -.11, -.1); grip.rotation.x = .35;
-        this.boca = new THREE.Object3D(); this.boca.position.z = .5;
-        g.add(body, barrel, tip, grip, this.boca);
-        const dirLocal = this.rig.aLocal(hand, this.rig.frente);
-        g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dirLocal);
-        g.position.copy(dirLocal).multiplyScalar(.14);
-        hand.add(g); this.gun = g; this.gunTip = tip;
-    }
-    posBoca(out) { return this.boca ? this.boca.getWorldPosition(out) : out.copy(this.pos).setY(this.pos.y + this.hMod * .85); }
     posPecho(out) { return out.copy(this.pos).setY(this.pos.y + this.hMod * .62); }
     posOjos(out) { return out.copy(this.pos).setY(this.pos.y + this.hMod * .88); }
     posCabeza(out) { return out.copy(this.pos).setY(this.pos.y + this.hMod * .87); }
 
-    /* k 0..1: brillo del orbe de carga (telegrafía) */
-    cargando(k) {
-        if (!this.orbe) return;
-        this.orbe.material.opacity = Math.min(1, k);
-        this.orbe.scale.setScalar(.3 + k * 2.2);
-        this.gunTip.material.color.setHex(k > .5 ? 0xffffff : this.color);
-    }
-
-    /* Impacto de hitscan: esfera de cabeza + cápsula corporal.
-     * Devuelve {t, cabeza} del impacto más cercano o null. */
-    impacto(o, d) {
+    /* Rayo de escaneo: una sola cápsula corporal generosa. No hay
+     * cabeza/cuerpo ni "pulsos precisos": el escáner sincroniza, no hiere. */
+    apuntado(o, d) {
         const hp = this.hMod;
-        // Cabeza: esfera (el casco es grande, perdonamos algo)
-        const c = _v.set(this.pos.x, this.pos.y + hp * .87, this.pos.z);
-        const oc = _q2v.subVectors(c, o);
-        const tca = oc.dot(d);
-        let mejor = null;
-        if (tca > 0) {
-            const d2 = oc.lengthSq() - tca * tca, r2 = hp * .2 * (hp * .2);
-            if (d2 < r2) mejor = { t: tca - Math.sqrt(r2 - d2), cabeza: true };
-        }
-        // Cuerpo: cápsula de tobillos a cuello
         const a = _v2.set(this.pos.x, this.pos.y + .08, this.pos.z);
-        const b2 = _v3.set(this.pos.x, this.pos.y + hp * .8, this.pos.z);
+        const b2 = _v3.set(this.pos.x, this.pos.y + hp * .9, this.pos.z);
         const { t, d2 } = raySegment(o, d, a, b2);
-        const rc = .36;
-        if (d2 < rc * rc && t > 0 && (!mejor || t < mejor.t)) mejor = { t, cabeza: false };
-        return mejor;
+        const rc = .5;
+        return (d2 < rc * rc && t > 0) ? { t } : null;
     }
 
     _set(n, angLat = 0, angFwd = 0, angUp = 0) {
@@ -212,7 +173,7 @@ export class Datico {
         const aF = Math.abs(F), aL = Math.abs(Lt);
         const fw = F >= 0 ? 1 : -1;                            // hacia atrás invierte la zancada
 
-        if (!this.vivo) { this._muerte(dt); return; }
+        if (!this.vivo) { this._disolver(dt); return; }
 
         // ——— Piernas ———
         // Adelante/atrás: balanceo (eje lat) + rodilla que flexiona en la fase de vuelo.
@@ -282,84 +243,45 @@ export class Datico {
             this.model.scale.setScalar(this.escala * (.3 + .7 * e2));
             for (const m of this.mats) m.opacity = e2;
         }
-        // Barra de vida
-        const f = this.hp / this.hpMax;
+        // Barra de sincronía: progreso de NORMALIZACIÓN del registro
+        // (ya no es una barra de vida — se llena al escanearlo).
+        const f = this.scanTime ? Math.min(1, this.scan / this.scanTime) : 0;
         this.hpFill.scale.x = Math.max(.001, f);
         this.hpFill.position.x = -(1 - f) / 2;
-        this.hpFill.material.color.setHex(f > .5 ? 0x46d98b : f > .25 ? 0xe8a83c : 0xe84c3c);
-        this.hpBar.visible = f < 1;
+        this.hpFill.material.color.setHex(f > .66 ? 0x46d98b : 0x7cd8ff);
+        this.hpBar.visible = f > 0 && this.vivo;
     }
 
-    _muerte(dt) {
+    /* Normalización: el registro deja de ser "ruido" y se limpia. No cae
+     * muerto: se vuelve verde SIIED, da un saltito de confirmación y se
+     * eleva desvaneciéndose en partículas. */
+    _disolver(dt) {
         const a = this.anim;
-        a.dead = Math.min(1, a.dead + dt * (a.headshot ? 2.6 : 1.7));
-        const ss = (x, lo, hi) => { const t = clamp((x - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
-        // Fase 1: desplome — rodillas ceden, cuerpo baja. Fase 2: cae hacia
-        // atrás/adelante girando desde los pies con una ligera torsión.
-        const b = ss(a.dead, 0, a.headshot ? .3 : .42);
-        const e = ss(a.dead, a.headshot ? .12 : .28, 1);
-        const ease = 1 - Math.pow(1 - e, 2.2);
-        const rebote = a.dead > .92 ? Math.sin((a.dead - .92) / .08 * Math.PI) * .04 : 0;
-        this.tilt.rotation.x = a.hitDir * ease * (Math.PI / 2 * .96) - rebote * a.hitDir;
-        this.tilt.rotation.z = a.hitSide * ease * (a.headshot ? .45 : .22) + a.hitDir * ease * .08;
-        this.model.position.y = -.36 * b - .05 * ease;
-        // Piernas: se doblan al ceder y quedan laxas al caer
-        this._set('L_Thigh', .55 * b - .2 * ease, .12 * ease);
-        this._set('R_Thigh', .45 * b - .05 * ease, -.1 * ease);
-        this._set('L_Calf', -1.2 * b + .5 * ease);
-        this._set('R_Calf', -1.05 * b + .55 * ease);
-        this._set('L_Foot', -.3 * b); this._set('R_Foot', -.25 * b);
-        // Brazos: sueltan el arma y se abren
-        this._set('L_Upperarm', -.4 * b - .9 * ease, .5 * ease + .2 * b);
-        this._set('R_Upperarm', -.5 * b - 1.0 * ease, -.6 * ease - .2 * b);
-        this._set('L_Forearm', -.6 * b * (1 - ease)); this._set('R_Forearm', -.5 * b * (1 - ease));
-        this._set('Pelvis', .2 * b, 0);
-        this._set('Spine02', (a.headshot ? -.25 : .3) * b - .15 * ease, .1 * a.hitSide * ease);
-        this._set('Head', (a.headshot ? -.7 : .35) * b + .25 * ease, .2 * a.hitSide * ease, .3 * a.hitSide * ease);
-        this.halo.material.opacity = .45 * (1 - e);
+        a.dead = Math.min(1, a.dead + dt * 1.1);      // 'dead' = fase 0..1
+        const e = a.dead;
+        const verde = new THREE.Color(0x46d98b);
+        this.model.traverse(c => {
+            if (!c.isMesh && !c.isSkinnedMesh) return;
+            const mats = Array.isArray(c.material) ? c.material : [c.material];
+            for (const m of mats) {
+                if (m.color) m.color.lerp(verde, Math.min(1, dt * 6));
+                if (m.emissive) { m.emissive.copy(verde); m.emissiveIntensity = .6; }
+                m.wireframe = false;
+                m.transparent = true;
+                m.opacity = 1 - e;
+            }
+        });
+        const hop = e < .25 ? Math.sin(e / .25 * Math.PI) * .25 : 0;
+        this.group.position.y = this.pos.y + hop + Math.max(0, e - .25) * 1.6;
+        this.model.scale.setScalar(this.escala * (1 - e * .25));
+        if (this.halo) this.halo.material.opacity = .45 * (1 - e);
         this.hpBar.visible = false;
         if (this.label) this.label.material.opacity = 1 - e;
-        // Hundirse y desvanecer tras 2 s
-        a.sink = (a.sink ?? -2) + dt;
-        if (a.sink > 0) {
-            this.group.position.y -= dt * .6;
-            const op = Math.max(0, 1 - a.sink / 1.4);
-            this.model.traverse(c => { if (c.material) c.material.opacity = op; });
-            if (op <= 0) this.terminado = true;
-        }
-    }
-
-    /* Impacto recibido: dmg, dirección del disparo (para el flinch) */
-    recibir(dmg, dir, deJugador = false, cabeza = false) {
-        if (!this.vivo) return false;
-        this.hp = Math.max(0, this.hp - dmg);
-        const a = this.anim;
-        a.hit = 1;
-        a.flash = 1;
-        a.wobble = Math.min(1, a.wobble + .6);
-        // Descomponer el disparo en el marco del bot: ¿de frente o por la
-        // espalda? (hitDir: 1 = cae hacia atrás) ¿y de qué lado? (hitSide)
-        const fwd = _v.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-        const right = _v2.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        const dF = fwd.dot(dir), dR = right.dot(dir);
-        a.hitDir = dF > 0 ? -1 : 1;
-        a.hitSide = clamp(-dR * 1.4, -1, 1);
-        // Empujón en la dirección del disparo + sacudida de yaw
-        this.knock.set(dir.x, 0, dir.z).normalize().multiplyScalar(cabeza ? 2.4 : 1.3);
-        a.yawJerk = (Math.random() - .5) * (cabeza ? .9 : .45);
-        if (this.hp <= 0) {
-            this.vivo = false; a.dead = 0;
-            a.headshot = cabeza;
-            this.knock.multiplyScalar(1.6);
-            if (this.orbe) this.orbe.material.opacity = 0;
-            return true;
-        }
-        return false;
+        if (e >= 1) this.terminado = true;
     }
     aparecer() { this.anim.spawn = 0; }
     /* Pequeño sobresalto al avistar al jugador (cabeza/tronco/arma) */
     sobresalto() { this.anim.alerta = 1; }
-    dispararFX() { this.anim.retro = 1; this.cargando(0); }
     mirarHacia(x, z) { this.yaw = Math.atan2(-(x - this.pos.x), -(z - this.pos.z)); }
     aplicarYaw(dt) {
         const a = this.anim;

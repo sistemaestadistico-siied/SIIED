@@ -525,6 +525,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
 
 const STATS = JSON.parse(document.getElementById('stats-data').textContent);
 
@@ -535,7 +536,15 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.xr.enabled = true;
 contenedor.appendChild(renderer.domElement);
+// Botón "Enter VR" nativo de three (abajo-centro); solo aparece en
+// navegadores con WebXR disponible (visores).
+if (navigator.xr && navigator.xr.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        if (ok) document.body.appendChild(VRButton.createButton(renderer));
+      });
+    }
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111a24);
@@ -543,6 +552,13 @@ scene.fog = new THREE.Fog(0x111a24, 40, 110);
 
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 300);
 camera.position.set(0, 22, 42);
+
+// Rig VR: en sesión inmersiva el HMD es dueño de la pose local de la
+// cámara; el tour/orbit se transfiere al rig y la cabeza se compone
+// encima. Fuera de VR queda en identidad (sin efecto).
+const camRig = new THREE.Group();
+camRig.add(camera);
+scene.add(camRig);
 
 // ============ DIRECCIÓN DE FOTOGRAFÍA ============
 // ACES filmic: altos suaves, negros con pie. La luz ambiente
@@ -6726,7 +6742,6 @@ let ultimoFrame = performance.now();
 const velBanda = 3.2; // unidades/s de la cinta
 
 function animate() {
-    requestAnimationFrame(animate);
     const ahora = performance.now();
     const dt = Math.min((ahora - ultimoFrame) / 1000, 0.05);
     ultimoFrame = ahora;
@@ -7066,11 +7081,25 @@ function animate() {
         }
     }
 
+    // En VR el HMD sobreescribe la pose local de la cámara al render;
+    // pasamos el encuadre del tour/orbit al rig para no perder el plano.
+    if (renderer.xr.isPresenting) {
+        camRig.position.copy(camera.position);
+        camRig.quaternion.copy(camera.quaternion);
+        camera.position.set(0, 0, 0);
+        camera.quaternion.identity();
+    } else {
+        camRig.position.set(0, 0, 0);
+        camRig.quaternion.identity();
+    }
+
     // Exposición: transición suave al valor objetivo del acto
     renderer.toneMappingExposure +=
         (expoObjetivo - renderer.toneMappingExposure) * Math.min(1, dt * 1.4);
     paseGrado.uniforms.tiempo.value = tGlobal;   // grano animado
-    composer.render();
+    // El EffectComposer es mono: en VR se renderiza directo (estéreo).
+    if (renderer.xr.isPresenting) renderer.render(scene, camera);
+    else composer.render();
     // Don Datico verde sobre el cuadro: render directo después del
     // composer → la LUT no lo toca y el loro sale verde de verdad
     tickDaticoHUD(dt, tGlobal);
@@ -7081,7 +7110,9 @@ function animate() {
         renderer.autoClear = true;
     }
 }
-animate();
+// setAnimationLoop (no rAF): requerido por WebXR para que el loop
+// siga al reloj del visor durante la sesión.
+renderer.setAnimationLoop(animate);
 
 addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;

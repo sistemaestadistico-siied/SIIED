@@ -24,6 +24,7 @@
     let modo = 'auto';
     let ocupado = false;       // hay consulta/voz en curso
     let audio = null;          // <audio> del TTS en curso
+    let vozGen = 0;            // invalida hablar() en vuelo (teatro vs respuesta)
     let analyser = null, analyserBuf = null;
 
     // ------------------------------------------------------------------
@@ -86,6 +87,7 @@
 
     function iniciarEscucha() {
         if (!soportaSTT()) { avisar('Este navegador no soporta entrada de voz. Usa Chrome o Edge.'); return; }
+        vozGen++;                                  // barge-in invalida lo pendiente
         if (audio) { audio.pause(); audio = null; }   // barge-in
         try { speechSynthesis.cancel(); } catch (e) {}
         nativoHablando = false; nativoPulso = 0;
@@ -119,8 +121,21 @@
         setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
     });
 
-    // Entrada por texto (fallback / navegadores sin STT)
-    // doble clic en la caption → prompt de texto
+    // Entrada por texto: input visible (fallback para navegadores sin
+    // STT — visores, Firefox — o ambientes donde no se puede hablar).
+    const txt = $('dvz-texto'), btnSend = $('dvz-send');
+    const enviarTexto = () => {
+        const t = (txt && txt.value || '').trim();
+        if (!t) return;
+        txt.value = '';
+        consultar(t);
+    };
+    if (txt) txt.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); enviarTexto(); }
+    });
+    if (btnSend) btnSend.addEventListener('click', enviarTexto);
+
+    // Doble clic en la caption → prompt de texto (atajo heredado)
     caption.addEventListener('dblclick', () => {
         const t = prompt('Escribe tu consulta para Don Datico:');
         if (t && t.trim()) consultar(t.trim());
@@ -158,6 +173,7 @@
         if (!teatro) return;
         teatro.activo = false;
         teatro = null;
+        vozGen++;                            // frase en decode/fetch queda muda
         if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
         try { speechSynthesis.cancel(); } catch (e) {}
         nativoHablando = false;
@@ -217,8 +233,11 @@
                 (db.items || []).map(it => it.fases
                     ? { tipo: 'fases', titulo: it.titulo,
                         fases: it.fases, fuente_url: it.url }
-                    : { tipo: 'diagrama', titulo: it.titulo,
-                        svg: it.svg, fuente_url: it.url || it.svg })
+                    : it.fase
+                        ? { tipo: 'fase', titulo: it.titulo,
+                            fase: it.fase, fuente_url: it.url }
+                        : { tipo: 'diagrama', titulo: it.titulo,
+                            svg: it.svg, fuente_url: it.url || it.svg })
             ).catch(() => {});
             bloques.splice(di, 1);
         }
@@ -255,7 +274,27 @@
     let audioCtx = null;
     let nativoHablando = false, nativoPulso = 0, nativoT0 = 0;
 
+    // Voz gruesa + ritmo caleño: pitch y tempo van acoplados en el
+    // resampling, así que se PRE-ACELERA el audio x1.35 y luego se
+    // reproduce con detune -400 cents (~4 semitonos abajo). Resultado:
+    // voz grave a tempo ~1.07x — el dejo rápido de Cali.
+    const PRE_ACELERA = 1.35;
+    const TONO_CENTS = -400;
+
+    function _acelerarBuffer(buf) {
+        const frames = Math.ceil(buf.duration / PRE_ACELERA * buf.sampleRate);
+        const off = new OfflineAudioContext(
+            buf.numberOfChannels, frames, buf.sampleRate);
+        const s = off.createBufferSource();
+        s.buffer = buf;
+        s.playbackRate.value = PRE_ACELERA;
+        s.connect(off.destination);
+        s.start(0);
+        return off.startRendering();
+    }
+
     function hablar(texto) {
+        const gen = vozGen;
         const body = new URLSearchParams(
             { text: texto, lang: 'es', accent: 'latino' });
         return fetch(CFG.ttsUrl, {
@@ -264,58 +303,114 @@
             body: body,
         }).then(r => {
             if (!r.ok) throw new Error('TTS ' + r.status);
-            return r.blob();
-        }).then(blob => new Promise(resolve => {
-            audio = new Audio(URL.createObjectURL(blob));
+            return r.arrayBuffer();
+        }).then(ab => {
+            audioCtx = audioCtx ||
+                new (window.AudioContext || window.webkitAudioContext)();
+            return audioCtx.decodeAudioData(ab);
+        }).then(buf => _acelerarBuffer(buf))
+        .then(buf => new Promise(resolve => {
+            if (gen !== vozGen) { resolve(); return; }   // llegó la respuesta real
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.detune.value = TONO_CENTS;
             try {
-                audioCtx = audioCtx ||
-                    new (window.AudioContext || window.webkitAudioContext)();
-                const src = audioCtx.createMediaElementSource(audio);
                 analyser = audioCtx.createAnalyser();
                 analyser.fftSize = 512;
                 analyserBuf = new Uint8Array(analyser.frequencyBinCount);
                 src.connect(analyser);
                 analyser.connect(audioCtx.destination);
-            } catch (e) { analyser = null; }
-            audio.onended = () => { analyser = null; audio = null; resolve(); };
-            audio.onerror = () => { analyser = null; audio = null; resolve(); };
-            // pause() también resuelve: _finTeatro/barge-in cortan el
-            // audio y la promesa no debe quedar colgada.
-            audio.onpause = () => { analyser = null; audio = null; resolve(); };
-            audio.play().catch(() => resolve());
+            } catch (e) {
+                analyser = null;
+                src.connect(audioCtx.destination);
+            }
+            // API compatible con el <audio> anterior: los llamadores
+            // hacen audio.pause() para barge-in -> aquí es stop().
+            audio = {
+                pause() { try { src.stop(); } catch (e) {} },
+            };
+            const fin = () => { analyser = null; audio = null; resolve(); };
+            src.onended = fin;
+            src.onerror = fin;
+            src.start();
         })).catch(() => {
+            if (gen !== vozGen) return;                  // teatro ya terminó
             console.info('TTS servidor no disponible — usando voz del navegador');
             return hablarNativo(texto);
         });
+    }
+
+    // Parte el guion en frases respetando límites de palabra: los
+    // utterances largos los pausa Chrome a media palabra.
+    function _partirFrases(texto) {
+        const t = String(texto || '').replace(/\s+/g, ' ').trim();
+        if (!t) return [];
+        const partes = [];
+        for (const b of t.split(/(?<=[.!?;])\s+/)) {
+            if (b.length <= 190) { partes.push(b); continue; }
+            let resto = b;
+            while (resto.length > 190) {
+                let corte = resto.lastIndexOf(', ', 190);
+                if (corte < 60) corte = resto.lastIndexOf(' ', 190);
+                if (corte < 60) corte = 190;
+                partes.push(resto.slice(0, corte).trim());
+                resto = resto.slice(corte).trim();
+            }
+            if (resto) partes.push(resto);
+        }
+        return partes;
     }
 
     function hablarNativo(texto) {
         return new Promise(resolve => {
             if (!('speechSynthesis' in window)) return resolve();
             try { speechSynthesis.cancel(); } catch (e) {}
-            const u = new SpeechSynthesisUtterance(texto);
-            u.lang = 'es-CO';
-            u.rate = 1;
+            const partes = _partirFrases(texto);
+            if (!partes.length) return resolve();
             const voces = speechSynthesis.getVoices()
                 .filter(v => v.lang && v.lang.toLowerCase().startsWith('es'));
             const mejor = voces.find(v => v.lang.toLowerCase().startsWith('es-co'))
                 || voces.find(v => /google/i.test(v.name))
                 || voces[0];
-            if (mejor) u.voice = mejor;
+            const gen = vozGen;
             nativoHablando = true;
             nativoT0 = performance.now();
-            u.onboundary = () => { nativoPulso = 1; };
-            u.onend = u.onerror = () => {
+            let fin = false, i = 0;
+            const terminar = () => {
+                if (fin) return;
+                fin = true;
+                clearInterval(desbloqueo);
                 nativoHablando = false; nativoPulso = 0; resolve();
             };
-            speechSynthesis.speak(u);
+            const siguiente = () => {
+                if (fin || gen !== vozGen) return;
+                if (i >= partes.length) return terminar();
+                const u = new SpeechSynthesisUtterance(partes[i++]);
+                u.lang = 'es-CO';
+                u.rate = 1.15;   // tempo caleño (rápido)
+                u.pitch = 0.5;   // voz gruesa (0-2; default 1)
+                if (mejor) u.voice = mejor;
+                u.onboundary = () => { nativoPulso = 1; };
+                u.onend = () => siguiente();
+                u.onerror = () => terminar();
+                speechSynthesis.speak(u);
+            };
+            siguiente();
+            // Chrome congela utterances a mitad de palabra tras ~15 s:
+            // pause+resume periódico lo mantiene fluyendo.
+            const desbloqueo = setInterval(() => {
+                try {
+                    if (speechSynthesis.speaking && !speechSynthesis.paused) {
+                        speechSynthesis.pause();
+                        speechSynthesis.resume();
+                    }
+                } catch (e) {}
+            }, 8000);
             // Seguro: algunos navegadores no disparan onend
             const guardia = setInterval(() => {
                 if (!speechSynthesis.speaking && !speechSynthesis.pending) {
                     clearInterval(guardia);
-                    if (nativoHablando) {
-                        nativoHablando = false; nativoPulso = 0; resolve();
-                    }
+                    terminar();
                 }
             }, 400);
         });
@@ -403,6 +498,12 @@
                      <div>${(it.fases || []).map((f, i) =>
                        `<span class="dvz-chip">${i + 1} · ${esc(f)}</span>`
                      ).join('')}</div></div>`
+                : it.fase
+                    ? `<div style="margin:6px 0;">
+                         <strong>${it.fase.numero || ''} · ${esc(it.titulo)}</strong>
+                         <p style="margin:2px 0;">${esc(it.fase.resumen || '')}</p>
+                         <p style="margin:2px 0;"><em>${esc(it.fase.etiqueta || 'Ejemplo')}:</em>
+                            ${esc(it.fase.ejemplo || '')}</p></div>`
                 : `<a href="${esc(it.url || it.svg)}" target="_blank"
                     rel="noopener">
                     <img src="${esc(it.svg)}" alt="${esc(it.titulo)}"

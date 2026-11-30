@@ -2175,11 +2175,16 @@ class TTSManager {
                 const src = this.audioContext.createBufferSource();
                 src.buffer = buf;
                 src.playbackRate.value = this.playbackSpeed;
+                // Voz más gruesa: -400 cents ≈ 4 semitonos abajo
+                // (factor ~0.794). El buffer ya viene pre-acelerado
+                // x1.15, así el tempo neto queda caleño (~1.1x a 1.2x
+                // de velocidad) sin voz aguda.
+                src.detune.value = -400;
                 src.connect(chain.input);
                 src.start(when);
                 // Pausa breve entre chunks: respiración natural,
                 // evita el encadenado robótico palabra-contra-palabra
-                when += buf.duration / this.playbackSpeed + 0.09;
+                when += buf.duration / (this.playbackSpeed * 0.794) + 0.09;
                 if (i === buffers.length - 1) {
                     src.onended = () => {
                         this.updateButtonState(messageButton, 'idle');
@@ -2200,20 +2205,21 @@ class TTSManager {
     }
 
     _buildParrotChain() {
-        // Cadena de efectos "loro" compartida por todos los chunks:
-        // pasa-altos (voz aguda) + realce de formantes (nasal) +
+        // Cadena de efectos compartida por todos los chunks, afinada
+        // para voz grave: pasa-altos suave (solo recorta el rumble, no
+        // el fundamental) + realce de graves medios (cuerpo de pecho) +
         // compresor + ganancia.
         const ctx = this.audioContext;
         const highPassFilter = ctx.createBiquadFilter();
         highPassFilter.type = 'highpass';
-        highPassFilter.frequency.value = 800;
-        highPassFilter.Q.value = 1;
+        highPassFilter.frequency.value = 150;
+        highPassFilter.Q.value = 0.8;
 
         const peakFilter = ctx.createBiquadFilter();
         peakFilter.type = 'peaking';
-        peakFilter.frequency.value = 2500;
-        peakFilter.Q.value = 2;
-        peakFilter.gain.value = 8;
+        peakFilter.frequency.value = 350;
+        peakFilter.Q.value = 1.2;
+        peakFilter.gain.value = 5;
 
         const compressor = ctx.createDynamicsCompressor();
         compressor.threshold.value = -20;
@@ -2246,11 +2252,29 @@ class TTSManager {
             throw new Error(`Error del servidor: ${response.status}`);
         }
         const buf = await this.audioContext.decodeAudioData(await response.arrayBuffer());
+        const rapido = await this._acelerarChunk(buf);
         if (this._bufCache.size >= 40) {
             this._bufCache.delete(this._bufCache.keys().next().value);
         }
-        this._bufCache.set(text, buf);
-        return buf;
+        this._bufCache.set(text, rapido);
+        return rapido;
+    }
+
+    // Pre-acelera el audio x1.15: al reproducir con detune -400 cents
+    // (voz gruesa, ~4 semitonos abajo) el tempo neto queda ~1.1x =
+    // ritmo caleño rápido. Sin la compresión, bajar el tono alargaría
+    // la duración (pitch y tempo van acoplados en el resampling).
+    async _acelerarChunk(buf) {
+        const F = 1.15;
+        const frames = Math.ceil(buf.duration / F * buf.sampleRate);
+        const off = new OfflineAudioContext(
+            buf.numberOfChannels, frames, buf.sampleRate);
+        const s = off.createBufferSource();
+        s.buffer = buf;
+        s.playbackRate.value = F;
+        s.connect(off.destination);
+        s.start(0);
+        return off.startRendering();
     }
 
     splitChunks(text, maxLen = 380) {

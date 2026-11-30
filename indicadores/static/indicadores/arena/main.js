@@ -28,7 +28,7 @@ const engine = new Engine($('game'));
 const e = engine;
 window.__eng = e;   // hook de depuración/pruebas
 const hud = new HUD(e);
-let mision = null, nivel = null, dif = 1, tIni = 0, killsIni = 0, disparosIni = 0;
+let mision = null, nivel = null, dif = 1, tIni = 0, killsIni = 0;
 let puntos = 0;
 let camp = -1;                 // etapa de campaña activa (-1 = misión suelta)
 let enPantalla = null;
@@ -160,8 +160,8 @@ function pantallaMenu() {
       <div class="niveles">${cards}</div>
       ${htmlAjustes(a)}
       <div class="ctrl" style="margin-top:10px"><b>WASD</b> mover · <b>Shift</b> correr · <b>C/Ctrl</b> agacharse · <b>Espacio</b> saltar<br>
-      <b>Clic izq.</b> emitir pulso · <b>Clic der.</b> estabilizar · <b>R</b> recalibrar · <b>F</b> inspeccionar · <b>E</b> interactuar · <b>Esc</b> pausa</div>
-      <div class="ctrl dim">Progreso guardado en este navegador · sin conexión al servidor</div>
+      <b>Clic izq. (mantener)</b> escanear · <b>Clic der.</b> enfocar · <b>R</b> recalibrar · <b>F</b> inspeccionar · <b>E</b> interactuar · <b>Esc</b> pausa</div>
+      <div class="ctrl dim">El DT-7 normaliza registros corruptos: mantén el rayo sobre ellos hasta sincronizar. Aléjate de su aura de ruido para no perder señal.<br>Progreso guardado en este navegador · sin conexión al servidor</div>
       ${pie()}
     </div>`);
     o.querySelectorAll('.dif').forEach(b => b.onclick = () => { dif = +b.dataset.d; pantallaMenu(); });
@@ -188,7 +188,7 @@ function pantallaBriefing(id, campIdx = -1) {
       <div class="objd">${desc}</div>
       ${et ? `<div class="campnota">▸ ${et.nota}</div>` : ''}
       <div class="datos">
-        <span>� Escáner DT-7 · 30 pulsos</span>
+        <span>📡 Escáner DT-7 · carga autorrecargable</span>
         <span>⚠ Registros de ruido activos</span>
         <span>🎯 ${DIFS[dif]}</span>
       </div>
@@ -243,7 +243,6 @@ function pantallaFin(ok, st = {}) {
       <div class="stat"><div class="v">${Math.floor(st.t / 60)}:${String(st.t % 60).padStart(2, '0')}</div><div class="k">TIEMPO</div></div>
       <div class="stat"><div class="v">${st.k}</div><div class="k">DEPURADOS</div></div>
       <div class="stat"><div class="v">${st.acc}%</div><div class="k">PRECISIÓN</div></div>
-      <div class="stat"><div class="v">${st.hs}</div><div class="k">PULSOS PRECISOS</div></div>
       <div class="stat"><div class="v">${st.pts}</div><div class="k">PUNTOS</div></div>`;
     const o = overlay(`
     <div class="card fin ${ok ? 'ok' : 'ko'}">
@@ -301,23 +300,21 @@ function iniciarMision(id, campIdx = -1) {
     const spec = MAPAS[id].build(e);
     e.mapa = spec;
     e.spawn(spec.spawn, spec.yaw ?? 0);
-    // limpiar() liberó los listeners de 'acierto': re-registrar el global
-    // (hitmarker/puntos) ANTES de crear la misión, que puede añadir el suyo.
-    e.on('acierto', d => {
-        hud.hitmark(d.cabeza, d.mato);
-        if (d.mato) {
-            punt(d.cabeza ? 150 : 100);
-            hud.depurado(d.b?.nombre || 'Registro ruido', d.cabeza);
-            if (d.cabeza) e.sfx.head();
-        } else if (d.cabeza) { punt(15, 'pulso preciso'); e.sfx.head(); }
-        else e.sfx.hit();
+    // limpiar() liberó los listeners de 'depurado': re-registrar el global
+    // (destello de sincronía + puntos) ANTES de crear la misión, que puede
+    // añadir el suyo propio.
+    e.on('depurado', d => {
+        punt(100);
+        hud.syncFlash();
+        hud.depurado(d.b?.nombre || 'Registro normalizado');
+        e.sfx.depurado();
     });
     const ctx = { spec, dif };
     const mkey = camp >= 0 ? ETAPAS[camp].mision : id;
     mision = MISIONES[mkey](e, ctx);
     mision.iniciar?.();
-    tIni = e.t; killsIni = kills(); disparosIni = e.stats.disparos;
-    e.stats.aciertos = 0; e.stats.cabezas = 0;
+    tIni = e.t; killsIni = kills();
+    e.stats.tOn = 0; e.stats.tTotal = 0; e.stats.depurados = 0;
     puntos = 0; hud.score(0); hud.hp(100);
     e.activo = true;
     hud.obj(mision.objetivo);
@@ -340,9 +337,8 @@ function finMision(ok) {
     e.activo = false; e.unlock();
     const t = Math.max(0, Math.round(e.t - tIni));
     const k = kills() - killsIni;
-    const dis = Math.max(1, e.stats.disparos - disparosIni);
-    const acc = Math.round(e.stats.aciertos / dis * 100);
-    const st = { t, k, acc: Math.min(100, acc), hs: e.stats.cabezas, pts: puntos };
+    const acc = e.stats.tTotal > 0 ? Math.round(e.stats.tOn / e.stats.tTotal * 100) : 100;
+    const st = { t, k, acc: Math.min(100, acc), pts: puntos };
     if (ok) {
         e.sfx.win();
         const key = `${nivel}_d${dif}`;
@@ -360,7 +356,7 @@ function finMision(ok) {
 }
 
 /* ---------- Eventos del engine ----------
- * Nota: el listener de 'acierto' se registra dentro de iniciarMision()
+ * Nota: el listener de 'depurado' se registra dentro de iniciarMision()
  * porque limpiar() libera ese canal por misión (ver engine.js). */
 e.on('danio', (n, desde, hp) => { hud.hp(hp); hud.danio(desde); });
 e.on('hp', v => hud.hp(v));
