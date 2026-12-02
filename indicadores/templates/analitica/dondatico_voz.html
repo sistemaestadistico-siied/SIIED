@@ -2,6 +2,9 @@
 {% load static %}
 {% block title %}Don Datico Presentador — voz y tableros{% endblock %}
 
+{# Ya estamos dentro de Don Datico: sin botón flotante #}
+{% block floating_chat %}{% endblock %}
+
 {% block extra_css %}
 <style>
     .dvz-layout { display:block; }
@@ -47,6 +50,49 @@
         cursor:pointer; background:#0d3a66; color:#fff; font-size:1.15rem;
         box-shadow:0 4px 14px rgba(13,58,102,.35); transition:transform .15s; }
     .dvz-send:hover { transform:scale(1.07); }
+
+    /* Selector de experiencia: conversación (Calle del Sabor, noche)
+       vs consulta (escenario de paneo profundo) */
+    .dvz-modos { position:absolute; top:.9rem; right:3.7rem; z-index:7;
+        display:flex; background:rgba(15,23,42,.55); backdrop-filter:blur(4px);
+        border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:.18rem; }
+    .dvz-modos button { border:none; background:transparent; cursor:pointer;
+        color:#cbd5e1; font-size:.72rem; font-weight:600; border-radius:999px;
+        padding:.32rem .8rem; transition:background .2s, color .2s;
+        display:flex; align-items:center; gap:.35rem; }
+    .dvz-modos button.activo { background:#fbbf24; color:#1e293b; }
+    .dvz-modos button:not(.activo):hover { color:#fff; }
+
+    /* Escenario nocturno de la Calle del Sabor (modo conversación) */
+    .dvz-stage.noche { background:linear-gradient(180deg,#060a18 0%,#0b1226 55%,#131b33 100%);
+        border-color:#1e293b; }
+    .dvz-stage.noche .dvz-estado { background:rgba(15,23,42,.75); border-color:#334155;
+        color:#e2e8f0; }
+    .dvz-stage.noche .dvz-caption { background:rgba(15,23,42,.72); color:#fcd34d; }
+    .dvz-stage.noche .dvz-texto { background:rgba(15,23,42,.8); border-color:#334155;
+        color:#f1f5f9; }
+    .dvz-stage.noche .dvz-texto::placeholder { color:#64748b; }
+    .dvz-stage.noche .dvz-fs { background:rgba(15,23,42,.75); border-color:#334155;
+        color:#e2e8f0; }
+    .dvz-stage.noche .dvz-hint { color:#94a3b8; }
+    .dvz-stage.noche .dvz-loading { color:#fcd34d; }
+
+    /* Hilo conversacional: turnos apilados con scroll vertical en vez
+       del strip horizontal de la presentación */
+    .dvz-panel.hilo { flex-direction:column; overflow-y:auto; overflow-x:hidden;
+        max-height:22rem; }
+    .dvz-panel.hilo > .dvz-respuesta { flex:0 0 auto; }
+    .dvz-panel.hilo .dvz-turno-u { align-self:flex-end; max-width:85%;
+        background:var(--siied-blue,#1a5b9e); color:#fff; border-radius:1rem 1rem .2rem 1rem;
+        padding:.5rem .9rem; font-size:.85rem; margin-left:auto; width:fit-content; }
+    .dvz-panel.hilo .dvz-turno-a { background:rgba(255,255,255,.94);
+        border:1px solid var(--siied-border,#e2e8f0); border-radius:1rem 1rem 1rem .2rem;
+        padding:.7rem .95rem; font-size:.88rem; line-height:1.6; color:#334155;
+        max-width:92%; width:fit-content; }
+    .dvz-panel.hilo .dvz-turno-a h4 { font-size:.75rem; color:#0d3a66; margin-bottom:.3rem; }
+    .dvz-panel.hilo .dvz-viznota { display:inline-flex; align-items:center; gap:.4rem;
+        font-size:.72rem; color:#0d9488; background:#f0fdfa; border:1px solid #99f6e4;
+        border-radius:999px; padding:.2rem .7rem; margin-top:.45rem; }
 
     .dvz-fs { position:absolute; top:.9rem; right:.9rem; z-index:7;
         width:2.4rem; height:2.4rem; border-radius:.7rem; cursor:pointer;
@@ -174,6 +220,17 @@
                         <span class="dvz-dot"></span>
                         <span id="dvz-estado-txt">Listo</span>
                     </div>
+                    <div class="dvz-modos" id="dvz-modos" role="group"
+                         aria-label="Modo de experiencia">
+                        <button type="button" data-modo-ui="conversacion"
+                                title="Conversación: charla con Don Datico en la Calle del Sabor — tablas y gráficos se montan en la calle">
+                            <i class="fas fa-comments"></i> Conversación
+                        </button>
+                        <button type="button" data-modo-ui="consulta"
+                                title="Consulta: paneo profundo sobre un tema — tablero completo en el escenario">
+                            <i class="fas fa-binoculars"></i> Consulta
+                        </button>
+                    </div>
                     <button type="button" class="dvz-fs" id="dvz-fs"
                             title="Pantalla completa">
                         <i class="fas fa-expand"></i>
@@ -226,17 +283,29 @@
 }
 </script>
 <script>
+    // Modo de experiencia: conversación (default, Calle del Sabor de
+    // noche) o consulta (escenario de paneo profundo). Se guarda en
+    // localStorage; el escenario 3D se construye según el modo activo
+    // al cargar la página.
+    (function () {
+        var m = localStorage.getItem('dvz_modo_ui') || 'conversacion';
+        if (m !== 'consulta' && m !== 'conversacion') m = 'conversacion';
+        window._DVZ_MODO_UI = m;
+    })();
     window.DD_VOZ = {
         glbUrl: "{% static 'indicadores/models/dondaticolite.glb' %}",
+        lutUrl: "{% static 'indicadores/img/lut_presentador.png' %}",
         consultarUrl: "{% url 'indicadores:dondatico_voz_consultar' %}",
         ttsUrl: "{% url 'indicadores:tts' %}",
         urlValoresGeo: "{% url 'indicadores:api_test_valores_geo' 0 %}",
         urlGeojson: "{% url 'indicadores:api_geojson_indicador' 0 %}",
+        urlGrafico: "{% url 'indicadores:api_get_grafico' 0 %}",
         plotlyUrl: "{% static 'indicadores/js/vendor/plotly-2.32.0.min.js' %}",
+        modoUi: window._DVZ_MODO_UI,
         csrf: "{{ csrf_token }}",
     };
 </script>
-<script type="module" src="{% static 'indicadores/js/dondatico_voz/panel3d.js' %}?v=13"></script>
-<script type="module" src="{% static 'indicadores/js/dondatico_voz/presentador.js' %}?v=3"></script>
-<script src="{% static 'indicadores/js/dondatico_voz/voz.js' %}?v=5"></script>
+<script type="module" src="{% static 'indicadores/js/dondatico_voz/panel3d.js' %}?v=14"></script>
+<script type="module" src="{% static 'indicadores/js/dondatico_voz/presentador.js' %}?v=4"></script>
+<script src="{% static 'indicadores/js/dondatico_voz/voz.js' %}?v=6"></script>
 {% endblock %}

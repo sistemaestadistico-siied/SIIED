@@ -439,7 +439,7 @@ def infraestructura_index(request):
 
 def infraestructura_area(request, area_slug):
     """Vista de un área específica de infraestructura"""
-    area = get_object_or_404(AreaInfraestructura, slug=area_slug, activo=True)
+    area = get_object_or_404(AreaInfraestructura, slug__iexact=area_slug, activo=True)
     areas = AreaInfraestructura.objects.filter(activo=True).prefetch_related(
         'categorias'
     ).order_by('orden', 'nombre')
@@ -459,8 +459,8 @@ def infraestructura_area(request, area_slug):
 
 def infraestructura_categoria(request, area_slug, categoria_slug):
     """Vista de una categoría específica de infraestructura"""
-    area = get_object_or_404(AreaInfraestructura, slug=area_slug, activo=True)
-    categoria = get_object_or_404(CategoriaInfraestructura, slug=categoria_slug, area=area, activo=True)
+    area = get_object_or_404(AreaInfraestructura, slug__iexact=area_slug, activo=True)
+    categoria = get_object_or_404(CategoriaInfraestructura, slug__iexact=categoria_slug, area=area, activo=True)
     
     areas = AreaInfraestructura.objects.filter(activo=True).prefetch_related(
         'categorias'
@@ -488,9 +488,9 @@ def infraestructura_categoria(request, area_slug, categoria_slug):
 
 def infraestructura_subcategoria(request, area_slug, categoria_slug, subcategoria_slug):
     """Vista de una subcategoría específica de infraestructura"""
-    area = get_object_or_404(AreaInfraestructura, slug=area_slug, activo=True)
-    categoria = get_object_or_404(CategoriaInfraestructura, slug=categoria_slug, area=area, activo=True)
-    subcategoria = get_object_or_404(SubcategoriaInfraestructura, slug=subcategoria_slug, categoria=categoria, activo=True)
+    area = get_object_or_404(AreaInfraestructura, slug__iexact=area_slug, activo=True)
+    categoria = get_object_or_404(CategoriaInfraestructura, slug__iexact=categoria_slug, area=area, activo=True)
+    subcategoria = get_object_or_404(SubcategoriaInfraestructura, slug__iexact=subcategoria_slug, categoria=categoria, activo=True)
     
     areas = AreaInfraestructura.objects.filter(activo=True).prefetch_related(
         'categorias'
@@ -519,10 +519,10 @@ def infraestructura_subcategoria(request, area_slug, categoria_slug, subcategori
 
 def infraestructura_grupo(request, area_slug, categoria_slug, subcategoria_slug, grupo_slug):
     """Vista de un grupo de documentos específico de infraestructura"""
-    area = get_object_or_404(AreaInfraestructura, slug=area_slug, activo=True)
-    categoria = get_object_or_404(CategoriaInfraestructura, slug=categoria_slug, area=area, activo=True)
-    subcategoria = get_object_or_404(SubcategoriaInfraestructura, slug=subcategoria_slug, categoria=categoria, activo=True)
-    grupo_documento = get_object_or_404(GrupoDocumento, slug=grupo_slug, subcategoria=subcategoria, activo=True)
+    area = get_object_or_404(AreaInfraestructura, slug__iexact=area_slug, activo=True)
+    categoria = get_object_or_404(CategoriaInfraestructura, slug__iexact=categoria_slug, area=area, activo=True)
+    subcategoria = get_object_or_404(SubcategoriaInfraestructura, slug__iexact=subcategoria_slug, categoria=categoria, activo=True)
+    grupo_documento = get_object_or_404(GrupoDocumento, slug__iexact=grupo_slug, subcategoria=subcategoria, activo=True)
     
     areas = AreaInfraestructura.objects.filter(activo=True).prefetch_related('categorias').order_by('orden', 'nombre')
     
@@ -551,11 +551,11 @@ def infraestructura_grupo(request, area_slug, categoria_slug, subcategoria_slug,
 
 def infraestructura_documento(request, area_slug, categoria_slug, subcategoria_slug, grupo_slug, documento_slug):
     """Vista de un documento específico de infraestructura"""
-    area = get_object_or_404(AreaInfraestructura, slug=area_slug, activo=True)
-    categoria = get_object_or_404(CategoriaInfraestructura, slug=categoria_slug, area=area, activo=True)
-    subcategoria = get_object_or_404(SubcategoriaInfraestructura, slug=subcategoria_slug, categoria=categoria, activo=True)
-    grupo_documento = get_object_or_404(GrupoDocumento, slug=grupo_slug, subcategoria=subcategoria, activo=True)
-    documento = get_object_or_404(DocumentoInfraestructura, slug=documento_slug, grupo_documento=grupo_documento, activo=True, estado='publicado')
+    area = get_object_or_404(AreaInfraestructura, slug__iexact=area_slug, activo=True)
+    categoria = get_object_or_404(CategoriaInfraestructura, slug__iexact=categoria_slug, area=area, activo=True)
+    subcategoria = get_object_or_404(SubcategoriaInfraestructura, slug__iexact=subcategoria_slug, categoria=categoria, activo=True)
+    grupo_documento = get_object_or_404(GrupoDocumento, slug__iexact=grupo_slug, subcategoria=subcategoria, activo=True)
+    documento = get_object_or_404(DocumentoInfraestructura, slug__iexact=documento_slug, grupo_documento=grupo_documento, activo=True, estado='publicado')
     
     areas = AreaInfraestructura.objects.filter(activo=True).prefetch_related(
         'categorias'
@@ -3202,15 +3202,13 @@ def api_indicador_metadata(request):
             'Fecha_Actualizacion': '',  # Campo legacy eliminado (usar Fecha_Publicacion_Metadatos)
             'Fecha_Publicacion_Metadatos': str(i.fecha_publicacion_metadatos) if i.fecha_publicacion_metadatos else '',
             'Correo_Contacto': i.correo_contacto or (i.organismo_responsable.email_contacto if i.organismo_responsable else '') or '',
-            'Telefono_Contacto': i.telefono_contacto or '',
             'Entidad_Institucion': i.organismo_responsable.nombre if i.organismo_responsable else '',
             'Area_Dependencia': i.suborganismo.nombre if i.suborganismo else '',
-            'Nombre_Conjunto_conjunto_datos': i.nombre_conjunto_datos or '',
             'Serie_Historica_Disponible': i.serie_historica_disponible or '',
             'Frecuencia_Difusion': i.frecuencia_difusion or '',
             'Medios_Difusion': i.medios_difusion or '',
             'Referencias': i.referencias or '',
-            'Equipo_Responsable': i.equipo_responsable.nombre if i.equipo_responsable else '',
+            'Equipo_Responsable': i.equipo_responsable_texto or (i.equipo_responsable.nombre if i.equipo_responsable else ''),
             'Nombre_Responsable_Validacion': i.nombre_responsable_validacion or '',
             'Cargo_Responsable_Validacion': i.cargo_responsable_validacion or '',
             'Correo_Responsable_Validacion': i.correo_responsable_validacion or '',
@@ -3710,7 +3708,7 @@ def get_indicadores_simple(request):
                     # Contacto (MSD)
                     'organismo_responsable': indicador.organismo_responsable.nombre if indicador.organismo_responsable else None,
                     'entidad_responsable': indicador.entidad_responsable,
-                    'operacion': indicador.operacion.nombre if indicador.operacion else None,
+                    'operacion': indicador.operacion_texto or (indicador.operacion.nombre if indicador.operacion else None),
                     'suborganismo': indicador.suborganismo.nombre if indicador.suborganismo else None,
                     'correo_contacto': indicador.correo_contacto,
                     'telefono_contacto': indicador.telefono_contacto,
@@ -3745,7 +3743,7 @@ def get_indicadores_simple(request):
                     # NOTA: datos personales del responsable técnico (nombre/cargo/correo/celular)
                     # NO se exponen en el API pública — solo en formularios internos y admin.
                     'referencias': indicador.referencias,
-                    'equipo_responsable': indicador.equipo_responsable.nombre if indicador.equipo_responsable else None,
+                    'equipo_responsable': indicador.equipo_responsable_texto or (indicador.equipo_responsable.nombre if indicador.equipo_responsable else None),
                     # Enlace al catálogo de consulta (si existe, reemplaza a los datos estadísticos)
                     'catalogo_consulta': _payload_catalogo_consulta(indicador.catalogo_consulta) if indicador.catalogo_consulta_id else None,
                 }]
@@ -5921,11 +5919,15 @@ def _generate_audio_coqui_tts(tts, text, lang, accent="latino",
         print(f"Error generando audio con Coqui TTS: {e}")
         raise
 
+_EDGE_TTS_TIMEOUT = 12.0  # seg — si Microsoft se cuelga, caer a piper rápido
+
+
 def _generate_audio_edge_tts(text, lang):
     """Principal: voz neural de Microsoft Edge. es-CO-GonzaloNeural da
     el dejo caleño de Don Datico. Devuelve MP3 — el cliente lo
     decodifica igual que el wav (decodeAudioData agnóstico)."""
     import asyncio
+    import socket
     import edge_tts
 
     voice_map = {
@@ -5942,9 +5944,20 @@ def _generate_audio_edge_tts(text, lang):
     tmp.close()
     try:
         async def _synth():
-            comm = edge_tts.Communicate(text=text, voice=voice)
+            # Voz tierna: tono un poco más agudo y ritmo pausado
+            comm = edge_tts.Communicate(text=text, voice=voice,
+                                        rate='-5%', pitch='+8Hz')
             await comm.save(out)
-        asyncio.run(_synth())
+        # En este host IPv6 resuelve pero los paquetes salen lento o
+        # se caen: DNS solo-IPv4 durante la conexión saliente, y
+        # timeout para caer a piper rápido si el servicio no responde.
+        gai_orig = socket.getaddrinfo
+        socket.getaddrinfo = lambda *a, **kw: [
+            r for r in gai_orig(*a, **kw) if r[0] == socket.AF_INET]
+        try:
+            asyncio.run(asyncio.wait_for(_synth(), _EDGE_TTS_TIMEOUT))
+        finally:
+            socket.getaddrinfo = gai_orig
         with open(out, 'rb') as f:
             audio_data = f.read()
         if not audio_data:

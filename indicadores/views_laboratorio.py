@@ -184,6 +184,27 @@ def _terminos_consulta(consulta):
     ]
 
 
+# Sinonimos estadisticos frecuentes (sin acentos — el scoring corre
+# sobre _norm): lo que dice la gente → lo que dicen las fichas. Sin
+# esto 'poblacion por genero' suma solo 1 hit ('poblacion') en vez de
+# apuntar al indicador de sexo.
+_SINONIMOS_TERMINO = {
+    'genero': 'sexo', 'empleo': 'desempleo',
+    'colegio': 'educacion', 'colegios': 'educacion',
+    'escuela': 'educacion', 'escuelas': 'educacion',
+    'ninos': 'infancia', 'ninas': 'infancia',
+    'hombres': 'sexo', 'mujeres': 'sexo',
+}
+
+
+def _termino_matchea(termino, nombre_norm):
+    """El termino o su sinonimo estadistico aparece en el nombre."""
+    if termino in nombre_norm:
+        return True
+    sin = _SINONIMOS_TERMINO.get(termino)
+    return bool(sin and sin in nombre_norm)
+
+
 def _depurar_registros(candidatos):
     """Segunda criba de indicadores 'registro' encubiertos.
 
@@ -349,7 +370,7 @@ def _contexto_fuentes(request, consulta=''):
             scored = []
             for ind in base:
                 n = _norm(ind['nombre'])
-                hits = sum(1 for t in terminos if t in n)
+                hits = sum(1 for t in terminos if _termino_matchea(t, n))
                 if hits:
                     scored.append((-hits, ind['id']))
             scored.sort()

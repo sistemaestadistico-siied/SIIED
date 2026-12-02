@@ -22,13 +22,41 @@
       })();
     </script>
     {% endif %}
+    <!-- Trampa de errores de arranque: si el bundle falla antes de montar,
+         el mensaje queda visible en el DOM en vez de una página muda. -->
+    <script>
+      window.__errArranque = [];
+      window.addEventListener('error', function (e) {
+        var info = (e.message || '') + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno;
+        if (e.error && e.error.stack) info += ' | ' + String(e.error.stack).split('\n').slice(0, 3).join(' <- ');
+        window.__errArranque.push(info);
+        var el = document.getElementById('err-arranque');
+        if (!el) {
+          el = document.createElement('pre');
+          el.id = 'err-arranque';
+          el.style.cssText = 'position:fixed;bottom:0;left:0;z-index:9999;color:#f88;background:#200;padding:6px;font-size:11px;max-width:100%';
+          document.body.appendChild(el);
+        }
+        el.textContent = window.__errArranque.join('\n').slice(0, 800);
+      }, true);
+    </script>
+    <!-- Puente sesión ↔ juego: el bundle decide si persiste en el
+         servidor del SIIED (usuario autenticado) o cae al respaldo local. -->
+    <script>
+      window.SIMULACION_API = {
+        autenticado: {% if user.is_authenticated %}true{% else %}false{% endif %},
+        csrf: '{{ csrf_token }}',
+        partidas: "{% url 'indicadores:api_simulacion_partidas' %}",
+        partidaBase: "{% url 'indicadores:api_simulacion_partidas' %}"
+      };
+    </script>
     <!-- Plotly del vendor del SIIED: alimenta los gráficos del almanaque
          (misma librería que subtema_detalle) -->
     <script src="{% static 'indicadores/js/vendor/plotly-2.32.0.min.js' %}"></script>
-    <script type="module" crossorigin src="{% static 'indicadores/simulacion/assets/index-DqMmlrXY.js' %}"></script>
+    <script type="module" crossorigin src="{% static 'indicadores/simulacion/assets/index-BTxmvUDy.js' %}"></script>
     <link rel="modulepreload" crossorigin href="{% static 'indicadores/simulacion/assets/preact-uKJizvbH.js' %}">
     <link rel="modulepreload" crossorigin href="{% static 'indicadores/simulacion/assets/three-C6qCptvy.js' %}">
-    <link rel="stylesheet" crossorigin href="{% static 'indicadores/simulacion/assets/index-BNtJT39I.css' %}">
+    <link rel="stylesheet" crossorigin href="{% static 'indicadores/simulacion/assets/index-DRf9QPAW.css' %}">
     <link rel="stylesheet" href="{% static 'indicadores/js/vendor/font-awesome/css/all.min.css' %}">
   </head>
   <body>

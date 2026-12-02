@@ -217,15 +217,39 @@ def _sanear_consulta_spec(spec, ctx):
         elif oc in labels:
             orden = (next(m for m in metricas if m['label'] == oc),
                      bool(spec.get('orden_desc')))
+    columnas_final = _sanear_columnas(spec.get('columnas'), columnas_ok)
+    filtros_final = _sanear_filtros(spec.get('filtros'), columnas_ok)
+    # Rastreo de descartados: columnas/filtros que el LLM pidió pero no
+    # existen en el dataset y se omiten en silencio. Sin este rastro el
+    # usuario pedía "por género", el chart salía solo con totales y
+    # nadie — ni la prosa ni la UI — enteraba al usuario de que el
+    # corte no existe en esa fuente. Es el mismo modo de falla que el
+    # grounding de desagregaciones del chat.
+    cols_pedidas = [str(c) for c in (spec.get('columnas') or [])
+                    if isinstance(c, str)]
+    cols_descartadas = [c for c in cols_pedidas if c not in columnas_final]
+    filts_pedidos = [str(f.get('col')) for f in (spec.get('filtros') or [])
+                     if isinstance(f, dict) and f.get('col')]
+    filts_ok = {f['col'] for f in filtros_final}
+    filts_descartados = [c for c in filts_pedidos if c not in filts_ok]
+    descartados = []
+    if cols_descartadas:
+        descartados.append(
+            'columnas inexistentes omitidas: ' + ', '.join(cols_descartadas))
+    if filts_descartados:
+        descartados.append(
+            'filtros sobre columnas inexistentes omitidos: '
+            + ', '.join(filts_descartados))
     return {
         'dataset_id': ds['id'],
         'dataset_tabla': ds['tabla'],
-        'columnas': _sanear_columnas(spec.get('columnas'), columnas_ok),
+        'columnas': columnas_final,
         'metricas': metricas,
-        'filtros': _sanear_filtros(spec.get('filtros'), columnas_ok),
+        'filtros': filtros_final,
         'orden': orden,
         'limite': max(1, min(_int_seguro(spec.get('limite'), 100), 500)),
         'titulo': str(spec.get('titulo') or '')[:120],
+        'descartados': descartados,
     }, None
 
 
@@ -528,6 +552,7 @@ def _ejecutar_consultas(service, ctx, consultas):
             'dataset': saneada['dataset_tabla'],
             'ok': res['ok'], 'error': res['error'],
             'columnas': res['columnas'], 'filas': res['filas'],
+            'descartados': saneada.get('descartados') or [],
         })
     return resultados
 
@@ -542,6 +567,7 @@ def _resumen_resultados(resultados):
             'ok': r['ok'],
             'error': r['error'],
             'columnas': r['columnas'],
+            'descartados': r.get('descartados') or [],
             'filas': (r['filas'] or [])[:40],
         })
     return json.dumps(resumen, ensure_ascii=False, default=str)[:12000]

@@ -172,7 +172,8 @@
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/",
+    "postfx": "{% static 'indicadores/js/postfx.js' %}"
   }
 }
 </script>
@@ -184,6 +185,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { crearPipeline } from 'postfx';
 
 document.addEventListener('DOMContentLoaded', function() {
     // --- Variables y referencias (mismo flujo que template original) ---
@@ -628,6 +630,17 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.xr.enabled = true;
+    
+    // Acabado de cuento ilustrado: ACES + bloom discreto de luminarias
+    // + LUT nostálgica papel-crema + viñeta suave. El grano va bajo:
+    // la estética pixelada (antialias off) ya aporta su propia textura.
+    const fx = crearPipeline(renderer, scene, camera, {
+        lutUrl: "{% static 'indicadores/img/lut_subtema.png' %}",
+        bloom: { strength: 0.28, radius: 0.4, threshold: 0.85 },
+        exposicion: 1.05,
+        vineta: 0.22,
+        grano: 0.018,
+    });
     
     // Crear wrapper para el canvas y controles (importante para móviles)
     const canvasWrapper = document.createElement('div');
@@ -2879,6 +2892,250 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
         modoJuego: false // Se activa con tecla 'G'
     };
 
+    /* ============================================================
+       XR INMERSIVO — el visor te convierte EN Don Datico.
+       Diseño de confort e interacción (la mitad de la inmersión
+       está en las manos):
+       - En VR no hay tercera persona: mareo garantizado. El rig
+         sigue la posición+yaw del ave y la cabeza mira libre.
+       - Stick izquierdo: avanzar/retroceder/girar — escribe en el
+         MISMO canal de teclas virtuales que usan los joysticks
+         móviles; la física del vuelo no se toca.
+       - Stick derecho vertical: subir/bajar (la altura es lo que
+         más mareo da si va en el stick de movimiento).
+       - Mano derecha: rayo láser para leer los datos de las torres
+         (el tooltip HTML no existe dentro del visor — hay que
+         traerlo al mundo). Gatillo: fija/suelta la ficha.
+       - Muñeca izquierda: contador de chontaduros, visible al
+         levantar la mano como un reloj.
+       - Viñeta de confort: oscurece la periferia en proporción a
+         la velocidad — el cerebro perdona el movimiento en el
+         centro de la vista.
+       ============================================================ */
+    const xrState = {
+        activo: false,
+        prevModoJuego: false,
+        ctrlDer: null, ctrlIzq: null,
+        barraHoverXR: null,
+        fijada: false,               // tooltip fijado con el gatillo
+        velOrig: gameState.velocidad,
+        velRotOrig: gameState.velocidadRotacion,
+    };
+
+    // Controladores: el índice 0/1 no garantiza mano — se resuelve
+    // por handedness en cada poll (los visores reportan tarde).
+    const xrCtrl0 = renderer.xr.getController(0);
+    const xrCtrl1 = renderer.xr.getController(1);
+    camRig.add(xrCtrl0, xrCtrl1);
+
+    // Rayo láser diestro: línea fina cian + punta de impacto
+    const laserGeo = new THREE.BufferGeometry().setFromPoints(
+        [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+    const laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({
+        color: 0x66e0ff, transparent: true, opacity: .55 }));
+    laser.scale.z = 30;
+    laser.visible = false;
+    const laserPunta = new THREE.Mesh(
+        new THREE.SphereGeometry(.12, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0x9beaff }));
+    laserPunta.visible = false;
+
+    // Ficha de datos flotante: sprite con canvas, se reescribe solo
+    // cuando cambia la torre apuntada (texture update es lo costoso)
+    const cvTip = document.createElement('canvas');
+    cvTip.width = 512; cvTip.height = 288;
+    const gTip = cvTip.getContext('2d');
+    const texTip = new THREE.CanvasTexture(cvTip);
+    texTip.colorSpace = THREE.SRGBColorSpace;
+    const tipSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: texTip, transparent: true, depthTest: false }));
+    tipSprite.scale.set(7, 3.9, 1);
+    tipSprite.visible = false;
+    scene.add(laserPunta, tipSprite);
+    let _tipKey = '';
+
+    function _pintarTip(ud) {
+        gTip.clearRect(0, 0, 512, 288);
+        gTip.fillStyle = 'rgba(8,14,26,.92)';
+        gTip.beginPath(); gTip.roundRect(0, 0, 512, 288, 22); gTip.fill();
+        gTip.strokeStyle = 'rgba(120,200,255,.5)'; gTip.lineWidth = 3;
+        gTip.beginPath(); gTip.roundRect(2, 2, 508, 284, 20); gTip.stroke();
+        gTip.fillStyle = '#8fd8ff';
+        gTip.font = 'bold 34px system-ui';
+        gTip.fillText(('🏙️ ' + (ud.label || '')).slice(0, 26), 26, 52);
+        gTip.fillStyle = '#fff';
+        gTip.font = 'bold 46px system-ui';
+        gTip.fillText(String(ud.valor), 26, 118);
+        gTip.fillStyle = '#c8d4e8';
+        gTip.font = '27px system-ui';
+        gTip.fillText((ud.serie || '').slice(0, 30), 26, 162);
+        gTip.fillStyle = '#9fb4d0';
+        gTip.font = '24px system-ui';
+        gTip.fillText(`🏢 ${ud.tipo} — altura ${ud.altura}m (${ud.proporcion})`, 26, 204);
+        if (ud.desagregaciones && ud.desagregaciones !== 'N/A') {
+            gTip.fillStyle = '#7e94b0';
+            gTip.font = '21px system-ui';
+            gTip.fillText(('📊 ' + ud.desagregaciones).slice(0, 42), 26, 244);
+        }
+        texTip.needsUpdate = true;
+    }
+
+    // Contador de muñeca: sprite pequeño en el control izquierdo,
+    // mirando hacia adentro — se lee al levantar la mano.
+    const cvHud = document.createElement('canvas');
+    cvHud.width = 256; cvHud.height = 128;
+    const gHud = cvHud.getContext('2d');
+    const texHud = new THREE.CanvasTexture(cvHud);
+    texHud.colorSpace = THREE.SRGBColorSpace;
+    const hudSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: texHud, transparent: true, depthTest: false }));
+    hudSprite.scale.set(1.6, .8, 1);
+    hudSprite.position.set(0, .06, .1);
+    hudSprite.visible = false;
+    let _hudVal = -1;
+    function _pintarHud() {
+        gHud.clearRect(0, 0, 256, 128);
+        gHud.fillStyle = 'rgba(8,14,26,.85)';
+        gHud.beginPath(); gHud.roundRect(0, 0, 256, 128, 26); gHud.fill();
+        gHud.fillStyle = '#ffd98a';
+        gHud.font = 'bold 52px system-ui';
+        gHud.textAlign = 'center';
+        gHud.fillText(`🍑 ${gameState.chontadurosRecolectados}/${chontaduros.length}`, 128, 80);
+        texHud.needsUpdate = true;
+    }
+
+    // Viñeta de confort: anillo oscuro pegado a la cámara (como
+    // hija de la cámara sigue al HMD automáticamente)
+    const cvVin = document.createElement('canvas');
+    cvVin.width = cvVin.height = 256;
+    const gVin = cvVin.getContext('2d');
+    const grVin = gVin.createRadialGradient(128, 128, 60, 128, 128, 128);
+    grVin.addColorStop(0, 'rgba(0,0,0,0)');
+    grVin.addColorStop(.72, 'rgba(0,0,0,0)');
+    grVin.addColorStop(1, 'rgba(0,0,0,.92)');
+    gVin.fillStyle = grVin; gVin.fillRect(0, 0, 256, 256);
+    const texVin = new THREE.CanvasTexture(cvVin);
+    const vineta = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.2, 1.2),
+        new THREE.MeshBasicMaterial({ map: texVin, transparent: true,
+            opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+    vineta.position.z = -.35;
+    vineta.renderOrder = 999;
+    camera.add(vineta);
+
+    // Ciclo de sesión: entrar al visor ES subirse al ave
+    renderer.xr.addEventListener('sessionstart', () => {
+        xrState.activo = true;
+        xrState.prevModoJuego = gameState.modoJuego;
+        gameState.modoJuego = true;
+        controls.enabled = false;
+        donDatico.visible = false;          // estás DENTRO del ave
+        // Velocidades de confort: el vuelo en primera persona marea
+        // al doble de lo que marea en pantalla
+        gameState.velocidad = xrState.velOrig * .65;
+        gameState.velocidadRotacion = xrState.velRotOrig * .6;
+        hudSprite.visible = true;
+        _pintarHud();
+    });
+    renderer.xr.addEventListener('sessionend', () => {
+        xrState.activo = false;
+        gameState.modoJuego = xrState.prevModoJuego;
+        controls.enabled = !xrState.prevModoJuego;
+        donDatico.visible = true;
+        gameState.velocidad = xrState.velOrig;
+        gameState.velocidadRotacion = xrState.velRotOrig;
+        laser.visible = laserPunta.visible = false;
+        tipSprite.visible = hudSprite.visible = false;
+        vineta.material.opacity = 0;
+        xrState.fijada = false;
+        xrState.barraHoverXR = null;
+    });
+
+    /* Polling de los inputSources: thumbsticks → teclas virtuales.
+       Gatillo diestro → fija/suelta la ficha de datos. */
+    const _xrBotonesPrev = [false, false];
+    function pollXR() {
+        if (!renderer.xr.isPresenting) return;
+        const session = renderer.xr.getSession?.();
+        if (!session) return;
+        const dz = v => Math.abs(v) < .3 ? 0 : v;
+        // Apagar teclas del frame anterior (los sticks vuelven a
+        // centro solos — no hay keyup en thumbstick)
+        gameState.teclas['w'] = gameState.teclas['s'] = false;
+        gameState.teclas['a'] = gameState.teclas['d'] = false;
+        gameState.teclas[' '] = gameState.teclas['shift'] = false;
+        let ci = 0;
+        for (const src of session.inputSources) {
+            const gp = src.gamepad;
+            if (!gp) continue;
+            const ctrl = ci === 0 ? xrCtrl0 : xrCtrl1;
+            const ax = i => gp.axes[i] || 0;
+            const bx = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+            // Thumbstick XR estándar en axes[2],[3], fallback [0],[1]
+            const sx = dz(ax(2) || ax(0)), sy = dz(ax(3) || ax(1));
+            if (src.handedness === 'left') {
+                xrState.ctrlIzq = ctrl;
+                if (hudSprite.parent !== ctrl) ctrl.add(hudSprite);
+                gameState.teclas['w'] = sy < 0;
+                gameState.teclas['s'] = sy > 0;
+                gameState.teclas['a'] = sx < 0;
+                gameState.teclas['d'] = sx > 0;
+            } else if (src.handedness === 'right') {
+                xrState.ctrlDer = ctrl;
+                if (laser.parent !== ctrl) ctrl.add(laser);
+                gameState.teclas[' '] = sy < 0;       // empujar: subir
+                gameState.teclas['shift'] = sy > 0;   // halar: bajar
+                // Gatillo: borde de subida → fijar/soltar ficha
+                const fuego = bx(0);
+                if (fuego && !_xrBotonesPrev[ci] && xrState.barraHoverXR) {
+                    xrState.fijada = !xrState.fijada;
+                }
+                _xrBotonesPrev[ci] = fuego;
+            }
+            ci++;
+        }
+    }
+
+    /* Láser sobre las torres: raycast desde la mano derecha cada
+       frame. Muestra la ficha mientras apunta; el gatillo la fija
+       para soltar la mano y leer tranquilo. */
+    const _xrRay = new THREE.Raycaster();
+    const _xrMat = new THREE.Matrix4();
+    const _xrOrigen = new THREE.Vector3();
+    function actualizarLaserXR() {
+        if (!xrState.activo || !xrState.ctrlDer) {
+            if (tipSprite.visible && !xrState.fijada) tipSprite.visible = false;
+            return;
+        }
+        laser.visible = true;
+        _xrMat.identity().extractRotation(xrState.ctrlDer.matrixWorld);
+        _xrRay.ray.origin.setFromMatrixPosition(xrState.ctrlDer.matrixWorld);
+        _xrRay.ray.direction.set(0, 0, -1).applyMatrix4(_xrMat);
+        const hits = _xrRay.intersectObjects(grupoBarras.children, true);
+        let obj = null, punto = null;
+        if (hits.length) {
+            punto = hits[0].point;
+            obj = hits[0].object;
+            while (obj.parent && obj.userData.valor === undefined) obj = obj.parent;
+            if (obj.userData.valor === undefined) obj = null;
+        }
+        if (obj) {
+            xrState.barraHoverXR = obj;
+            const ud = obj.userData;
+            laserPunta.visible = true;
+            laserPunta.position.copy(punto);
+            const key = String(ud.label) + String(ud.valor);
+            if (key !== _tipKey) { _tipKey = key; _pintarTip(ud); }
+            tipSprite.visible = true;
+            tipSprite.position.copy(punto);
+            tipSprite.position.y += 3.2;   // flota sobre el impacto
+        } else {
+            xrState.barraHoverXR = null;
+            laserPunta.visible = false;
+            if (!xrState.fijada) { tipSprite.visible = false; _tipKey = ''; }
+        }
+    }
+
     // ========== SISTEMA DE ANIMACIÓN DE DON DATICO ==========
     // Estado interno del animador (fases, objetivos suavizados)
     const daticoAnim = {
@@ -3734,6 +3991,9 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
 
     function animate() {
         controls.update();
+        // Entrada XR antes de la física: los thumbsticks escriben en
+        // el mismo canal de teclas que el teclado/joystick móvil
+        pollXR();
         // Delta de tiempo real para el sistema de animación (limitado para evitar saltos)
         const ahoraFrame = performance.now();
         const dt = Math.min((ahoraFrame - ultimoTiempoFrame) / 1000, 0.05);
@@ -3831,15 +4091,30 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             donDatico.position.y = Math.max(1, Math.min(30, donDatico.position.y));
             
             // Cámara en tercera persona siguiendo a Don Datico (DETRÁS, no selfie)
-            const offsetCamara = new THREE.Vector3(0, 5, -8); // Negativo en Z para estar DETRÁS
-            offsetCamara.applyQuaternion(donDatico.quaternion);
-            const posicionObjetivo = new THREE.Vector3().addVectors(donDatico.position, offsetCamara);
-            camera.position.lerp(posicionObjetivo, 0.1);
-            
-            // Mirar ligeramente adelante del loro para mejor visibilidad
-            const puntoMira = donDatico.position.clone();
-            puntoMira.y += 1; // Mirar un poco más arriba del centro del loro
-            camera.lookAt(puntoMira);
+            // — SOLO en pantalla plana. En VR la cabeza del usuario
+            // no se arrastra: el rig sigue al ave al final del frame.
+            if (!renderer.xr.isPresenting) {
+                const offsetCamara = new THREE.Vector3(0, 5, -8); // Negativo en Z para estar DETRÁS
+                offsetCamara.applyQuaternion(donDatico.quaternion);
+                const posicionObjetivo = new THREE.Vector3().addVectors(donDatico.position, offsetCamara);
+                camera.position.lerp(posicionObjetivo, 0.1);
+
+                // Mirar ligeramente adelante del loro para mejor visibilidad
+                const puntoMira = donDatico.position.clone();
+                puntoMira.y += 1; // Mirar un poco más arriba del centro del loro
+                camera.lookAt(puntoMira);
+            }
+
+            // Viñeta de confort: periferia oscura en proporción al
+            // movimiento — suaviza el onset/offset con lerp
+            const objVin = moviendose ? .6 : 0;
+            vineta.material.opacity += (objVin - vineta.material.opacity) * .08;
+
+            // Contador de muñeca: repintar solo si cambió
+            if (xrState.activo && gameState.chontadurosRecolectados !== _hudVal) {
+                _hudVal = gameState.chontadurosRecolectados;
+                _pintarHud();
+            }
             
             // Detectar colisiones con chontaduros
             detectarColisiones();
@@ -3873,15 +4148,25 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             }
         });
 
-        // En VR el HMD sobreescribe la pose local de la cámara; se
-        // transfiere el encuadre del orbit al rig.
+        // En VR el HMD posee la pose local de la cámara. Dos modos:
+        // - en vuelo (modoJuego, el caso normal en VR): el rig sigue
+        //   la posición del ave con su yaw — la cabeza mira libre
+        //   encima; NUNCA se arrastra la vista en tercera persona.
+        // - fuera de juego: se conserva el encuadre del orbit.
         if (renderer.xr.isPresenting) {
-            camRig.position.copy(camera.position);
-            camRig.quaternion.copy(camera.quaternion);
+            if (gameState.modoJuego) {
+                camRig.position.copy(donDatico.position);
+                camRig.position.y += 1.1;      // ojos sobre el lomo del ave
+                camRig.rotation.set(0, donDatico.rotation.y, 0);
+            } else {
+                camRig.position.copy(camera.position);
+                camRig.quaternion.copy(camera.quaternion);
+            }
             camera.position.set(0, 0, 0);
             camera.quaternion.identity();
+            actualizarLaserXR();
         }
-        renderer.render(scene, camera);
+        fx.render(dt);
     }
     // setAnimationLoop (no rAF): requerido por WebXR. animationId queda
     // null; la limpieza usa renderer.setAnimationLoop(null).
@@ -3896,6 +4181,7 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             camera.aspect = newWidth / newHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(newWidth, newHeight);
+            fx.setSize(newWidth, newHeight);
             canvasWrapper.style.width = '100vw';
             canvasWrapper.style.height = '100vh';
         };
@@ -3926,6 +4212,7 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             camera.aspect = newWidth / height;
             camera.updateProjectionMatrix();
             renderer.setSize(newWidth, height);
+            fx.setSize(newWidth, height);
         });
         resizeObserver.observe(container);
         

@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 _MAX_CONSULTA = 3000
 _HABLAR_MAX = 900          # tope de caracteres narrados (latencia TTS)
+_HABLAR_MAX_TABLERO = 1600  # consulta: el análisis del tablero es la pieza
+                            # principal — merece el doble de aire que una
+                            # respuesta de chat
 
 
 # ----------------------------------------------------------------------
@@ -125,10 +128,142 @@ def _numeros_a_voz(texto):
     return _NUM_TOK.sub(_tok, texto).replace('%', ' por ciento')
 
 
-def _recortar_hablar(texto, limite=_HABLAR_MAX):
-    """Dígitos → palabras y recorta a límite de oración para el TTS."""
+_RX_MD_LINK = re.compile(r'\[([^\]]+)\]\([^)]+\)')
+_RX_URL_PELADA = re.compile(r'https?://\S+|www\.\S+')
+
+
+import re as _re_seg
+
+_RX_MARCA_VIZ = _re_seg.compile(r'[\[\{⟦【]\s*(\d{1,2})\s*[\]\}⟧】]')
+_RX_MARCA_VIZ_ESTRICTA = _re_seg.compile(r'⟦\s*(\d{1,2})\s*⟧')
+
+
+def _segmentar_narracion(texto, vizs):
+    """Parte la narración en segmentos mapeados a paneles del escenario.
+
+    El LLM marca con ⟦N⟧ la oración donde empieza a hablar de la
+    N-ésima visualización que adjuntó (1-based). Esas marcas no se
+    narran ni se pintan: solo delimitan qué tramo de voz corresponde
+    a qué panel, para que la cámara visite los tableros EN el orden
+    y EN el momento en que la voz los describe — el desfase histórico
+    era que la cámara recorría en orden de montaje con tiempos fijos.
+
+    Fallback determinista: si el LLM no puso marcas (o las mangló),
+    se busca la primera mención del título/indicador de cada viz en
+    las oraciones del texto. Si ni así hay mapeo y hay vizs, se
+    reparten parejo entre los segmentos — el peor caso degrada al
+    comportamiento anterior en vez de romperse.
+
+    Devuelve [{'texto': str, 'panel': int|None}] — panel es el índice
+    0-based de la viz en la lista vizs.
+    """
+    if not texto:
+        return []
+    import re as re
+    # Normalizar variantes de marca a la estricta y partir por oraciones
+    partes = []
+    # split conservando las marcas al inicio de cada fragmento
+    tokens = _RX_MARCA_VIZ.split(texto)
+    # tokens = [pre, '1', seg1, '2', seg2, ...] cuando hay marcas
+    hay_marcas = len(tokens) > 1
+    segmentos = []  # (panel|None, texto)
+    if hay_marcas:
+        pre = tokens[0].strip()
+        if pre:
+            segmentos.append([None, pre])
+        i = 1
+        while i + 1 <= len(tokens) - 1:
+            try:
+                n = int(tokens[i])
+            except (TypeError, ValueError):
+                n = 0
+            seg_txt = (tokens[i + 1] or '').strip()
+            if seg_txt:
+                segmentos.append([n - 1 if n >= 1 else None, seg_txt])
+            i += 2
+    else:
+        # Sin marcas: una sola pieza — el mapeo se intenta por oración
+        segmentos = [[None, texto.strip()]]
+
+    # Si un solo segmento gigante sin marcas (o con marcas solo al
+    # inicio), conviene repartir por oraciones para granularidad de
+    # la cámara — pero solo cuando hay vizs que repartir.
+    if vizs and (not hay_marcas or len(segmentos) <= 1):
+        oraciones = [o.strip() for o in
+                     re.split(r'(?<=[.!?…])\s+', segmentos[0][1]) if o.strip()]
+        if len(oraciones) > 1:
+            segmentos = [[None, o] for o in oraciones]
+
+    # Fallback por mención de título/indicador: primera oración que
+    # mencione cada viz (solo si esa viz no quedó mapeada por marca)
+    if vizs:
+        paneles_marcados = {s[0] for s in segmentos if s[0] is not None}
+        mapeo_mencion = {}
+        for vi, v in enumerate(vizs):
+            if vi in paneles_marcados:
+                continue
+            titulo = (v.get('titulo') or v.get('indicador') or '').lower()
+            palabras = [w for w in re.findall(r'[a-záéíóúñ]{4,}', titulo)
+                        if w not in ('para', 'sobre', 'entre', 'gráfico',
+                                     'grafico', 'desde', 'hasta')]
+            if not palabras:
+                continue
+            for si, (_, stxt) in enumerate(segmentos):
+                sl = stxt.lower()
+                # mención fuerte: la mayoría de palabras del título.
+                # Insensible a plural: 'comunas' hace match con 'comuna'
+                # — sin esto el fallback perdía menciones literales y el
+                # panel caía en el reparto parejo sobre el intro genérico.
+                def _hit(w):
+                    if w in sl:
+                        return True
+                    stem = re.sub(r'(es|s)$', '', w)
+                    return len(stem) >= 4 and re.search(
+                        r'\b' + re.escape(stem), sl) is not None
+                hits = sum(1 for w in palabras if _hit(w))
+                if palabras and hits >= max(1, len(palabras) * 0.6):
+                    if si not in mapeo_mencion.values():
+                        mapeo_mencion[vi] = si
+                    break
+        for vi, si in mapeo_mencion.items():
+            if segmentos[si][0] is None:
+                segmentos[si][0] = vi
+
+        # Reparto parejo de último recurso: vizs sin mención alguna
+        mapeados = {s[0] for s in segmentos if s[0] is not None}
+        huerfanas = [vi for vi in range(len(vizs)) if vi not in mapeados]
+        if huerfanas and segmentos:
+            libres = [i for i, s in enumerate(segmentos) if s[0] is None]
+            # El primer tramo suele ser el intro de cortesía ('mirá ve,
+            # acá traje...'): si sobran tramos libres, no desperdiciar
+            # un panel en él — la cámara apertura es del ave, no de un
+            # tablero que la voz todavía no presenta.
+            if len(libres) > len(huerfanas) and libres and libres[0] == 0:
+                libres = libres[1:]
+            for vi, si in zip(huerfanas, libres):
+                segmentos[si][0] = vi
+
+    return [{'texto': stxt, 'panel': panel}
+            for panel, stxt in segmentos if stxt]
+
+
+def _recortar_hablar(texto, limite=_HABLAR_MAX, convertir_numeros=True):
+    """Dígitos → palabras y recorta a límite de oración para el TTS.
+
+    Los enlaces no se narran: [texto](url) queda como 'texto' y las
+    URLs peladas se eliminan — el pico no debe leer direcciones.
+
+    convertir_numeros=False preserva los dígitos: la segmentación
+    voz→panel los necesita — si '⟦1⟧' se vuelve '⟦uno⟧' la marca
+    deja de reconocerse y el recorrido de cámara pierde el orden
+    narrado (la conversión se aplica después, por segmento)."""
     texto = ' '.join(str(texto or '').split())
-    texto = _numeros_a_voz(texto)
+    texto = _RX_MD_LINK.sub(r'\1', texto)
+    texto = _RX_URL_PELADA.sub('', texto)
+    texto = re.sub(r'\s{2,}', ' ', texto)
+    texto = re.sub(r'\s+([.,;:!?])', r'\1', texto).strip()
+    if convertir_numeros:
+        texto = _numeros_a_voz(texto)
     if len(texto) <= limite:
         return texto
     corte = max(texto.rfind('.', 0, limite),
@@ -153,6 +288,30 @@ def _quiere_tablero_nuevo(consulta):
         'desde cero', 'empezar de nuevo', 'empeza de nuevo',
         'empezar de cero', 'borra el tablero', 'elimina el tablero',
         'descarta el tablero'))
+
+
+def _quiere_repetir(consulta):
+    """'muéstramelo otra vez' / 'de nuevo' / 'esos cuadros' → repetir
+    lo último mostrado, NO volver a buscar. Si el usuario pide un
+    tablero nuevo explícito, no aplica (eso es otra intención)."""
+    if _quiere_tablero_nuevo(consulta):
+        return False
+    q = _normtxt(consulta)
+    return any(p in q for p in (
+        'otra vez', 'de nuevo', 'repite', 'repeti', 'repetir',
+        'vuelve a mostrar', 'vuelva a mostrar', 'muestra de nuevo',
+        'muestrame de nuevo', 'muestramelo', 'lo mismo', 'el mismo',
+        'la misma', 'ese cuadro', 'esos cuadros', 'esa grafica',
+        'esas graficas', 'ese tablero', 'el anterior',
+        'los anteriores', 'como antes'))
+
+
+def _guardar_ultimo(request, resp):
+    """Guarda la última respuesta con bloques visuales para repetirla
+    literal después ('muéstralo otra vez') sin volver a consultar."""
+    if resp.get('ok') and resp.get('bloques'):
+        request.session['dvoz_ultimo'] = resp
+        request.session.modified = True
 
 
 def _detectar_modo(consulta):
@@ -194,12 +353,229 @@ def _extraer_enlaces(payload, prof=0):
     return out
 
 
-def _consultar_chat(request, consulta):
+def _ids_indicadores_payload(payload, prof=0):
+    """Extrae ids de indicadores de los tool_results: entradas con
+    'indicador_id' o dicts de indicador (id + similitud/unidad/tema).
+    Sirve para el fallback de adjunte cuando el LLM redacta como si
+    hubiera mostrado el gráfico pero no invocó la tool."""
+    ids = []
+    if prof > 5:
+        return ids
+    if isinstance(payload, dict):
+        if isinstance(payload.get('id'), int) and any(
+                k in payload for k in ('similitud', 'unidad_medida',
+                                       'tema', 'dominio')):
+            ids.append(payload['id'])
+        for k, v in payload.items():
+            kl = str(k).lower()
+            if 'indicador' in kl and isinstance(v, int):
+                ids.append(v)
+            elif isinstance(v, (dict, list)):
+                ids.extend(_ids_indicadores_payload(v, prof + 1))
+    elif isinstance(payload, list):
+        for it in payload:
+            ids.extend(_ids_indicadores_payload(it, prof + 1))
+    return ids
+
+
+_RX_INTENT_VIZ = re.compile(
+    r'gr[aá]fic|mapa|visualiz|mu[ée]str|trae|ense[ñn]|\bver\b|\bveo\b', re.I)
+
+
+_STOPWORDS_VIZ = frozenset(
+    'el la los las un una unos unas de del por para con en y o a al '
+    'me te se lo le les que cual cuales como cuantos cuantas hay '
+    'traeme trae muestra muestrame ensena ensename ver veo grafico '
+    'grafica graficos mapa mapas visualizacion visualiza quiero dame '
+    'puedes podrias favor sobre del entre'.split())
+
+# Sinónimos estadísticos frecuentes: lo que dice la gente → lo que
+# dice la ficha del indicador.
+_SINONIMOS_VIZ = {
+    'genero': 'sexo', 'género': 'sexo', 'empleo': 'desempleo',
+    'colegios': 'educación', 'colegio': 'educación',
+}
+
+
+def _acc_rx(palabra):
+    """Regex insensible a tildes: poblacion → poblaci[oó]n."""
+    m = {'a': '[aá]', 'e': '[eé]', 'i': '[ií]', 'o': '[oó]', 'u': '[uú]'}
+    return ''.join(m.get(c, c) for c in palabra.lower())
+
+
+def _palabras_contenido(consulta):
+    return [w for w in re.findall(r'[a-záéíóúñü]{3,}', consulta.lower())
+            if w not in _STOPWORDS_VIZ]
+
+
+def _buscar_indicadores_viz(consulta, top=3):
+    """Búsqueda híbrida de indicadores para el adjunte visual.
+
+    1) Semántica (embeddings) con la consulta limpia de palabras de
+       intención — 'traeme el grafico de' contamina el embedding.
+    2) Si queda vacía (el vocabulario del usuario no siempre coincide
+       con el de las fichas: 'genero' vs 'sexo'), icontains insensible
+       a tildes sobre el nombre con la palabra de contenido más larga,
+       refinando con el resto de palabras y sus sinónimos.
+    """
+    from .models import Indicador
+    ids = []
+    palabras = _palabras_contenido(consulta)
+    limpia = ' '.join(palabras) or consulta
+    try:
+        from .search import SemanticSearch
+        res = SemanticSearch().buscar_similar(
+            consulta=limpia, tipo_doc='indicador', top_k=top, umbral=0.35)
+        ids = [r['referencia_id'] for r in (res or [])
+               if r.get('referencia_id')]
+    except Exception as e:
+        logger.warning('[DVoz] búsqueda semántica viz: %s', e)
+    if ids:
+        return ids
+    if not palabras:
+        return []
+    # La más larga suele ser el sustantivo tema ('poblacion')
+    clave = max(palabras, key=len)
+    qs = Indicador.objects.filter(
+        activo=True, datos__isnull=False,
+        nombre__iregex=_acc_rx(clave)).distinct()
+    for w in palabras:
+        if w == clave:
+            continue
+        sin = _SINONIMOS_VIZ.get(w)
+        if sin:
+            qs = qs.filter(nombre__iregex=f'{_acc_rx(w)}|{_acc_rx(sin)}')
+        else:
+            fil = qs.filter(nombre__iregex=_acc_rx(w))
+            if fil.exists():        # refina solo si no vacía el corte
+                qs = fil
+    ids = list(qs.values_list('id', flat=True)[:top])
+    if not ids:
+        # Sin cruce fino: la palabra clave sola al menos ubica el tema
+        qs = Indicador.objects.filter(
+            activo=True, datos__isnull=False,
+            nombre__iregex=_acc_rx(clave)).distinct()
+        ids = list(qs.values_list('id', flat=True)[:top])
+    return ids
+
+
+def _enlaces_indicador(ind):
+    """URLs públicas del indicador — mismo contrato que usa la tool
+    mostrar_visualizacion, para que el click del panel lleve a la
+    ficha del subtema también cuando la viz la adjunta el fallback."""
+    from django.urls import reverse
+    enlaces = {}
+    try:
+        sub = ind.subtema
+        if sub and sub.tema and sub.tema.dominio:
+            d, t = sub.tema.dominio, sub.tema
+            enlaces['subtema'] = {
+                'url': reverse('indicadores:subtema_detalle',
+                               args=[d.slug, t.slug, sub.slug]),
+                'label': f'Ficha del indicador: {sub.nombre}',
+            }
+    except Exception:
+        pass
+    return enlaces
+
+
+def _vizs_fallback(indicador_ids, consulta, max_n=2):
+    """Adjunta las visualizaciones que el LLM debió pedir con la tool:
+    mismo contrato de descriptor que _handle_mostrar_visualizacion
+    (grafico/mapas según la intención de la consulta)."""
+    from .models import Indicador, Grafico
+    tipo = 'mapa' if 'mapa' in _normtxt(consulta) else 'grafico'
+    out = []
+    vistos = set()
+    for iid in indicador_ids:
+        if len(out) >= max_n or iid in vistos:
+            continue
+        vistos.add(iid)
+        ind = Indicador.objects.filter(id=iid, activo=True).first()
+        if not ind:
+            continue
+        enlaces = _enlaces_indicador(ind)
+        if tipo == 'mapa':
+            out.append({'tipo': 'mapa', 'indicador_id': ind.id,
+                        'titulo': f'Distribución geográfica — {ind.nombre}',
+                        'indicador': ind.nombre, 'enlaces': enlaces})
+        else:
+            graficos = list(Grafico.objects.filter(
+                indicador=ind, activo=True).order_by('id')[:2])
+            for g in graficos:
+                out.append({'tipo': 'grafico', 'grafico_id': g.id,
+                            'indicador_id': ind.id,
+                            'titulo': g.titulo or g.nombre,
+                            'indicador': ind.nombre, 'enlaces': enlaces})
+    return out[:max_n]
+
+
+_RX_MD_TABLA = re.compile(
+    r'(?m)^[ \t]*\|.+\|[ \t]*\r?\n[ \t]*\|[ :\-|]+\|[ \t]*\r?\n'
+    r'(?:[ \t]*\|.+\|[ \t]*\r?\n?)+')
+
+
+def _celda_num(s):
+    """'1.234,5' / '45%' / '2023' → float; None si no es número."""
+    t = str(s).strip().replace('%', '').replace('$', '').strip()
+    if not t or not re.search(r'\d', t):
+        return None
+    try:
+        if re.fullmatch(r'-?\d{1,3}([.,]\d{3})+([.,]\d+)?', t):
+            # formato miles latino: 1.234.567 o 1.234,5
+            if ',' in t and '.' in t:
+                t = t.replace('.', '').replace(',', '.')
+            elif '.' in t and t.count('.') == 1 and len(t.split('.')[1]) != 3:
+                pass                      # decimal con punto
+            else:
+                t = t.replace('.', '').replace(',', '.')
+        elif ',' in t:
+            t = t.replace('.', '').replace(',', '.')
+        return float(t)
+    except (ValueError, TypeError):
+        return None
+
+
+def _extraer_tablas_md(texto):
+    """Saca las tablas markdown del texto del chat.
+
+    Devuelve (texto_sin_tablas, tablas) donde cada tabla es
+    {headers: [...], filas: [[celda, ...], ...]} lista para montar
+    como tile de tablero. Narrar pipes por TTS es horrible — la tabla
+    se ve en el escenario, no se lee."""
+    tablas = []
+
+    def _parse(m):
+        lineas = [ln.strip() for ln in m.group(0).strip().splitlines()
+                  if ln.strip()]
+        if len(lineas) < 2:
+            return '\n'
+        def celdas(ln):
+            return [c.strip() for c in ln.strip().strip('|').split('|')]
+        headers = celdas(lineas[0])
+        filas = []
+        for ln in lineas[2:]:
+            c = celdas(ln)
+            if len(c) < len(headers):
+                c += [''] * (len(headers) - len(c))
+            filas.append(c[:len(headers)])
+        if filas:
+            tablas.append({'headers': headers, 'filas': filas})
+        return '\n'
+
+    limpio = _RX_MD_TABLA.sub(_parse, texto or '')
+    limpio = re.sub(r'\n{3,}', '\n\n', limpio).strip()
+    return limpio, tablas
+
+
+def _consultar_chat(request, consulta, modo_ui='consulta'):
     """Motor narrativo del chat (ChatService + tools del SIIED).
 
     Drena ``generate_response_stream`` (mismo contrato que chat_stream) y
-    devuelve ((texto, enlaces), error). Guarda el historial en sesión
-    para el multi-turno por voz."""
+    devuelve ((texto, enlaces, vizs, tablas), error). Guarda el historial
+    en sesión para el multi-turno por voz. En modo conversación el hilo
+    es largo (20 turnos) y las visualizaciones/tablas viajan en el
+    payload para montarse como tablero en el escenario."""
     from .views_chat import ChatService
     import re as _re
     _rx_status = _re.compile(
@@ -208,8 +584,12 @@ def _consultar_chat(request, consulta):
         r'Cargando|Creando|Obteniendo)')
     if not request.session.session_key:
         request.session.create()
-    historial = request.session.get('dvoz_conversacion', [])
+    conv = modo_ui == 'conversacion'
+    key_hist = 'dvoz_hilo' if conv else 'dvoz_conversacion'
+    historial = request.session.get(key_hist, [])
     texto, enlaces, hist_nuevo = '', [], None
+    vizs = []
+    payloads = []
     try:
         service = ChatService(request=request)
         relevant_data = {}
@@ -229,8 +609,35 @@ def _consultar_chat(request, consulta):
                 texto += contenido
             if chunk.get('tool_results'):
                 enlaces.extend(_extraer_enlaces(chunk['tool_results']))
+                payloads.append(chunk['tool_results'])
             if chunk.get('is_complete') and chunk.get('updated_history'):
                 hist_nuevo = chunk['updated_history']
+        # Gráficos/mapas adjuntados por la tool mostrar_visualizacion
+        vizs = list(getattr(service, '_pending_visualizaciones', []) or [])
+        # Fallback: el LLM a veces redacta "acá te adjunto el gráfico"
+        # sin invocar la tool — o no invoca ninguna tool. Si la
+        # consulta pedía visualización, adjuntamos nosotros la viz:
+        # primero los ids de lo que las tools sí consultaron; si no
+        # hubo tools, búsqueda semántica directa (determinista, no
+        # depende del humor del LLM).
+        if conv and not vizs and _RX_INTENT_VIZ.search(consulta):
+            ids = []
+            for p in payloads:
+                ids.extend(_ids_indicadores_payload(p))
+            if not ids:
+                try:
+                    ids = _buscar_indicadores_viz(consulta)
+                except Exception as e:
+                    logger.warning('[DVoz] viz fallback búsqueda: %s', e)
+            vistos, unicos = set(), []
+            for x in ids:
+                if x not in vistos:
+                    vistos.add(x); unicos.append(x)
+            if unicos:
+                vizs = _vizs_fallback(unicos, consulta)
+                if vizs:
+                    logger.info('[DVoz] viz fallback: %s adjunta(s) '
+                                'sin tool call del LLM', len(vizs))
     except Exception as e:
         logger.warning('[DVoz] chat: %s', e, exc_info=True)
         return None, 'No pude responder ahora. Inténtalo de nuevo.'
@@ -250,16 +657,20 @@ def _consultar_chat(request, consulta):
     if idx > 0:
         texto = texto[:idx].rstrip(' \n-*_⚠')
     texto = texto.replace('**', '').replace('__', '').strip()
+    # Las tablas markdown se sacan del texto: van al escenario como
+    # tiles y no se narran (leer pipes por TTS es horrible).
+    texto, tablas = _extraer_tablas_md(texto)
     if hist_nuevo is None:
         historial = historial + [
             {'role': 'user', 'content': consulta[:1000]},
             {'role': 'assistant', 'content': texto[:2000]}]
         hist_nuevo = historial
-    request.session['dvoz_conversacion'] = hist_nuevo[-8:]
+    # Conversación: hilo largo multi-turno; consulta: memoria corta.
+    request.session[key_hist] = hist_nuevo[-20:] if conv else hist_nuevo[-8:]
     request.session.modified = True
-    if not texto:
+    if not texto and not tablas and not vizs:
         return None, 'No encontré respuesta para eso.'
-    return (texto, enlaces), None
+    return (texto, enlaces, vizs, tablas), None
 
 
 def _normalizar_tablero(data):
@@ -277,6 +688,27 @@ def _normalizar_tablero(data):
                         'items': data['advertencias']})
     tablero = data.get('tablero') or {}
     hablar = tablero.get('analisis') or data.get('explicacion')
+    if hablar:
+        # El análisis del LLM a veces trae tablas markdown dentro de la
+        # prosa: leer pipes por TTS es horrible y renderizarlas crudas
+        # se ve roto. Se extraen de la narración y entran al escenario
+        # como tiles tabla — el mismo trato que en modo conversación.
+        hablar, tablas_md = _extraer_tablas_md(hablar)
+        if tablas_md:
+            tiles_extra = []
+            for i, t in enumerate(tablas_md):
+                tiles_extra.append({
+                    'titulo': ' · '.join(str(h) for h in t['headers'])[:44]
+                              or ('Tabla ' + str(i + 1)),
+                    'plotly': {'tabla': {
+                        'headers': t['headers'],
+                        'filas': [[(_celda_num(c) if _celda_num(c) is not None
+                                    else c) for c in fila]
+                                  for fila in t['filas']],
+                    }}})
+            if tiles_extra:
+                bloques[0]['tiles'] = (bloques[0]['tiles']
+                                       or []) + tiles_extra
     if not hablar:
         titulos = [t.get('titulo') for t in (data.get('tiles') or [])
                    if isinstance(t, dict) and t.get('titulo')][:6]
@@ -286,7 +718,7 @@ def _normalizar_tablero(data):
         else:
             hablar = ('Aquí tienes el tablero que armé con los datos '
                       'del SIIED.')
-    return bloques, _recortar_hablar(hablar)
+    return bloques, _recortar_hablar(hablar, limite=_HABLAR_MAX_TABLERO)
 
 
 # ----------------------------------------------------------------------
@@ -672,16 +1104,44 @@ def dondatico_voz_consultar(request):
     # Pregunta institucional pre-programada: no es consulta de datos
     # ni tablero → guion fijo + diagramas ya elaborados.
     if _es_consulta_inventario(consulta):
-        return JsonResponse(_resp_inventario(request, consulta))
+        resp = _resp_inventario(request, consulta)
+        _guardar_ultimo(request, resp)
+        return JsonResponse(resp)
     if _es_pregunta_siied(consulta):
-        return JsonResponse(_resp_siied(request))
+        resp = _resp_siied(request)
+        _guardar_ultimo(request, resp)
+        return JsonResponse(resp)
     if _es_pregunta_operacion(consulta):
-        return JsonResponse(_resp_operacion(request))
+        resp = _resp_operacion(request)
+        _guardar_ultimo(request, resp)
+        return JsonResponse(resp)
+
+    # Repetición literal: 'muéstramelo otra vez' re-emite lo último
+    # mostrado sin consultar de nuevo — si rebuscáramos, traería
+    # indicadores distintos y rompería la experiencia.
+    if _quiere_repetir(consulta):
+        ultimo = request.session.get('dvoz_ultimo')
+        if isinstance(ultimo, dict) and ultimo.get('bloques'):
+            return JsonResponse({
+                'ok': True,
+                'modo': ultimo.get('modo', 'tablero'),
+                'hablar': 'Claro, acá lo tenés otra vez.',
+                'bloques': ultimo['bloques']})
+
+    # modo_ui: experiencia de la interfaz. 'conversacion' (default)
+    # siempre va al chat narrativo con tools — las visualizaciones y
+    # tablas se montan como tablero en el escenario. 'consulta' es el
+    # modo escena: paneo profundo con tiles del laboratorio.
+    modo_ui = str(body.get('modo_ui') or 'conversacion')
+    if modo_ui not in ('consulta', 'conversacion'):
+        modo_ui = 'conversacion'
 
     modo = str(body.get('modo') or 'auto')
     if modo not in ('auto', 'consulta', 'tablero'):
         modo = 'auto'
-    if modo == 'auto':
+    if modo_ui == 'conversacion':
+        modo = 'consulta'             # conversación siempre usa el chat
+    elif modo == 'auto':
         modo = _detectar_modo(consulta)
 
     # ---------------- ruta 'tablero' (laboratorio SIIED) ----------------
@@ -701,9 +1161,10 @@ def dondatico_voz_consultar(request):
             if bloques is not None:
                 request.session['dvoz_spec'] = data.get('tablero') or {}
                 request.session.modified = True
-                return JsonResponse(
-                    {'ok': True, 'modo': 'tablero',
-                     'hablar': hablar, 'bloques': bloques})
+                resp = {'ok': True, 'modo': 'tablero',
+                        'hablar': hablar, 'bloques': bloques}
+                _guardar_ultimo(request, resp)
+                return JsonResponse(resp)
             return JsonResponse({'ok': False, 'modo': 'tablero',
                                  'hablar': hablar,
                                  'bloques': _bloque_error(hablar)})
@@ -713,13 +1174,18 @@ def dondatico_voz_consultar(request):
                              'bloques': _bloque_error(msg)})
 
     # ---------------- ruta 'consulta' (chat narrativo SIIED) ----------------
-    res, err = _consultar_chat(request, consulta)
+    res, err = _consultar_chat(request, consulta, modo_ui=modo_ui)
     if err:
         return JsonResponse({'ok': False, 'modo': 'consulta',
+                             'modo_ui': modo_ui,
                              'hablar': err,
                              'bloques': _bloque_error(err)})
-    texto, enlaces = res
-    bloques = [{'tipo': 'texto', 'contenido': texto}]
+    texto, enlaces, vizs, tablas = res
+    # Las marcas ⟦N⟧ son metadatos de sincronía cámara-voz: se consumen
+    # en la segmentación y nunca se pintan en el panel ni se narran.
+    texto_limpio = _RX_MARCA_VIZ.sub('', texto).strip()
+    texto_limpio = re.sub(r'  +', ' ', texto_limpio)
+    bloques = [{'tipo': 'texto', 'contenido': texto_limpio}]
     vistos = set()
     for e in enlaces[:6]:
         if e['url'] in vistos:
@@ -727,6 +1193,31 @@ def dondatico_voz_consultar(request):
         vistos.add(e['url'])
         bloques.append({'tipo': 'enlace',
                         'titulo': e['titulo'], 'url': e['url']})
-    return JsonResponse({'ok': True, 'modo': 'consulta',
-                         'hablar': _recortar_hablar(texto),
-                         'bloques': bloques})
+    vizs_out = vizs[:6] if vizs else []
+    hablar_full = _recortar_hablar(texto_limpio)
+    resp = {'ok': True, 'modo': 'consulta', 'modo_ui': modo_ui,
+            'hablar': hablar_full,
+            'bloques': bloques}
+    if vizs_out:
+        resp['vizs'] = vizs_out
+    if tablas:
+        resp['tablas'] = tablas[:4]
+    # Segmentos voz→panel: el hablar ya viene recortado a lo que el TTS
+    # va a narrar; las marcas ⟦N⟧ se consumen acá (no llegan al audio).
+    # El cliente encadena los segmentos y al arrancar cada uno dispara
+    # el cue de cámara del panel correspondiente — el recorrido sigue
+    # a la voz en orden y en tiempo, no un guion fijo de montaje.
+    texto_para_seg = _recortar_hablar(texto, convertir_numeros=False)
+    segmentos = _segmentar_narracion(texto_para_seg, vizs_out)
+    # las marcas nunca llegan al texto narrable: se quitan primero y
+    # los números se convierten a voz después — el orden importa,
+    # convertir antes de quitar destruiría las marcas (⟦1⟧→⟦uno⟧)
+    for s in segmentos:
+        stxt = _RX_MARCA_VIZ.sub('', s['texto']).strip()
+        stxt = re.sub(r'\s{2,}', ' ', stxt)
+        s['texto'] = _numeros_a_voz(stxt)
+    segmentos = [s for s in segmentos if s['texto']]
+    if segmentos:
+        resp['segmentos'] = segmentos
+    _guardar_ultimo(request, resp)
+    return JsonResponse(resp)

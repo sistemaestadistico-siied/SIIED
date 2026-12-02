@@ -961,7 +961,15 @@ TABLERO_ANALISIS_PROMPT = (
     'resumen, que territorio/poblacion cubren (ej. solo area urbana), '
     'que indicadores o fuentes faltarian para completar la lectura y '
     'cualquier cautela de interpretacion. Basate solo en el resumen.\n'
-    '- Tono ejecutivo pero cercano; sin relleno ni generalidades.'
+    '- Tono ejecutivo pero cercano; sin relleno ni generalidades.\n'
+    '- EXTENSION: el analisis es la narracion principal del tablero — '
+    'debe ser una lectura rica y especializada que recorra los tiles '
+    'principales TEJIENDO la lectura conjunta (como se conectan y '
+    'comparan las cifras entre si, que senalan en conjunto), no una '
+    'descripcion tile a tile. Apunta a entre 1000 y 1500 caracteres: '
+    'suficiente para contar el tablero completo con hallazgo, '
+    'comparacion, lectura critica e implicacion practica — sin repetir '
+    'ni rellenar.'
 )
 
 
@@ -1225,6 +1233,10 @@ SUPERSET_PROSA_PROMPT = (
     '- Responde directo a lo que se pregunto; si es analisis, interpreta '
     '(hallazgo principal, comparacion, anomalia, limite del dato).\n'
     '- Si un resultado vino vacio o con error, dilo sin disimular.\n'
+    '- DESCARTADOS: si un resultado trae la lista "descartados" no '
+    'vacia, informa EXPLICITAMENTE que esos cortes/columnas no existen '
+    'en la fuente y por eso no aparecen — nunca aparentes que el '
+    'resultado incluye una dimension descartada.\n'
     '- notas: cautelas concretas (corte temporal, cobertura, filtros).\n'
     '- RIGOR: reporta la magnitud del cambio (diferencia y %), no solo '
     '"subio/bajo"; en series con estacionalidad compara interanual; '

@@ -3,7 +3,11 @@
 
 {% block title %}{{ titulo_form }} — Editorial SIIED{% endblock %}
 
+
 {% block editorial_content %}
+
+<!-- Assets de CKEditor 5 (sin esto 'contenido' queda como textarea plano) -->
+{{ form.media }}
 
 <!-- Header -->
 <div class="mb-8">
@@ -127,6 +131,32 @@
                 {% endif %}
             </div>
         </div>
+
+        <!-- Adjuntos adicionales (varios archivos) -->
+        <div class="mb-8">
+            <label class="block text-sm font-semibold text-slate-700 mb-2">
+                Otros adjuntos <span class="font-normal text-slate-400">(selecciona varios con Ctrl/Shift)</span>
+            </label>
+            <input type="file" name="adjuntos" multiple
+                   class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100">
+            {% if documento and documento.adjuntos.exists %}
+            <ul class="mt-3 divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                {% for adj in documento.adjuntos.all %}
+                <li class="flex items-center justify-between gap-3 px-4 py-2.5 bg-white">
+                    <a href="{{ adj.archivo.url }}" target="_blank" rel="noopener"
+                       class="text-sm text-slate-700 hover:text-amber-700 truncate">
+                        <i class="fas fa-paperclip text-slate-400 mr-2"></i>{{ adj }}
+                    </a>
+                    <button type="submit" form="del-adj-{{ adj.pk }}" formnovalidate
+                            class="text-slate-400 hover:text-rose-600 transition-colors shrink-0"
+                            title="Eliminar adjunto">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
         
         <!-- Sección: Presentación -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -156,6 +186,17 @@
             </a>
         </div>
     </form>
+
+    {% if documento and documento.adjuntos.exists %}
+    <!-- Formularios de borrado por adjunto (apuntados por form= de los botones papelera) -->
+    {% for adj in documento.adjuntos.all %}
+    <form id="del-adj-{{ adj.pk }}" method="post"
+          action="{% url 'indicadores:editorial_adjunto_eliminar' adj.pk %}"
+          onsubmit="return confirm('¿Eliminar «{{ adj }}»?');" class="hidden">
+        {% csrf_token %}
+    </form>
+    {% endfor %}
+    {% endif %}
 </div>
 
 {% endblock %}

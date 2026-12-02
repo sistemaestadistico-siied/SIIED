@@ -916,6 +916,9 @@ class IndicadorAdmin(admin.ModelAdmin):
     search_fields = ('nombre', 'codigo_indicador', 'sigla', 'subtema__nombre', 'subtema__tema__nombre', 'subtema__tema__dominio__nombre')
     list_editable = ('orden',)
     inlines = [DatoInline, SubtemasAdicionalesInline]
+    # fecha_publicacion_metadatos es auto_now (editable=False): solo se
+    # muestra como campo de solo lectura, sellado en cada guardado.
+    readonly_fields = ('fecha_publicacion_metadatos',)
 
     fieldsets = (
         ('0. Identificación del Indicador', {
@@ -928,13 +931,15 @@ class IndicadorAdmin(admin.ModelAdmin):
         }),
         ('1. Contacto Institucional (MSD)', {
             'fields': ('organismo_responsable', 'entidad_responsable_legado', 'suborganismo',
-                       'correo_contacto', 'telefono_contacto', 'fecha_publicacion_metadatos'),
-            'description': 'Campos 1.1–1.6 del estándar MSD.'
+                       'correo_contacto', 'fecha_publicacion_metadatos'),
+            'description': 'Campos MSD: 1.1 organismo (col. X), 1.1 legado '
+                          '(texto sin resolver), 1.3 dependencia (col. Y), '
+                          '1.4 correo (col. AA), 1.6 fecha (automática). '
+                          'El campo 1.5 (teléfono) fue retirado.'
         }),
         ('2. Características del Indicador (MSD)', {
             'fields': ('descripcion_indicador', 'metodo_medicion',
-                      'unidad_medida', 'fuente_datos', 'operacion',
-                      'nombre_conjunto_datos',
+                      'unidad_medida', 'fuente_datos', 'operacion', 'operacion_texto',
                       'nomenclaturas_clasificaciones', 'alcance_tematico', 'poblacion_objetivo',
                       'cobertura_geografica', 'periodo_referencia', 'periodo_base'),
             'description': 'Campos de la plantilla oficial de metadatos '
@@ -957,12 +962,14 @@ class IndicadorAdmin(admin.ModelAdmin):
             'description': 'Campo 5.1 — referencias en normas APA 7.ª edición.'
         }),
         ('6. Responsabilidad Institucional', {
-            'fields': ('equipo_responsable',
+            'fields': ('equipo_responsable_texto', 'equipo_responsable',
                       'nombre_responsable_validacion', 'cargo_responsable_validacion',
                       'correo_responsable_validacion', 'celular_responsable_validacion'),
             'classes': ('collapse',),
-            'description': 'Campo 6.3 (equipo) + responsable técnico de validación. '
-                          '6.1/6.2 (organismo/suborganismo) se gestionan en la sección 1.'
+            'description': 'Campo 6.3 (equipo, columna Z: texto libre; el '
+                          'vínculo al catálogo es opcional) + responsable '
+                          'técnico de validación. 6.1/6.2 (organismo/'
+                          'suborganismo) se gestionan en la sección 1.'
         }),
         ('Trazabilidad de la ficha', {
             'fields': ('fecha_elaboracion', 'fecha_actualizacion_ficha'),

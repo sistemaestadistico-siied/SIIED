@@ -2734,7 +2734,6 @@ class WizardAdminUnificado(SessionWizardView):
             'Comentarios_Adicionales': 'comentarios_adicionales',
             'Observaciones': 'comentarios_adicionales',
             'Correo_Contacto': 'correo_contacto',
-            'Telefono_Contacto': 'telefono_contacto',
             'Grupo_Indicador': 'grupo_indicador',
             'Nombre_Conjunto_conjunto_datos': 'nombre_conjunto_datos',
             'Nombre_Conjunto_Datos': 'nombre_conjunto_datos',
@@ -2834,13 +2833,24 @@ class WizardAdminUnificado(SessionWizardView):
                         if sub and indicador.suborganismo_id != sub.id:
                             indicador.suborganismo = sub
                             changed = True
+                    # Operación (2.6): texto libre siempre (rastreo DANE);
+                    # FK al catálogo OOEE best-effort.
+                    nombre_operacion = str(canon.get('operacion') or '').strip()
+                    if nombre_operacion and indicador.operacion_texto != nombre_operacion:
+                        indicador.operacion_texto = nombre_operacion
+                        changed = True
                     operacion = _buscar_por_nombre(
                         OperacionEstadistica.objects.all(),
                         canon.get('operacion'))
                     if operacion and indicador.operacion_id != operacion.id:
                         indicador.operacion = operacion
                         changed = True
+                    # Equipo (6.3, columna Z): texto libre siempre;
+                    # FK al catálogo best-effort.
                     nombre_equipo = str(canon.get('equipo_responsable') or '').strip()
+                    if nombre_equipo and indicador.equipo_responsable_texto != nombre_equipo:
+                        indicador.equipo_responsable_texto = nombre_equipo
+                        changed = True
                     if nombre_equipo:
                         from .models import EquipoOrganismo
                         eq_qs = EquipoOrganismo.objects.filter(activo=True)

@@ -21,7 +21,7 @@ from indicadores.models import (
     CategoriaProyecto, ProyectoInformacion,
     AreaInfraestructura, CategoriaInfraestructura,
     SubcategoriaInfraestructura, GrupoDocumento,
-    DocumentoInfraestructura,
+    DocumentoInfraestructura, DocumentoAdjunto,
     CatalogoConsulta, MenuDominio
 )
 from indicadores.forms_editorial import (
@@ -1492,6 +1492,9 @@ def documento_crear(request):
         form = DocumentoInfraestructuraForm(request.POST, request.FILES)
         if form.is_valid():
             doc = form.save()
+            # Adjuntos múltiples (input name='adjuntos' del template)
+            for f in request.FILES.getlist('adjuntos'):
+                DocumentoAdjunto.objects.create(documento=doc, archivo=f)
             messages.success(request, f'Documento "{doc.nombre}" creado exitosamente.')
             return redirect('indicadores:editorial_documentos')
     else:
@@ -1514,6 +1517,8 @@ def documento_editar(request, pk):
         form = DocumentoInfraestructuraForm(request.POST, request.FILES, instance=documento)
         if form.is_valid():
             form.save()
+            for f in request.FILES.getlist('adjuntos'):
+                DocumentoAdjunto.objects.create(documento=documento, archivo=f)
             messages.success(request, f'Documento "{documento.nombre}" actualizado.')
             return redirect('indicadores:editorial_documentos')
     else:
@@ -1521,6 +1526,17 @@ def documento_editar(request, pk):
     
     context = {'form': form, 'documento': documento, 'titulo_form': f'Editar: {documento.nombre}'}
     return render(request, 'editorial/documento_form.html', context)
+
+
+@editor_required
+@require_http_methods(['POST'])
+def documento_adjunto_eliminar(request, pk):
+    """Eliminar un adjunto individual de un documento de infraestructura."""
+    adjunto = get_object_or_404(DocumentoAdjunto, pk=pk)
+    documento_pk = adjunto.documento_id
+    adjunto.delete()
+    messages.success(request, 'Adjunto eliminado.')
+    return redirect('indicadores:editorial_documento_editar', pk=documento_pk)
 
 
 @editor_required

@@ -768,7 +768,7 @@ def descargar_metadata_indicador(request, indicador_id=None):
                 'Cálculo del indicador': ind.metodo_medicion or '',
                 'Unidad de medida': ind.unidad_medida or '',
                 'Fuente de la información': ind.fuente_datos or '',
-                'Nombre de la operación estadística': ind.operacion.nombre if ind.operacion else '',
+                'Nombre de la operación estadística': ind.operacion_texto or (ind.operacion.nombre if ind.operacion else ''),
                 'Nomenclatura y clasificaciones estadísticas': ind.nomenclaturas_clasificaciones or '',
                 'Alcance temático': ind.alcance_tematico or '',
                 'Población objetivo': ind.poblacion_objetivo or '',
@@ -782,15 +782,13 @@ def descargar_metadata_indicador(request, indicador_id=None):
                 'Referencias': ind.referencias or '',
                 'Organismo responsable': ind.organismo_responsable.nombre if ind.organismo_responsable else (ind.entidad_responsable or ''),
                 'Suborganismo responsable': ind.suborganismo.nombre if ind.suborganismo else '',
-                'Equipo responsable': ind.equipo_responsable.nombre if ind.equipo_responsable else '',
+                'Equipo responsable': ind.equipo_responsable_texto or (ind.equipo_responsable.nombre if ind.equipo_responsable else ''),
                 'Dirección de correo electrónico de contacto': ind.correo_contacto or '',
                 'Nombre responsable técnico de validación': ind.nombre_responsable_validacion or '',
                 'Cargo responsable técnico de validación': ind.cargo_responsable_validacion or '',
                 'Correo electrónico del responsable técnico del indicador': ind.correo_responsable_validacion or '',
                 'Celular responsable técnico de validación': ind.celular_responsable_validacion or '',
                 # Extras internos (fuera del estándar) — roundtrip completo:
-                'Nombre_Conjunto_Datos': ind.nombre_conjunto_datos or '',
-                'Telefono_Contacto': ind.telefono_contacto or '',
                 'Fecha_Publicacion_Metadatos': str(ind.fecha_publicacion_metadatos) if ind.fecha_publicacion_metadatos else '',
                 'Fecha_Elaboracion': str(ind.fecha_elaboracion) if ind.fecha_elaboracion else '',
                 'Fecha_Actualizacion': str(ind.fecha_actualizacion_ficha) if ind.fecha_actualizacion_ficha else '',
@@ -1886,7 +1884,7 @@ def _generar_xlsx_metadata_indicador(data):
         'Codigo_Indicador', 'Nombre_Indicador', 'Sigla',
         # Sección 1: Contacto Institucional
         'Entidad_Institucion', 'Area_Dependencia',
-        'Correo_Contacto', 'Telefono_Contacto',
+        'Correo_Contacto',
         'Fecha_Publicacion_Metadatos',
         # Sección 2: Características del Indicador
         'Descripcion_Indicador',
@@ -2143,22 +2141,19 @@ def cargar_metadata_form(request):
                 'Linea_Base': '',  # campo legacy eliminado
                 'Periodicidad': '',  # campo legacy eliminado (usar Frecuencia_Difusion)
                 'Fuente_Datos': i.fuente_datos or '',
-                'Operacion_Estadistica': i.operacion.nombre if i.operacion else '',
+                'Operacion_Estadistica': i.operacion_texto or (i.operacion.nombre if i.operacion else ''),
                 'Entidad_Responsable': i.entidad_responsable or '',
                 'Comentarios_Adicionales': i.comentarios_adicionales or '',
                 'Fecha_Elaboracion': str(i.fecha_elaboracion) if i.fecha_elaboracion else '',
                 'Fecha_Actualizacion': str(i.fecha_actualizacion_ficha) if i.fecha_actualizacion_ficha else '',
-                'Fecha_Publicacion_Metadatos': str(i.fecha_publicacion_metadatos) if i.fecha_publicacion_metadatos else '',
                 'Correo_Contacto': i.correo_contacto or (i.organismo_responsable.email_contacto if i.organismo_responsable else '') or '',
-                'Telefono_Contacto': i.telefono_contacto or '',
                 'Entidad_Institucion': i.organismo_responsable.nombre if i.organismo_responsable else '',
                 'Area_Dependencia': i.suborganismo.nombre if i.suborganismo else '',
-                'Nombre_Conjunto_conjunto_datos': i.nombre_conjunto_datos or '',
                 'Serie_Historica_Disponible': i.serie_historica_disponible or '',
                 'Frecuencia_Difusion': i.frecuencia_difusion or '',
                 'Medios_Difusion': i.medios_difusion or '',
                 'Referencias': i.referencias or '',
-                'Equipo_Responsable': i.equipo_responsable.nombre if i.equipo_responsable else '',
+                'Equipo_Responsable': i.equipo_responsable_texto or (i.equipo_responsable.nombre if i.equipo_responsable else ''),
                 'Nombre_Responsable_Validacion': i.nombre_responsable_validacion or '',
                 'Cargo_Responsable_Validacion': i.cargo_responsable_validacion or '',
                 'Correo_Responsable_Validacion': i.correo_responsable_validacion or '',
@@ -2203,11 +2198,9 @@ def cargar_metadata_form(request):
             'Cobertura_Geografica', 'Periodo_Referencia', 'Periodo_Base',
             'Fuente_Datos', 'Operacion_Estadistica', 'Entidad_Responsable',
             'Comentarios_Adicionales',
-            'Fecha_Publicacion_Metadatos',
             'Fecha_Elaboracion', 'Fecha_Actualizacion',
-            'Correo_Contacto', 'Telefono_Contacto',
+            'Correo_Contacto',
             'Entidad_Institucion', 'Area_Dependencia',
-            'Nombre_Conjunto_conjunto_datos',
             'Serie_Historica_Disponible', 'Frecuencia_Difusion', 'Medios_Difusion',
             'Referencias', 'Equipo_Responsable',
             'Nombre_Responsable_Validacion', 'Cargo_Responsable_Validacion',
@@ -2234,6 +2227,8 @@ def cargar_metadata_form(request):
             except Suborganismo.DoesNotExist:
                 pass
 
+        # 1.6 automática: no viene del form; se sella con la fecha del guardado.
+        data['Fecha_Publicacion_Metadatos'] = str(timezone.now().date())
         buf = _generar_xlsx_metadata_indicador(data)
         nombre_archivo = f'metadata_{indicador.codigo_indicador}_{timezone.now().strftime("%Y%m%d%H%M%S")}.xlsx'
 
@@ -2289,29 +2284,22 @@ def cargar_metadata_form(request):
         indicador.cargo_responsable_validacion = data.get('Cargo_Responsable_Validacion', '')
         indicador.correo_responsable_validacion = data.get('Correo_Responsable_Validacion', '')
         indicador.celular_responsable_validacion = data.get('Celular_Responsable_Validacion', '')
-        # Equipo responsable: resolver por nombre en catálogo EquipoOrganismo
+        # Equipo responsable (6.3, columna Z): texto libre — se guarda
+        # siempre; el vínculo al catálogo EquipoOrganismo es best-effort.
         equipo_txt = (data.get('Equipo_Responsable') or '').strip()
+        indicador.equipo_responsable_texto = equipo_txt or None
         if equipo_txt:
             eq_qs = EquipoOrganismo.objects.filter(nombre__iexact=equipo_txt, activo=True)
             if indicador.suborganismo_id:
                 eq_qs = eq_qs.filter(suborganismo_id=indicador.suborganismo_id)
             eq = eq_qs.first()
             if not eq and indicador.suborganismo_id:
-                # Fallback: el equipo puede existir bajo otro suborganismo
                 eq = EquipoOrganismo.objects.filter(
                     nombre__iexact=equipo_txt, activo=True).first()
-            if eq:
-                indicador.equipo_responsable = eq
-            else:
-                messages.warning(
-                    request,
-                    f'⚠️ No se encontró el equipo «{equipo_txt}» en el '
-                    'catálogo; regístrelo en el suborganismo y reintente.')
-        elif 'Equipo_Responsable' in data:
+            indicador.equipo_responsable = eq
+        else:
             indicador.equipo_responsable = None
         indicador.correo_contacto = data.get('Correo_Contacto', '')
-        indicador.telefono_contacto = data.get('Telefono_Contacto', '')
-        indicador.nombre_conjunto_datos = data.get('Nombre_Conjunto_conjunto_datos', '')
 
         # Entidad responsable (1.1): se deriva del organismo seleccionado
         if data.get('Entidad_Responsable'):
@@ -2319,25 +2307,20 @@ def cargar_metadata_form(request):
         elif indicador.organismo_responsable:
             indicador.entidad_responsable = indicador.organismo_responsable.nombre
 
-        # Operación estadística (2.9): resolver por nombre en catálogo
+        # Operación estadística (2.6): texto libre — se guarda siempre
+        # para rastrear procesos (p. ej. del DANE) aunque no haya OOEE.
         operacion_txt = (data.get('Operacion_Estadistica') or '').strip()
+        indicador.operacion_texto = operacion_txt or None
         if operacion_txt:
             op = OperacionEstadistica.objects.filter(nombre__iexact=operacion_txt).first()
             if not op:
                 op = OperacionEstadistica.objects.filter(nombre__icontains=operacion_txt).first()
-            if op:
-                indicador.operacion = op
-            else:
-                messages.warning(
-                    request,
-                    f'⚠️ La operación estadística «{operacion_txt}» no '
-                    'existe en el catálogo; el campo quedó sin cambios. '
-                    'Escriba el nombre exacto del catálogo.')
-        elif 'Operacion_Estadistica' in data:
+            indicador.operacion = op
+        else:
             indicador.operacion = None
 
-        # Fechas
-        for campo_fecha in ('fecha_publicacion_metadatos', 'fecha_elaboracion', 'fecha_actualizacion_ficha'):
+        # Fechas (fecha_publicacion_metadatos es auto_now: no se recibe del form)
+        for campo_fecha in ('fecha_elaboracion', 'fecha_actualizacion_ficha'):
             clave = 'Fecha_Actualizacion' if campo_fecha == 'fecha_actualizacion_ficha' else campo_fecha.replace('fecha_', 'Fecha_').title()
             valor = data.get(clave, '')
             if valor:
@@ -3023,7 +3006,7 @@ def _procesar_archivo_masivo(carga_masiva):
 
     for codigo in codigos:
         try:
-            indicador = Indicador.objects.filter(codigo_indicador=codigo).first()
+            indicador = _buscar_indicador_por_codigo(codigo)
 
             if not indicador:
                 indicadores_no_encontrados.append(codigo)
@@ -3092,6 +3075,40 @@ def _procesar_archivo_masivo(carga_masiva):
         'advertencias': advertencias,
         'errores': errores_acumulados,
     }
+
+
+def _normalizar_nombre(n):
+    """Nombre → ascii minúsculas: comparaciones tolerantes de
+    organismo/suborganismo/operación/equipo y del subtema MSD."""
+    from .models import normalizar_ascii
+    return normalizar_ascii(str(n).lower().strip())
+
+
+def _buscar_indicador_por_codigo(codigo):
+    """Resuelve el Indicador por su código con match tolerante: exacto
+    → iexact → normalizado (no-alfanum → '_'). Sin esto, un Excel con
+    'icet-geo-med-des-01' nunca encuentra 'ICET_GEO_MED_DES_01' y la
+    carga reporta 0 indicadores."""
+    import re as _re
+    from .models import normalizar_ascii
+    ind = Indicador.objects.filter(codigo_indicador=codigo).first()
+    if ind:
+        return ind
+    ind = Indicador.objects.filter(codigo_indicador__iexact=codigo).first()
+    if ind:
+        return ind
+    norm = _re.sub(r'[^a-z0-9]+', '_',
+                   normalizar_ascii(str(codigo).lower())).strip('_')
+    ind = Indicador.objects.filter(codigo_indicador__iexact=norm).first()
+    if ind:
+        return ind
+    # Último recurso: barrido normalizado de todos los códigos.
+    for cand in Indicador.objects.all():
+        cn = _re.sub(r'[^a-z0-9]+', '_',
+                     normalizar_ascii(str(cand.codigo_indicador).lower())).strip('_')
+        if cn == norm:
+            return cand
+    return None
 
 
 def _resolver_subtema_desde_texto(nombre_subtema, nombre_tema=None, nombre_dominio=None):
@@ -3169,7 +3186,6 @@ def _actualizar_metadata_indicador_masiva(indicador, fila):
         'celular_responsable_validacion': 'celular_responsable_validacion',
         # Contacto
         'correo_contacto': 'correo_contacto',
-        'telefono_contacto': 'telefono_contacto',
     }
 
     for col_archivo, campo_modelo in campos_texto.items():
@@ -3184,7 +3200,6 @@ def _actualizar_metadata_indicador_masiva(indicador, fila):
     for col_archivo, campo_modelo in [
         ('fecha_elaboracion', 'fecha_elaboracion'),
         ('fecha_actualizacion', 'fecha_actualizacion_ficha'),
-        ('fecha_publicacion_metadatos', 'fecha_publicacion_metadatos'),
     ]:
         if col_archivo in fila.index:
             valor = fila[col_archivo]
@@ -3201,11 +3216,6 @@ def _actualizar_metadata_indicador_masiva(indicador, fila):
     # ------------------------------------------------------------------
     # Organismo / Suborganismo: coincidencia semántica por nombre
     # ------------------------------------------------------------------
-    from .models import normalizar_ascii
-
-    def _normalizar_nombre(n):
-        return normalizar_ascii(str(n).lower().strip())
-
     # Entidad/Institución → Organismo
     nombre_organismo = None
     for col_posible in ('entidad_institucion', 'organismo_responsable', 'entidad'):
@@ -3230,29 +3240,36 @@ def _actualizar_metadata_indicador_masiva(indicador, fila):
         if organismo:
             indicador.organismo_responsable = organismo
 
-            # Área o Dependencia → Suborganismo (dentro del organismo encontrado)
-            nombre_sub = None
-            for col_sub in ('area_dependencia', 'suborganismo', 'area', 'dependencia'):
-                if col_sub in fila.index and pd.notna(fila[col_sub]):
-                    nombre_sub = str(fila[col_sub]).strip()
-                    break
+        # Área o Dependencia → Suborganismo (columna Y): se intenta resolver
+        # aunque el organismo no se haya encontrado; si no resuelve, el texto
+        # se conserva en 'entidad_responsable_legado' como referencia.
+        nombre_sub = None
+        for col_sub in ('area_dependencia', 'suborganismo', 'area', 'dependencia'):
+            if col_sub in fila.index and pd.notna(fila[col_sub]):
+                nombre_sub = str(fila[col_sub]).strip()
+                break
 
-            if nombre_sub:
-                suborganismo = None
-                sub_qs = Suborganismo.objects.filter(organismo=organismo, activo=True)
-                # 1) Exacta
-                suborganismo = sub_qs.filter(nombre__iexact=nombre_sub).first()
-                # 2) Normalizada
-                if not suborganismo:
-                    for sub in sub_qs:
-                        if _normalizar_nombre(sub.nombre) == _normalizar_nombre(nombre_sub):
-                            suborganismo = sub
-                            break
-                # 3) Contiene
-                if not suborganismo:
-                    suborganismo = sub_qs.filter(nombre__icontains=nombre_sub).first()
-                if suborganismo:
-                    indicador.suborganismo = suborganismo
+        if nombre_sub:
+            suborganismo = None
+            sub_qs = Suborganismo.objects.filter(activo=True)
+            if organismo:
+                sub_qs = sub_qs.filter(organismo=organismo)
+            # 1) Exacta
+            suborganismo = sub_qs.filter(nombre__iexact=nombre_sub).first()
+            # 2) Normalizada
+            if not suborganismo:
+                for sub in sub_qs:
+                    if _normalizar_nombre(sub.nombre) == _normalizar_nombre(nombre_sub):
+                        suborganismo = sub
+                        break
+            # 3) Contiene
+            if not suborganismo:
+                suborganismo = sub_qs.filter(nombre__icontains=nombre_sub).first()
+            if suborganismo:
+                indicador.suborganismo = suborganismo
+            elif not indicador.entidad_responsable_legado:
+                # Columna Y sin catálogo: conservar como texto legado de referencia
+                indicador.entidad_responsable_legado = nombre_sub
 
     # ------------------------------------------------------------------
     # Operación Estadística (2.9 MSD): FK por nombre
@@ -3264,6 +3281,8 @@ def _actualizar_metadata_indicador_masiva(indicador, fila):
             break
 
     if nombre_operacion:
+        # Texto libre siempre (rastreo DANE / sin catálogo); FK best-effort.
+        indicador.operacion_texto = nombre_operacion
         operacion = None
         op_qs = OperacionEstadistica.objects.all()
         operacion = op_qs.filter(nombre__iexact=nombre_operacion).first()
@@ -3287,6 +3306,8 @@ def _actualizar_metadata_indicador_masiva(indicador, fila):
             break
 
     if nombre_equipo:
+        # Texto libre siempre (columna Z); FK al catálogo best-effort.
+        indicador.equipo_responsable_texto = nombre_equipo
         eq_qs = EquipoOrganismo.objects.filter(activo=True)
         # Acotar al suborganismo/organismo ya resuelto si existe
         if indicador.suborganismo_id:

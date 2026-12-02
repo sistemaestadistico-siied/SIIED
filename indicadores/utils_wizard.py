@@ -527,9 +527,12 @@ class AplicadorMetadata:
                     setattr(indicador, campo_modelo, valor)
                     campos_actualizados.append(campo_modelo)
         
-        # Equipo responsable: resolver por nombre en catálogo (SDMX)
+        # Equipo responsable (6.3, columna Z): texto libre siempre;
+        # vínculo al catálogo EquipoOrganismo best-effort.
         equipo_txt = metadata_dict.get('Equipo_Responsable', '').strip()
         if equipo_txt:
+            indicador.equipo_responsable_texto = equipo_txt
+            campos_actualizados.append('equipo_responsable_texto')
             from indicadores.models import EquipoOrganismo
             eq_qs = EquipoOrganismo.objects.filter(nombre__iexact=equipo_txt, activo=True)
             if indicador.suborganismo_id:

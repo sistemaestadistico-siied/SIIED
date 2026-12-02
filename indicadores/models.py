@@ -395,16 +395,16 @@ SELLO_NIVEL = {'sin_sello': 0, 'organismo': 1, 'sistema': 2}
 class Indicador(models.Model):
     id = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=255,
-        verbose_name="0.1 Nombre del Indicador",
+        verbose_name="Nombre del Indicador",
         help_text="Nombre del indicador (2.1 MSD)")
     codigo_indicador = models.CharField(max_length=100, blank=True, null=True,
-                                       verbose_name="0.2 Código del Indicador",
+                                       verbose_name="Código del Indicador",
                                        help_text="Código único del indicador (ej: ICET_SAL_DEM_MOR_02)")
     sigla = models.CharField(max_length=50, blank=True, null=True,
-                            verbose_name="0.3 Sigla",
+                            verbose_name="Sigla",
                             help_text="Sigla o acrónimo del indicador (ej: TMM5)")
     grupo_indicador = models.CharField(max_length=50, blank=True, null=True,
-                                      verbose_name="0.4 Grupo Indicador",
+                                      verbose_name="Grupo Indicador",
                                       help_text="Grupo al que pertenece (ICET/SIIET)")
     
     # Campos descriptivos y conceptuales (MSD)
@@ -414,15 +414,15 @@ class Indicador(models.Model):
 
     # Metodología y cálculo
     metodo_medicion = CKEditor5Field(blank=True, null=True,
-                                    verbose_name="2.3 Cálculo del Indicador / Método de Medición",
+                                    verbose_name="Cálculo del Indicador / Método de Medición",
                                     help_text="Descripción del método de medición y cálculo (2.3 MSD)")
 
     # Unidades y fuente
     unidad_medida = models.CharField(max_length=100, blank=True, null=True,
-        verbose_name="2.4 Unidad de Medida",
+        verbose_name="Unidad de Medida",
         help_text="Unidad de medida del indicador (2.4 MSD)")
     fuente_datos = models.CharField(max_length=255, blank=True, null=True,
-        verbose_name="2.5 Fuente de la Información",
+        verbose_name="Fuente de la Información",
         help_text="Fuente de datos del indicador (2.5 MSD)")
     notas = models.TextField(blank=True, null=True,
                             verbose_name="Notas internas",
@@ -435,7 +435,7 @@ class Indicador(models.Model):
     # Sección 1: Contacto Institucional
     entidad_responsable_legado = models.CharField(
         max_length=255, blank=True, null=True,
-        verbose_name="1.1 Entidad Responsable (texto legado)",
+        verbose_name="Entidad Responsable (texto legado)",
         help_text="Texto libre heredado. El campo oficial es la llave "
                   "'organismo_responsable'. Este texto se conserva solo "
                   "como referencia cuando no pudo resolverse a un Organismo."
@@ -445,23 +445,31 @@ class Indicador(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='indicadores',
-        verbose_name="1.3 Área o Dependencia Responsable",
+        verbose_name="Área o Dependencia Responsable",
         help_text="Área o dependencia dentro de la entidad (1.3 MSD)"
     )
-    correo_contacto = models.EmailField(
-        blank=True, null=True,
-        verbose_name="1.4 Correo Electrónico de Contacto",
-        help_text="Dirección de correo de la entidad (1.4 MSD)"
+    # CharField (no EmailField): la columna AA de la plantilla puede traer
+    # URLs de contacto u otro texto que un EmailField rechazaría al guardar.
+    correo_contacto = models.CharField(
+        max_length=255, blank=True, null=True,
+        verbose_name="Correo Electrónico de Contacto",
+        help_text="Dirección de correo de la entidad (1.4 MSD). Se acepta "
+                  "también una URL o texto de contacto."
     )
     telefono_contacto = models.CharField(
         max_length=50, blank=True, null=True,
-        verbose_name="1.5 Número Telefónico",
-        help_text="Teléfono de atención al ciudadano (1.5 MSD)"
+        verbose_name="Número Telefónico",
+        help_text="(1.5 MSD — retirado de la plantilla y del formulario; "
+                  "la columna se conserva solo por histórico)"
     )
+    # Automática: se sella la primera vez y en cada guardado posterior.
+    # null=True a propósito: evita pedir default para filas antiguas en la
+    # migración; cada save() la re-sella con la fecha de hoy.
     fecha_publicacion_metadatos = models.DateField(
-        blank=True, null=True,
-        verbose_name="1.6 Fecha de Publicación de los Metadatos",
-        help_text="Fecha más reciente de difusión de los metadatos de referencia MSD (1.6 MSD)"
+        auto_now=True, null=True,
+        verbose_name="Fecha de Publicación de los Metadatos",
+        help_text="Se genera automáticamente al crear y en cada "
+                  "actualización de los metadatos (1.6 MSD)"
     )
     # Trazabilidad del Excel de metadatos (no son campos MSD numerados:
     # el jefe los incluyó en la hoja de referencia como campos técnicos)
@@ -483,63 +491,63 @@ class Indicador(models.Model):
     # Sección 2: Características del Indicador (campos nuevos / reemplazos MSD)
     descripcion_indicador = CKEditor5Field(
         blank=True, null=True,
-        verbose_name="2.2 Descripción del Indicador",
+        verbose_name="Descripción del Indicador",
         help_text="Descripción general del indicador (2.2 MSD). Reemplaza 'Definiciones y conceptos' en la ficha."
     )
     nomenclaturas_clasificaciones = models.TextField(
         blank=True, null=True,
-        verbose_name="2.8 Nomenclaturas y Clasificaciones",
+        verbose_name="Nomenclaturas y Clasificaciones",
         help_text="Clasificaciones o nomenclaturas utilizadas para la producción del indicador (2.8 MSD)"
     )
     poblacion_objetivo = CKEditor5Field(
         blank=True, null=True,
-        verbose_name="2.10 Población Objetivo",
+        verbose_name="Población Objetivo",
         help_text="Población objetivo del conjunto de datos (2.10 MSD)"
     )
     alcance_tematico = models.TextField(
         blank=True, null=True,
-        verbose_name="2.9 Alcance Temático",
+        verbose_name="Alcance Temático",
         help_text="Sectores o temas cubiertos por el conjunto de datos estadísticos (2.9 MSD). "
                   "Reemplaza 'Desagregación temática (texto)' en la ficha."
     )
     cobertura_geografica = models.TextField(
         blank=True, null=True,
-        verbose_name="2.11 Cobertura Geográfica",
+        verbose_name="Cobertura Geográfica",
         help_text="Extensión territorial del indicador (2.11 MSD). "
                   "Reemplaza 'Desagregación geográfica (texto)' en la ficha."
     )
     periodo_referencia = models.CharField(
         max_length=255, blank=True, null=True,
-        verbose_name="2.12 Período de Referencia",
+        verbose_name="Período de Referencia",
         help_text="Período de tiempo al que se refiere la observación medida (2.12 MSD)"
     )
     periodo_base = models.CharField(
         max_length=255, blank=True, null=True,
-        verbose_name="2.13 Período Base",
+        verbose_name="Período Base",
         help_text="Período base de un índice o serie constante (2.13 MSD)"
     )
 
     # Sección 3: Difusión
     serie_historica_disponible = models.CharField(
         max_length=255, blank=True, null=True,
-        verbose_name="3.1 Serie Histórica Disponible",
+        verbose_name="Serie Histórica Disponible",
         help_text="Períodos de tiempo en que el indicador se encuentra disponible (3.1 MSD)"
     )
     frecuencia_difusion = models.CharField(
         max_length=100, blank=True, null=True,
-        verbose_name="3.2 Frecuencia de Difusión",
+        verbose_name="Frecuencia de Difusión",
         help_text="Frecuencia con la que se difunden los datos (mensual, trimestral, anual...) (3.2 MSD)"
     )
     medios_difusion = CKEditor5Field(
         blank=True, null=True,
-        verbose_name="3.3 Medios de Difusión",
+        verbose_name="Medios de Difusión",
         help_text="Medios de difusión (internet, impreso, etc.) (3.3 MSD)"
     )
 
     # Sección 4: Comentarios adicionales
     comentarios_adicionales = CKEditor5Field(
         blank=True, null=True,
-        verbose_name="4.1 Comentarios Adicionales",
+        verbose_name="Comentarios Adicionales",
         help_text="Información adicional relacionada con los datos o metadatos (4 MSD). "
                   "Reemplaza 'Observaciones' en la ficha."
     )
@@ -547,7 +555,7 @@ class Indicador(models.Model):
     # Sección 5: Referencias (SDMX)
     referencias = CKEditor5Field(
         blank=True, null=True,
-        verbose_name="5.1 Referencias (APA 7)",
+        verbose_name="Referencias (APA 7)",
         help_text="Fuentes bibliográficas, normativas y metodológicas del indicador "
                   "en normas APA 7.ª edición, con enlaces oficiales o DOI (SDMX)"
     )
@@ -558,9 +566,19 @@ class Indicador(models.Model):
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='indicadores_responsables',
-        verbose_name="6.3 Equipo Responsable",
-        help_text="Equipo del suborganismo encargado de producir o recolectar "
-                  "la información del indicador (SDMX)"
+        verbose_name="Equipo Responsable (catálogo)",
+        help_text="Vínculo al catálogo EquipoOrganismo cuando el nombre "
+                  "coincide (6.3 SDMX). El texto libre queda en "
+                  "'equipo_responsable_texto'."
+    )
+    # 6.3 MSD — texto libre (columna Z de la plantilla): no todos los
+    # equipos están catalogados, así que el nombre se guarda siempre
+    # como texto y el FK se resuelve solo cuando hay coincidencia.
+    equipo_responsable_texto = models.CharField(
+        max_length=255, blank=True, null=True,
+        verbose_name="Equipo Responsable",
+        help_text="Nombre libre del equipo del suborganismo encargado de "
+                  "producir o recolectar la información del indicador (6.3 SDMX)"
     )
     nombre_responsable_validacion = models.CharField(
         max_length=255, blank=True, null=True,
@@ -590,10 +608,10 @@ class Indicador(models.Model):
     # ConjuntoDatos con ese nombre, se reutiliza en lugar de crear uno nuevo.
     nombre_conjunto_datos = models.CharField(
         max_length=255, blank=True, null=True,
-        verbose_name="2.7 Nombre del Conjunto de Datos",
+        verbose_name="Nombre del Conjunto de Datos",
         help_text="Nombre del conjunto de datos al que pertenecen las variables. "
                   "Si coincide con un conjunto de datos existente, se asocia automáticamente. "
-                  "No aparece en la ficha técnica pública."
+                  "Campo interno (2.7 MSD): no está en la plantilla ni en la ficha pública."
     )
 
     # Relaciones de taxonomía
@@ -638,7 +656,19 @@ class Indicador(models.Model):
 
     operacion = models.ForeignKey(OperacionEstadistica, on_delete=models.CASCADE,
                                 related_name='indicadores', blank=True, null=True,
-                                verbose_name="2.6 Nombre de la Operación Estadística")
+                                verbose_name="Operación Estadística (OOEE)",
+                                help_text="Vínculo al catálogo de OOEE cuando el nombre "
+                                          "coincide (2.6 MSD). El texto libre queda en "
+                                          "'operacion_texto'.")
+    # 2.6 MSD — texto libre: varias operaciones nacen de procesos del DANE
+    # que aún no están en el catálogo OOEE; el nombre se conserva para
+    # rastrearlos aunque no haya vínculo.
+    operacion_texto = models.CharField(
+        max_length=255, blank=True, null=True,
+        verbose_name="Nombre de la Operación Estadística",
+        help_text="Nombre de la operación estadística de origen (2.6 MSD). "
+                  "Si coincide con una OOEE del catálogo se vincula en 'operacion'."
+    )
     # Organismo responsable — llave oficial a la tabla Organismo
     # (metadato MSD 1.1 "Entidad o Institución Responsable" / 6.1)
     organismo_responsable = models.ForeignKey(
@@ -647,7 +677,7 @@ class Indicador(models.Model):
         null=True,
         blank=True,
         related_name='indicadores_responsables',
-        verbose_name="1.1 Entidad u Organismo Responsable",
+        verbose_name="Entidad u Organismo Responsable",
         help_text="Organismo productor del indicador. Llave a la tabla "
                   "Organismo (usado también para el portal de delegados). "
                   "Los textos antiguos quedaron en 'entidad_responsable_legado'."
@@ -1813,6 +1843,37 @@ class DocumentoInfraestructura(models.Model):
         verbose_name_plural = "Documentos de Infraestructura"
         ordering = ['grupo_documento__orden', 'orden', 'nombre']
         unique_together = ['grupo_documento', 'slug']
+
+
+class DocumentoAdjunto(models.Model):
+    """Archivos adjuntos adicionales de un DocumentoInfraestructura.
+
+    El documento conserva archivo_pdf/archivo_word como adjuntos
+    'principales'; este modelo permite cargar N archivos extra
+    (anexos, soportes, presentaciones…) sin crear más ramas.
+    """
+    documento = models.ForeignKey(
+        DocumentoInfraestructura, on_delete=models.CASCADE,
+        related_name='adjuntos')
+    archivo = models.FileField(
+        upload_to='infraestructura/documentos/adjuntos/')
+    nombre = models.CharField(
+        max_length=255, blank=True, null=True,
+        help_text="Nombre de muestra; si queda vacío se usa el nombre del archivo")
+    orden = models.IntegerField(default=0)
+    fecha_subida = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.nombre or self.archivo.name.split('/')[-1]
+
+    @property
+    def extension(self):
+        return (self.archivo.name.rsplit('.', 1)[-1] or '').lower()
+
+    class Meta:
+        verbose_name = "Adjunto de documento"
+        verbose_name_plural = "Adjuntos de documentos"
+        ordering = ['orden', 'fecha_subida']
 
 
 # ============================================================================
@@ -4285,3 +4346,31 @@ class MCPAuditLog(models.Model):
         quien = self.usuario.username if self.usuario_id else 'anon'
         return f"{quien} → {self.tool} ({self.fecha:%Y-%m-%d %H:%M})"
 
+
+
+class SimulacionPartida(models.Model):
+    """Partida guardada del simulador Cali Vivo (/datico-simulacion/).
+
+    El estado completo del juego es un JSON serializado por el motor
+    (src/sim, versión incluida dentro del propio estado). El servidor
+    no interpreta el contenido: lo almacena y lo devuelve tal cual,
+    ligado al usuario que lo creó.
+    """
+    usuario = models.ForeignKey(
+        User, on_delete=models.CASCADE,
+        related_name='simulacion_partidas')
+    nombre = models.CharField(
+        max_length=80, default='Partida del Distrito',
+        help_text='Nombre visible en la lista de partidas guardadas.')
+    estado = models.JSONField(
+        help_text='Estado serializado completo del simulador (GameState v1).')
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-actualizada']
+        verbose_name = 'Partida del simulador'
+        verbose_name_plural = 'Partidas del simulador'
+
+    def __str__(self):
+        return f"{self.nombre} · {self.usuario.username} ({self.actualizada:%Y-%m-%d %H:%M})"

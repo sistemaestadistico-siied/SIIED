@@ -9,6 +9,7 @@ from . import views_monitoring
 from . import views_recoleccion
 from . import views_reportes
 from . import views_satisfaccion
+from . import views_simulacion
 from . import views_delegado
 from . import views_validacion
 from . import views_iced
@@ -625,6 +626,7 @@ urlpatterns = [
     path('editorial/documentos/crear/', views_editorial.documento_crear, name='editorial_documento_crear'),
     path('editorial/documentos/<int:pk>/editar/', views_editorial.documento_editar, name='editorial_documento_editar'),
     path('editorial/documentos/<int:pk>/eliminar/', views_editorial.documento_eliminar, name='editorial_documento_eliminar'),
+    path('editorial/documentos/adjuntos/<int:pk>/eliminar/', views_editorial.documento_adjunto_eliminar, name='editorial_adjunto_eliminar'),
     
     # Árbol jerárquico de Infraestructura
     path('editorial/infraestructura/arbol/', views_editorial.infraestructura_arbol, name='editorial_infraestructura_arbol'),
@@ -677,5 +679,9 @@ urlpatterns = [
     path('datico-simulacion/', TemplateView.as_view(
         template_name='datico_simulacion/simulacion.html'),
         name='datico_simulacion'),
+    path('datico-simulacion/api/partidas/', views_simulacion.api_partidas,
+        name='api_simulacion_partidas'),
+    path('datico-simulacion/api/partidas/<int:partida_id>/', views_simulacion.api_partida_detalle,
+        name='api_simulacion_partida_detalle'),
     path('editorial/catalogo-consulta/<int:pk>/eliminar/', views_editorial.catalogo_consulta_eliminar, name='editorial_catalogo_consulta_eliminar'),
 ]

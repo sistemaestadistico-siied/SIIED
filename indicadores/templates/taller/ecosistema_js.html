@@ -125,7 +125,116 @@ function init() {
     renderer.domElement.addEventListener('click', onClick);
     renderer.domElement.addEventListener('dblclick', onDblClick);
 
+    inicializarPostfx(w, h);
+
     cargarDatos();
+}
+
+// ============================================================
+// Postproceso manual — el three.js vendored es legacy (global,
+// pre-r152) y no tiene EffectComposer. Cadena ligera: escena →
+// render target → quad fullscreen con LUT ciber-técnica + viñeta
+// + grano. ACES se hornea en los materiales al renderizar porque
+// en legacy el tone mapping aplica siempre (no solo a pantalla).
+// ============================================================
+var ecoFx = null;
+
+function inicializarPostfx(w, h) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    var rt = new THREE.WebGLRenderTarget(w, h, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+    });
+
+    var uniforms = {
+        tDiffuse: { value: rt.texture },
+        tLut:     { value: null },
+        lutMix:   { value: 0.0 },   // arranca en 0: entra la LUT al cargar
+        vineta:   { value: 0.24 },
+        grano:    { value: 0.026 },
+        tiempo:   { value: 0.0 },
+    };
+
+    var quadMat = new THREE.ShaderMaterial({
+        uniforms: uniforms,
+        vertexShader: [
+            'varying vec2 vUv;',
+            'void main() {',
+            '    vUv = uv;',
+            '    gl_Position = vec4(position.xy, 0.0, 1.0);',
+            '}',
+        ].join('\n'),
+        fragmentShader: [
+            'uniform sampler2D tDiffuse;',
+            'uniform sampler2D tLut;',
+            'uniform float lutMix;',
+            'uniform float vineta;',
+            'uniform float grano;',
+            'uniform float tiempo;',
+            'varying vec2 vUv;',
+            '',
+            'vec3 sampleLut(vec3 c) {',
+            '    const float size = 32.0;',
+            '    const float width = size * size;',
+            '    c = clamp(c, 0.0, 1.0);',
+            '    float slice = c.b * (size - 1.0);',
+            '    float s0 = floor(slice);',
+            '    float s1 = min(s0 + 1.0, size - 1.0);',
+            '    float y = (c.g * (size - 1.0) + 0.5) / size;',
+            '    float xr = c.r * (size - 1.0) + 0.5;',
+            '    vec3 v0 = texture2D(tLut, vec2((s0 * size + xr) / width, y)).rgb;',
+            '    vec3 v1 = texture2D(tLut, vec2((s1 * size + xr) / width, y)).rgb;',
+            '    return mix(v0, v1, slice - s0);',
+            '}',
+            '',
+            'float hash(vec2 p) {',
+            '    p = fract(p * vec2(123.34, 456.21));',
+            '    p += dot(p, p + 45.32);',
+            '    return fract(p.x * p.y);',
+            '}',
+            '',
+            'void main() {',
+            '    vec4 col = texture2D(tDiffuse, vUv);',
+            '    vec3 graded = sampleLut(col.rgb);',
+            '    col.rgb = mix(col.rgb, graded, lutMix);',
+            '    float d = distance(vUv, vec2(0.5));',
+            '    col.rgb *= 1.0 - vineta * smoothstep(0.34, 0.8, d);',
+            '    float g = hash(vUv * vec2(1920.0, 1080.0) + fract(tiempo) * 7.0) - 0.5;',
+            '    col.rgb += g * grano * (0.4 + 0.6 * (1.0 - clamp(dot(col.rgb, vec3(0.333)), 0.0, 1.0)));',
+            '    gl_FragColor = col;',
+            '}',
+        ].join('\n'),
+        depthTest: false,
+        depthWrite: false,
+    });
+
+    var quadScene = new THREE.Scene();
+    var quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quadMat));
+
+    ecoFx = { rt: rt, uniforms: uniforms, quadScene: quadScene, quadCam: quadCam };
+
+    // LUT cruda: los valores ya son display-referred; flipY=false es
+    // crítico — el volteo por defecto invierte el canal verde y la
+    // escena se vuelve psicodélica (verde/magenta).
+    new THREE.TextureLoader().load(
+        "{% static 'indicadores/img/lut_ecosistema.png' %}",
+        function (tex) {
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.generateMipmaps = false;
+            tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.flipY = false;
+            ecoFx.uniforms.tLut.value = tex;
+            ecoFx.uniforms.lutMix.value = 1.0;
+        },
+        undefined,
+        function () {
+            console.warn('[ecoFx] LUT no cargó — grading desactivado');
+        }
+    );
 }
 
 function onResize() {
@@ -138,6 +247,7 @@ function onResize() {
     camera2D.right = camera2D.top * asp;
     camera2D.updateProjectionMatrix();
     renderer.setSize(w, h);
+    if (ecoFx) ecoFx.rt.setSize(w, h);
 }
 
 // --- Carga de datos ---
@@ -1394,7 +1504,15 @@ function animate() {
         }
     });
 
-    renderer.render(scene, camera);
+    if (ecoFx) {
+        ecoFx.uniforms.tiempo.value += 0.016;
+        renderer.setRenderTarget(ecoFx.rt);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(ecoFx.quadScene, ecoFx.quadCam);
+    } else {
+        renderer.render(scene, camera);
+    }
 }
 
 // --- Exportación ---

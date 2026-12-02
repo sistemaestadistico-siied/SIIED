@@ -19,13 +19,45 @@
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const prosa = s => `<p>${esc(s).replace(/\n{2,}/g, '</p><p>')
         .replace(/\n/g, '<br>')}</p>`;
+    // Prosa del hilo conversacional: además convierte los enlaces
+    // markdown del chat [texto](url) en anchors clicables — si no,
+    // el usuario ve los corchetes y la URL cruda.
+    const prosaMd = s => {
+        let h = esc(s).replace(/\[([^\]]+)\]\((https?:[^)\s]+|\/[^)\s]+)\)/g,
+            '<a href="$2" target="_blank" rel="noopener" '
+            + 'style="color:#0d9488;font-weight:600;">$1</a>');
+        h = h.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
+        return `<p>${h}</p>`;
+    };
     const esMovil = () => matchMedia('(max-width: 1023px)').matches;
 
     let modo = 'auto';
+    const modoUi = CFG.modoUi === 'consulta' ? 'consulta' : 'conversacion';
+    const esConv = modoUi === 'conversacion';
     let ocupado = false;       // hay consulta/voz en curso
+    let vizTileMap = {};       // índice viz servidor → índice tile escena
     let audio = null;          // <audio> del TTS en curso
     let vozGen = 0;            // invalida hablar() en vuelo (teatro vs respuesta)
     let analyser = null, analyserBuf = null;
+
+    // Selector de experiencia: cambiar de modo recarga la página — el
+    // escenario 3D (noche vs atardecer) se construye al arrancar.
+    const modosWrap = $('dvz-modos');
+    if (modosWrap) {
+        modosWrap.querySelectorAll('button').forEach(b => {
+            b.classList.toggle('activo', b.dataset.modoUi === modoUi);
+            b.addEventListener('click', () => {
+                if (b.dataset.modoUi === modoUi) return;
+                localStorage.setItem('dvz_modo_ui', b.dataset.modoUi);
+                location.reload();
+            });
+        });
+    }
+    // La cara del escenario y del panel según el modo activo.
+    if (esConv) {
+        stage.classList.add('noche');
+        panel.classList.add('hilo');
+    }
 
     // ------------------------------------------------------------------
     // Estado del avatar + UI
@@ -48,6 +80,24 @@
     // ------------------------------------------------------------------
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recog = null, escuchando = false, transcripcion = '';
+    // Endpointer: como el resto del software de voz, nadie debe
+    // recordar oprimir de nuevo — tras unos segundos de silencio el
+    // STT se cierra solo (y el cierre dispara el envío en onend).
+    //   - INICIO: margen amplio para empezar a hablar tras oprimir.
+    //   - SILENCIO: una vez empezó, la pausa que sentencia el turno.
+    const SILENCIO_MS = 2800, INICIO_MS = 6000;
+    let silencioT = null, huboHabla = false;
+    function armarSilencio(ms) {
+        clearTimeout(silencioT);
+        silencioT = setTimeout(() => {
+            if (escuchando) detenerEscucha();
+        }, ms);
+    }
+    function pulsoVoz() {
+        // cualquier evidencia de habla rearma la pausa corta
+        huboHabla = true;
+        armarSilencio(SILENCIO_MS);
+    }
 
     function soportaSTT() { return !!SR; }
 
@@ -57,6 +107,7 @@
         r.interimResults = true;
         r.continuous = !esMovil();
         r.onresult = e => {
+            pulsoVoz();
             let interim = '';
             for (let i = e.resultIndex; i < e.results.length; i++) {
                 const frag = e.results[i][0].transcript;
@@ -65,6 +116,10 @@
             }
             setCaption((transcripcion + interim).trim());
         };
+        // speechstart/soundstart llegan antes que el primer resultado:
+        // el usuario ya empezó a hablar, rearma aunque aún no haya texto
+        r.onspeechstart = pulsoVoz;
+        r.onsoundstart = () => { if (huboHabla) armarSilencio(SILENCIO_MS); };
         r.onerror = e => {
             detenerEscucha();
             if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -75,6 +130,7 @@
             }
         };
         r.onend = () => {
+            clearTimeout(silencioT);
             if (!escuchando) return;
             escuchando = false;
             const texto = transcripcion.trim();
@@ -92,12 +148,14 @@
         try { speechSynthesis.cancel(); } catch (e) {}
         nativoHablando = false; nativoPulso = 0;
         try { recog = nuevaRecog(); recog.start(); } catch (e) { return; }
-        escuchando = true; transcripcion = '';
+        escuchando = true; transcripcion = ''; huboHabla = false;
+        armarSilencio(INICIO_MS);   // margen para arrancar a hablar
         setCaption('Te escucho…');
         setEstado('escuchando');
     }
 
     function detenerEscucha() {
+        clearTimeout(silencioT);
         if (recog) { try { recog.stop(); } catch (e) {} }
     }
 
@@ -148,13 +206,30 @@
     // hablar YA con frases genéricas (compatibles con cualquier
     // consulta) mientras el sombrero alumbra. Cuando llega la
     // respuesta se corta la cortesía y suena la respuesta real.
+    // Repertorio caleño de cortesía para el teatro de espera —
+    // 17 frases para que casi no se repitan en esperas largas.
     const FRASES_ESPERA = [
-        'Déjame revisar las fuentes del sistema, ya te traigo los datos.',
-        'Estoy consultando los indicadores del distrito, dame un momento.',
-        'Ya estoy cruzando la información para armarte el mejor tablero.',
-        'Un segundo, estoy buscando la forma más clara de mostrártelo.',
-        'Analizando tu consulta y preparando las visualizaciones.',
-        'Casi listo — ya estoy montando los gráficos en el escenario.',
+        // Arranque
+        'Mirá ve, dame un tantico que ya estoy revolviendo los datos de la Sultana.',
+        '¡De una! Ya me metí a las fuentes del SIIED, ¿oís?',
+        'Esperá ve, que esto va a quedar más bueno que chontaduro con sal y limón.',
+        'Ya voy, ya voy — que los datos de Cali no se dejan correr, pero yo tampoco, ve.',
+        // Proceso
+        'Todavía ando cacharreando en los indicadores, no me he ido a ningún lado.',
+        'Aguánteme un segundito, que la respuesta viene bajando con los alisios.',
+        'Estoy cruzando los números más rápido que lo que baila una caleña, ya casi.',
+        'Un momentico, que la Sultana del Valle tiene muuucho dato guardado, ¿oís?',
+        'Aquí sigo, puliendo la respuesta como zapato de gala pa la salsa.',
+        'Los gráficos están calentando como pista de salsódromo a medianoche, ya vienen.',
+        'Dele tiempo a esto, que hasta el río Cali se toma lo suyo pa bajar.',
+        'Estoy montando eso con más cariño que un zapato de baile bien suelto.',
+        // Ya casi
+        'Ya casi, pana — esto está quedando más bonito que la Calle del Sabor un sábado en la noche.',
+        'Ya te traigo la información fresquita, recién sacadita del datalake, ve.',
+        'Listo pá, ya viene el tablero — más armado que comparsa de Petronio.',
+        // Comodín
+        'No se me mueva mi socio, que lo bueno de Cali hay que saborearlo despacio.',
+        'Venga, le tengo una cosa bien aspera en camino, de esas que uno muestra orgulloso.',
     ];
     let teatro = null;            // { activo } del ciclo de cortesía
 
@@ -199,7 +274,8 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json',
                            'X-CSRFToken': CFG.csrf },
-                body: JSON.stringify({ consulta: texto, modo: modo }),
+                body: JSON.stringify({ consulta: texto, modo: modo,
+                                       modo_ui: modoUi }),
             });
             data = await r.json();
         } catch (e) {
@@ -208,6 +284,7 @@
                                  contenido: 'Error de red al consultar.' }] };
         }
         _finTeatro();                        // llegó la respuesta real
+        vizTileMap = {};                     // mapa de esta respuesta
 
         // Los tiles van al escenario 3D; la tarjeta queda compacta.
         // Si DDStage no cargó, el bloque 'tiles' se pinta en DOM como antes.
@@ -217,7 +294,7 @@
             const tb = bloques[ti];
             window.DDStage.montar(
                 (tb.tiles || []).filter(t => !(t && t.error))
-            ).catch(() => {});
+            ).catch(e => console.warn('[DVoz] montar tablero falló:', e));
             const url = tb.tablero && tb.tablero.url;
             bloques.splice(ti, 1,
                 { tipo: 'texto',
@@ -238,16 +315,77 @@
                             fase: it.fase, fuente_url: it.url }
                         : { tipo: 'diagrama', titulo: it.titulo,
                             svg: it.svg, fuente_url: it.url || it.svg })
-            ).catch(() => {});
+            ).catch(e => console.warn('[DVoz] montar diagramas falló:', e));
             bloques.splice(di, 1);
         }
-        renderBloques(bloques, texto);
+        // Modo conversación: las visualizaciones de las tools (gráfico/
+        // mapa) y las tablas markdown se montan como tablero en la
+        // calle; el hilo del panel solo lleva el texto y los enlaces.
+        if (esConv) {
+            const tilesConv = [];
+            // Traducción viz→tile: los segmentos del servidor referencian
+            // índices de la lista vizs, pero acá se descartan las vizs no
+            // montables (sin grafico_id/indicador_id) — sin este mapa la
+            // cámara enfoca el tablero equivocado cuando hay huecos.
+            vizTileMap = {};
+            (data.vizs || []).forEach((v, vi) => {
+                if (v.tipo === 'grafico' && v.grafico_id) {
+                    vizTileMap[vi] = tilesConv.length;
+                    tilesConv.push({ tipo: 'grafico_chat',
+                        grafico_id: v.grafico_id,
+                        titulo: v.titulo || v.indicador || 'Gráfico',
+                        fuente_url: v.enlaces && v.enlaces.subtema
+                            ? v.enlaces.subtema.url : null });
+                } else if (v.tipo === 'mapa' && v.indicador_id) {
+                    vizTileMap[vi] = tilesConv.length;
+                    tilesConv.push({ tipo: 'mapa_chat',
+                        indicador_id: v.indicador_id,
+                        titulo: v.titulo || 'Mapa',
+                        fuente_url: v.enlaces && v.enlaces.subtema
+                            ? v.enlaces.subtema.url : null });
+                }
+            });
+            (data.tablas || []).forEach((t, i) => {
+                tilesConv.push({ titulo: (t.headers || []).join(' · ').slice(0, 44)
+                    || ('Tabla ' + (i + 1)),
+                    plotly: { tabla: { headers: t.headers || [],
+                        filas: (t.filas || []).map(f =>
+                            (Array.isArray(f) ? f : [f]).map(c => {
+                                const n = typeof c === 'string'
+                                    ? Number(c.replace(/\./g, '').replace(',', '.'))
+                                    : NaN;
+                                // número puro → number para formato latino
+                                return (typeof c === 'string' && c.trim() !== ''
+                                        && isFinite(n) && /^[\d.,%$ ]+$/.test(c))
+                                    ? n : c;
+                            })) } } });
+            });
+            if (tilesConv.length && window.DDStage)
+                window.DDStage.montar(tilesConv).then(n => {
+                    // Los paneles se rasterizaron DESPUÉS de que el
+                    // director armara su guion: se rehace para que el
+                    // paneo sí cubra los gráficos recién montados.
+                    if (n && window.DDPresentador
+                        && window.DDPresentador.rehacerGuion)
+                        window.DDPresentador.rehacerGuion();
+                }).catch(e =>
+                    console.warn('[DVoz] montar conversación falló:', e));
+            renderTurnoHilo(texto, data, tilesConv.length);
+        } else {
+            renderBloques(bloques, texto);
+        }
 
-        // TTS en paralelo: los bloques ya están visibles
+        // TTS en paralelo: los bloques ya están visibles.
+        // Con segmentos → playback guiado por cues de cámara (la voz
+        // manda el recorrido de los tableros); sin ellos, el guion
+        // clásico de tramos encadenados.
         if (data.hablar) {
             setEstado('hablando');
             try {
-                await hablar(data.hablar);
+                if (Array.isArray(data.segmentos) && data.segmentos.length)
+                    await hablarSegmentos(data.segmentos);
+                else
+                    await hablar(data.hablar);
             } catch (e) {
                 console.warn('TTS falló:', e);
             }
@@ -293,8 +431,11 @@
         return off.startRendering();
     }
 
-    function hablar(texto) {
-        const gen = vozGen;
+    // Síntesis por tramos: un POST por segmento, todos en paralelo.
+    // La voz arranca cuando el PRIMER tramo está listo (~1 frase) en
+    // vez de esperar la síntesis de todo el guion — el lag percibido
+    // baja de 'todo el texto' a 'la primera frase'.
+    function _ttsBuf(texto) {
         const body = new URLSearchParams(
             { text: texto, lang: 'es', accent: 'latino' });
         return fetch(CFG.ttsUrl, {
@@ -308,8 +449,27 @@
             audioCtx = audioCtx ||
                 new (window.AudioContext || window.webkitAudioContext)();
             return audioCtx.decodeAudioData(ab);
-        }).then(buf => _acelerarBuffer(buf))
-        .then(buf => new Promise(resolve => {
+        }).then(buf => _acelerarBuffer(buf));
+    }
+
+    // Agrupa frases cortas en tramos ~400c: pocos requests por guion
+    // pero el primero sigue chiquito y sale rápido.
+    function _agruparTramos(partes, maxLen) {
+        const tramos = [];
+        let cur = '';
+        for (const p of partes) {
+            if (cur && (cur + ' ' + p).length > maxLen) {
+                tramos.push(cur); cur = p;
+            } else {
+                cur = cur ? cur + ' ' + p : p;
+            }
+        }
+        if (cur) tramos.push(cur);
+        return tramos;
+    }
+
+    function _reproducirBuf(buf, gen) {
+        return new Promise(resolve => {
             if (gen !== vozGen) { resolve(); return; }   // llegó la respuesta real
             const src = audioCtx.createBufferSource();
             src.buffer = buf;
@@ -333,10 +493,126 @@
             src.onended = fin;
             src.onerror = fin;
             src.start();
-        })).catch(() => {
+        });
+    }
+
+    function hablar(texto) {
+        const gen = vozGen;
+        const tramos = _agruparTramos(_partirFrases(texto), 400);
+        if (!tramos.length) return Promise.resolve();
+        const bufs = tramos.map(t => _ttsBuf(t));
+        return bufs.reduce((cadena, pb) => cadena.then(
+            () => pb.then(buf => _reproducirBuf(buf, gen))),
+            Promise.resolve()
+        ).catch(() => {
             if (gen !== vozGen) return;                  // teatro ya terminó
             console.info('TTS servidor no disponible — usando voz del navegador');
             return hablarNativo(texto);
+        });
+    }
+
+    // Reproduce la narración por segmentos mapeados a paneles: al
+    // arrancar cada segmento dispara el cue de cámara — el recorrido
+    // sigue a la voz en orden y en tiempo real (los boundaries de
+    // audio SON las marcas exactas; no hay estimación que derive).
+    function _cuePanel(panel) {
+        try {
+            // El panel llega como índice de viz (servidor): se traduce
+            // al índice de tile realmente montado. Si la viz no se montó
+            // (tipo no soportado), el cue degrada a plano del ave.
+            let tile = panel;
+            if (typeof panel === 'number')
+                tile = (panel in vizTileMap) ? vizTileMap[panel] : null;
+            if (window.DDPresentador && window.DDPresentador.cueSegmento)
+                window.DDPresentador.cueSegmento(tile);
+        } catch (e) { /* la cámara no es crítica para la voz */ }
+    }
+
+    function _limpSegmentos(segmentos) {
+        return (segmentos || [])
+            .map(s => ({
+                texto: String((s && s.texto) || '')
+                    .replace(/[\[\{⟦【]\s*\d{1,2}\s*[\]\}⟧】]/g, '')
+                    .trim(),
+                panel: (s && typeof s.panel === 'number') ? s.panel : null,
+            }))
+            .filter(s => s.texto);
+    }
+
+    function hablarSegmentos(segmentos) {
+        const gen = vozGen;
+        const limpios = _limpSegmentos(segmentos);
+        if (!limpios.length) return Promise.resolve();
+        // Avisa al director que esta narración es guiada por cues —
+        // suspende el guion fijo de montaje.
+        try {
+            if (window.DDPresentador && window.DDPresentador.armarCues)
+                window.DDPresentador.armarCues();
+        } catch (e) {}
+        // Prefetch paralelo de todos los tramos de todos los segmentos
+        // (el TTS cachea por texto — el costo marginal es mínimo).
+        const segsTramos = limpios.map(s =>
+            _agruparTramos(_partirFrases(s.texto), 400)
+                .map(t => _ttsBuf(t)));
+        let cadena = Promise.resolve();
+        segsTramos.forEach((proms, si) => {
+            cadena = cadena.then(() => {
+                if (gen !== vozGen) return undefined;
+                _cuePanel(limpios[si].panel);   // arranca el segmento
+                return proms.reduce((c2, pb) => c2.then(
+                    () => pb.then(buf => _reproducirBuf(buf, gen))),
+                    Promise.resolve());
+            });
+        });
+        return cadena.catch(() => {
+            if (gen !== vozGen) return;
+            console.info('TTS servidor no disponible — voz del navegador');
+            return hablarSegmentosNativo(limpios, gen);
+        });
+    }
+
+    // Fallback nativo manteniendo los cues: misma cadena por segmentos
+    // con utterances — la cámara sigue sincronizada aun sin TTS server.
+    function hablarSegmentosNativo(limpios, gen) {
+        return new Promise(resolve => {
+            if (!('speechSynthesis' in window)) return resolve();
+            try { speechSynthesis.cancel(); } catch (e) {}
+            const voces = speechSynthesis.getVoices()
+                .filter(v => v.lang && v.lang.toLowerCase().startsWith('es'));
+            const mejor = voces.find(v => v.lang.toLowerCase().startsWith('es-co'))
+                || voces.find(v => /google/i.test(v.name)) || voces[0];
+            nativoHablando = true;
+            nativoT0 = performance.now();
+            let si = 0, partes = [], pi = 0, fin = false;
+            const terminar = () => {
+                if (fin) return;
+                fin = true;
+                nativoHablando = false; nativoPulso = 0; resolve();
+            };
+            const siguiente = () => {
+                if (fin || gen !== vozGen) return terminar();
+                if (pi >= partes.length) {
+                    si++;
+                    if (si >= limpios.length) return terminar();
+                    partes = _partirFrases(limpios[si].texto);
+                    pi = 0;
+                    if (!partes.length) return siguiente();
+                    _cuePanel(limpios[si].panel);
+                }
+                const u = new SpeechSynthesisUtterance(partes[pi++]);
+                u.lang = 'es-CO';
+                u.rate = 1.15;
+                u.pitch = 0.5;
+                if (mejor) u.voice = mejor;
+                u.onboundary = () => { nativoPulso = 1; };
+                u.onend = () => siguiente();
+                u.onerror = () => terminar();
+                speechSynthesis.speak(u);
+            };
+            partes = _partirFrases(limpios[0].texto);
+            _cuePanel(limpios[0].panel);
+            if (!partes.length) return terminar();
+            siguiente();
         });
     }
 
@@ -535,6 +811,44 @@
         }
     }
 
+    // ---------------- Hilo conversacional (modo conversación) ----------------
+    // A diferencia del strip de presentación (una escena reemplaza la
+    // anterior), acá cada turno se apila: burbuja del usuario a la
+    // derecha, respuesta del ave a la izquierda, scroll al final.
+    function renderTurnoHilo(pregunta, data, nTiles) {
+        if (vacio) vacio.remove();
+        const turno = document.createElement('div');
+        turno.style.cssText = 'display:flex;flex-direction:column;gap:.45rem;';
+        const u = document.createElement('div');
+        u.className = 'dvz-turno-u';
+        u.textContent = pregunta;
+        turno.appendChild(u);
+        const a = document.createElement('div');
+        a.className = 'dvz-turno-a';
+        let html = '<h4><i class="fas fa-feather-pointed"></i> Don Datico</h4>'
+            + '<div class="dvz-prosa">'
+            + prosaMd(((data.bloques || [])
+                .filter(b => b.tipo === 'texto')
+                .map(b => b.contenido).join('\n\n')) || data.hablar || '')
+            + '</div>';
+        if (nTiles)
+            html += `<span class="dvz-viznota"><i class="fas fa-table-columns"></i>
+                ${nTiles === 1 ? 'Una visualización montada' : nTiles + ' visualizaciones montadas'}
+                en la calle</span>`;
+        const enlaces = (data.bloques || []).filter(b => b.tipo === 'enlace');
+        if (enlaces.length)
+            html += '<div style="margin-top:.5rem;display:flex;flex-wrap:wrap;gap:.4rem;">'
+                + enlaces.map(b =>
+                    `<a class="dvz-enlace" style="padding:.4rem .8rem;font-size:.76rem;"
+                        href="${esc(b.url)}" target="_blank" rel="noopener">
+                        <i class="fas fa-arrow-up-right-from-square"></i>
+                        ${esc(b.titulo || 'Abrir')}</a>`).join('') + '</div>';
+        a.innerHTML = html;
+        turno.appendChild(a);
+        panel.appendChild(turno);
+        panel.scrollTop = panel.scrollHeight;
+    }
+
     // ---------------- Tiles del laboratorio (Plotly lazy) ----------------
     let plotlyPromise = null;
     function loadPlotly() {
@@ -709,7 +1023,7 @@
                 mic.disabled = false;
             }
         }, 150);
-        window.DDPresentador.init(stage, CFG.glbUrl).catch(e => {
+        window.DDPresentador.init(stage, CFG.glbUrl, { lutUrl: CFG.lutUrl }).catch(e => {
             console.warn('Escena 3D:', e);
             loading.innerHTML = '<i class="fas fa-triangle-exclamation"></i>'
                 + '<span>No cargó el modelo 3D — la consulta por voz sigue disponible.</span>';

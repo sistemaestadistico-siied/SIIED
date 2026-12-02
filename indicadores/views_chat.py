@@ -57,7 +57,7 @@ from .models import (
     VariableConjuntoDatos, CatalogoConsulta,
 )
 from .models_iced import ICEDFormulario
-from .search import SemanticSearch
+from .search import SemanticSearch, expandir_consulta_estadistica
 from collections import defaultdict as _dd
 from django.db.models import Sum, Q, Max, Case, When, IntegerField, Value, Count, F, FloatField
 from decimal import Decimal, InvalidOperation
@@ -235,7 +235,7 @@ class CerebrasToolsService:
                 "type": "function",
                 "function": {
                     "name": "buscar_indicadores",
-                    "description": "Busca indicadores por nombre, tema o palabras clave. Usa esta herramienta cuando el usuario pregunte por datos estadísticos específicos, indicadores de cualquier tema (educación, salud, economía, seguridad, etc.), o cuando mencione términos como 'cuántos', 'cuál es el valor', 'estadísticas de', 'datos de', 'indicadores de'. Devuelve únicamente indicadores activos CON DATOS cargados y sus metadatos básicos — un indicador sin datos no aparece en los resultados. Cada resultado trae dos enlaces a la ficha del subtema: 'url' (versión estándar, para público general y técnico) y 'url_3d' (versión 3D gamificada e infantilizada, pensada para niños, jóvenes y docentes). Ofrece 'url' por defecto; ofrece 'url_3d' SOLO cuando la audiencia lo justifique (menores, docencia, recursos didácticos o gamificados).",
+                    "description": "Busca indicadores por nombre, tema o palabras clave. Usa esta herramienta cuando el usuario pregunte por datos estadísticos específicos, indicadores de cualquier tema (educación, salud, economía, seguridad, etc.), o cuando mencione términos como 'cuántos', 'cuál es el valor', 'estadísticas de', 'datos de', 'indicadores de'. Si una búsqueda devuelve cero resultados o resultados irrelevantes, reformula la consulta UNA vez con vocabulario estadístico (ej: 'niños muertos' → 'defunciones mortalidad menores de edad', 'sin trabajo' → 'desempleo tasa', 'gente en la ciudad' → 'población') antes de concluir que no hay datos. Devuelve únicamente indicadores activos CON DATOS cargados y sus metadatos básicos — un indicador sin datos no aparece en los resultados. Cada resultado trae dos enlaces a la ficha del subtema: 'url' (versión estándar, para público general y técnico) y 'url_3d' (versión 3D gamificada e infantilizada, pensada para niños, jóvenes y docentes). Ofrece 'url' por defecto; ofrece 'url_3d' SOLO cuando la audiencia lo justifique (menores, docencia, recursos didácticos o gamificados).",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -1213,6 +1213,41 @@ class CerebrasToolsService:
                 "error": f"Error al obtener la estructura: {str(e)}"
             }
 
+    def _desagregaciones_disponibles(self, indicador, limite_valores: int = 12) -> Dict[str, Any]:
+        """Desagregaciones que los DATOS del indicador realmente tienen,
+        agrupadas por dominio: {'tematicas': {'Sexo': ['Hombres','Mujeres']},
+        'geograficas': {...}}.
+
+        Grounding anti-alucinación: sin este resumen el LLM no tiene forma
+        de saber qué cortes existen y termina AFIRMANDO desagregaciones
+        (p. ej. por género) que el indicador no soporta — el usuario lee
+        la promesa en el texto pero el gráfico solo muestra el total.
+        """
+        from .models import Desagregacion
+        res = {'tematicas': {}, 'geograficas': {}}
+        try:
+            base = Desagregacion.objects.filter(
+                datos_tematicos__indicador=indicador
+            ).values('dominio__nombre', 'nombre').distinct().order_by(
+                'dominio__nombre', 'nombre')
+            for row in base.iterator():
+                dom = row['dominio__nombre'] or 'General'
+                vals = res['tematicas'].setdefault(dom, [])
+                if len(vals) < limite_valores:
+                    vals.append(row['nombre'])
+            base_geo = Desagregacion.objects.filter(
+                datos_geograficos__indicador=indicador
+            ).values('dominio__nombre', 'nombre').distinct().order_by(
+                'dominio__nombre', 'nombre')
+            for row in base_geo.iterator():
+                dom = row['dominio__nombre'] or 'General'
+                vals = res['geograficas'].setdefault(dom, [])
+                if len(vals) < limite_valores:
+                    vals.append(row['nombre'])
+        except Exception as e:
+            self.logger.warning(f"Error resumiendo desagregaciones: {e}")
+        return res
+
     def _handle_buscar_indicadores(self, arguments: dict) -> Dict[str, Any]:
         """Búsqueda simplificada de indicadores - optimizada para consultas directas"""
         try:
@@ -1239,8 +1274,12 @@ class CerebrasToolsService:
             # Obtener IDs de indicadores encontrados
             indicador_ids = [r['referencia_id'] for r in resultados_semanticos] if resultados_semanticos else []
             
-            # Fallback a búsqueda de texto si no hay resultados vectoriales
+            # Fallback a búsqueda de texto si no hay resultados vectoriales.
+            # Expandimos jerga coloquial → vocabulario estadístico y
+            # buscamos término a término (un OR de la frase completa
+            # nunca matchea 'niños muertos' contra 'defunciones').
             if not indicador_ids:
+                consulta_exp = expandir_consulta_estadistica(consulta)
                 text_filter = (
                     Q(nombre__icontains=consulta) |
                     Q(descripcion_indicador__icontains=consulta) |
@@ -1249,6 +1288,17 @@ class CerebrasToolsService:
                     Q(subtema__tema__nombre__icontains=consulta) |
                     Q(subtemas_adicionales__tema__nombre__icontains=consulta)
                 )
+                for term in set(consulta_exp.split()) - set(consulta.split()):
+                    if len(term) < 4:
+                        continue
+                    text_filter |= (
+                        Q(nombre__icontains=term) |
+                        Q(descripcion_indicador__icontains=term) |
+                        Q(subtema__nombre__icontains=term) |
+                        Q(subtemas_adicionales__nombre__icontains=term) |
+                        Q(subtema__tema__nombre__icontains=term) |
+                        Q(subtemas_adicionales__tema__nombre__icontains=term)
+                    )
                 indicadores = Indicador.objects.filter(text_filter, activo=True, datos__isnull=False).select_related(
                     'subtema__tema__dominio'
                 ).distinct()[:limite]
@@ -1466,6 +1516,56 @@ class CerebrasToolsService:
                 },
             }
             ficha.update(self._urls_versiones_subtema(indicador))
+
+            # Grounding anti-alucinación: qué cortes tienen los datos de
+            # ESTE indicador. El LLM solo puede afirmar desagregaciones
+            # que aparezcan aquí — el resto no existe para este indicador.
+            ficha['desagregaciones_disponibles'] =                 self._desagregaciones_disponibles(indicador)
+
+            # Hermanos del mismo subtema: los cortes por sexo/edad/etnia
+            # suelen vivir en indicadores SEPARADOS del mismo subtema
+            # (p. ej. "Población total" vs "Población total por sexo").
+            # Sin esta lista el LLM no tiene cómo saber que existen y
+            # promete cortes que luego no puede mostrar.
+            # Por similitud de nombre cruzando subtemas: los cortes
+            # desagregados suelen ser variantes del mismo indicador
+            # ("Población total" → "Población total por sexo") pero el
+            # SIIED los organiza en subtemas distintos — la hermandad por
+            # subtema sola dejaba la lista vacía en esos casos.
+            import re as _re
+            stop = {'de', 'del', 'la', 'las', 'los', 'el', 'en', 'y', 'o',
+                    'por', 'para', 'con', 'a', 'al', 'un', 'una', 'su',
+                    'sus', 'se', 'santiago', 'cali'}
+            palabras = {
+                w for w in _re.findall(r'[a-záéíóúñ]+', indicador.nombre.lower())
+                if w not in stop and len(w) > 2
+            }
+            relacionados = []
+            if palabras:
+                candidatos = Indicador.objects.filter(
+                    activo=True, datos__isnull=False,
+                ).exclude(id=indicador.id).values_list(
+                    'id', 'nombre').distinct()[:2000]
+                scored = []
+                for cid, cnombre in candidatos:
+                    cpal = {
+                        w for w in _re.findall(r'[a-záéíóúñ]+', cnombre.lower())
+                        if w not in stop and len(w) > 2
+                    }
+                    comunes = palabras & cpal
+                    if comunes:
+                        # Jaccard: premia cercanía relativa, no solo
+                        # empate de palabras — "Población total por sexo"
+                        # (.67) gana a variantes largas genéricas (.2)
+                        union = len(palabras | cpal) or 1
+                        scored.append((len(comunes) / union, cid, cnombre))
+                scored.sort(key=lambda t: (-t[0], t[2]))
+                relacionados = [
+                    {'id': cid, 'nombre': cnombre}
+                    for _, cid, cnombre in scored[:8]
+                ]
+            ficha['indicadores_relacionados'] = relacionados
+
             return {
                 'success': True,
                 'indicador': ficha,
@@ -1696,6 +1796,8 @@ class CerebrasToolsService:
                         'operacion_estadistica': indicador.operacion.nombre if indicador.operacion else None
                     },
                     'datos': datos_detalle,
+                    'desagregaciones_disponibles':
+                        self._desagregaciones_disponibles(indicador),
                 }
 
                 if datos_detalle:
@@ -5881,6 +5983,41 @@ class ChatService:
         # Preguntas comunes
         question_words = ['qué', 'cuándo', 'dónde', 'cómo', 'por qué', 'quién', 'cuál', 'cuáles']
         
+        # Preguntas contextuales de Cali: datos básicos de la ciudad
+        # (alcalde, ríos, comunas, historia, lugares…) NO son
+        # indicadores — se responden con CONOCIMIENTO_CALI, sin
+        # herramientas. Solo aplica si la consulta no trae señal
+        # estadística ('defunciones por comuna' SÍ va a tools).
+        cali_context_keywords = [
+            'alcalde', 'alcaldesa', 'gobernador', 'gobernadora',
+            'gobernación', 'río', 'rios', 'comuna', 'comunas',
+            'corregimiento', 'corregimientos', 'barrio', 'barrios',
+            'feria', 'salsa', 'historia', 'fundada', 'fundación',
+            'fundó', 'fundador', 'belalcázar', 'años tiene',
+            'edad de la ciudad', 'apodo', 'apodos', 'sultana',
+            'sucursal del cielo', 'capital de la salsa', 'cerro',
+            'cristo rey', 'tres cruces', 'gato del río', 'tejada',
+            'san antonio', 'aeropuerto', 'bonilla', 'universidad',
+            'universidades', 'zoológico', 'cholado', 'chuleta',
+            'pandebono', 'sancocho', ' mio', 'estadio', 'pascual',
+            'américa de cali', 'deportivo cali', 'comunas tiene',
+            'cuántas comunas', 'cuántos ríos',
+        ]
+        senales_estadisticas = [
+            'indicador', 'tasa', 'porcentaje', '%', ' dato', 'datos',
+            'estadística', 'estadísticas', 'cifra', 'valor', 'serie',
+            'evolución', 'población', 'habitantes', 'gente', 'viven',
+            'desempleo', 'mortalidad', 'morbilidad', 'nacimiento',
+            'defunción', 'muerte', 'muertos', 'cobertura', 'pobreza',
+            'nbi', 'homicidio', 'hurto', 'matrícula', 'índice',
+            'proyección', 'censo', 'encuesta', 'embarazo',
+            'analfabetismo', 'inflación', ' pib',
+        ]
+        seeks_cali_context = (
+            any(k in query for k in cali_context_keywords)
+            and not any(s in query for s in senales_estadisticas)
+        )
+
         # Detección de tipos específicos de búsqueda
         seeks_domains = any(term in query for term in domain_keywords)
         seeks_themes = any(term in query for term in theme_keywords)
@@ -5892,8 +6029,10 @@ class ChatService:
         seeks_events = any(term in query for term in event_keywords)
         seeks_conjunto_datos = any(term in query for term in conjunto_datos_keywords)
 
-        # Determinar si es una búsqueda
-        is_search = (
+        # Determinar si es una búsqueda — las preguntas contextuales
+        # de Cali (is_cali_context) se responden con el bloque de
+        # conocimiento base, no con herramientas
+        is_search = not seeks_cali_context and (
             any(keyword in query for keyword in search_keywords) or
             query.split()[0] in question_words or
             len(query.split()) > 3 or  # Consultas más largas probablemente sean búsquedas
@@ -5923,6 +6062,7 @@ class ChatService:
         
         return {
             'is_search': is_search,
+            'seeks_cali_context': seeks_cali_context,
             'is_question': any(query.startswith(q) for q in question_words),
             'seeks_domains': seeks_domains,
             'seeks_themes': seeks_themes,
