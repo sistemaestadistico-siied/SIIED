@@ -1066,7 +1066,18 @@ def procesar_grafico_uno(grafico, indicador, ano_inicio=None, ano_fin=None,
         datos_filtrados = filtrar_datos_por_desagregaciones(
             datos_filtrados, desagregaciones_geograficas_ids, desagregaciones_tematicas_ids
         )
-        datos_filtrados = datos_filtrados.order_by('fecha_dato')
+        # La pirámide es una foto de UN año, no la serie completa: sin
+        # este corte arrastraba todos los años (miles de filas, ~30s por
+        # el N+1 de desagregaciones por fila). Se toma el año más
+        # reciente del rango pedido — o de todo el dato si no hay rango.
+        ano_objetivo = datos_filtrados.order_by(
+            '-fecha_dato').values_list('fecha_dato__year', flat=True).first()
+        if ano_objetivo:
+            datos_filtrados = datos_filtrados.filter(fecha_dato__year=ano_objetivo)
+        else:
+            datos_filtrados = datos_filtrados.none()
+        datos_filtrados = datos_filtrados.order_by('fecha_dato').prefetch_related(
+            'desagregaciones_geograficas', 'desagregaciones_tematicas')
         series_data = crear_piramide_poblacional(grafico, datos_filtrados)
     elif grafico.tipo_grafico == 'pie':
         series_data = crear_grafico_pie(grafico, series_data, ano_inicio, ano_fin,
@@ -7160,6 +7171,15 @@ def modelo_datos(request):
             'campos': total_campos,
         },
     })
+
+
+def quienes_somos(request):
+    """
+    Presentación introductoria del SIIED — 6 diapositivas minimalistas,
+    tinta azul sobre papel. Guion basado en la respuesta institucional de
+    Don Datico, extendido hacia la gobernanza (CTGIE) según el ciclo del dato.
+    """
+    return render(request, 'indicadores/quienes_somos.html')
 
 
 def presentacion(request):

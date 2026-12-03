@@ -2051,6 +2051,18 @@ async function montar(tiles) {
     const cam = S.camera, fovY = (cam ? cam.fov : 38) * Math.PI / 180;
     const aspecto = (cam && cam.aspect) || 1;
     let ok = 0;
+    // Un tile cuya rasterización cuelga (endpoint lento, red caída) no
+    // puede secuestrar el escenario: vencido el presupuesto cae al
+    // placeholder y el montaje sigue. Sin este techo el guardia
+    // S.montando quedaba true para siempre y ningún tablero posterior
+    // volvía a montar — el síntoma: "salió el audio pero el tablero
+    // nunca apareció".
+    const TECHO_TILE_MS = 15000;
+    const conTecho = (prom, ms) => Promise.race([
+        prom,
+        new Promise((_, rej) => setTimeout(() => rej(new Error('tile timeout')), ms)),
+    ]);
+    try {
     for (let i = 0; i < slots.length; i++) {
         const tile = tiles[i];
         const L = slots[i];
@@ -2064,7 +2076,7 @@ async function montar(tiles) {
         const esc = Math.min(1, mediaW / 1.9);     // achicar si hay poco ancho
         L.w *= esc; L.h *= esc;
         try {
-            const tex = await _texTile(tile);
+            const tex = await conTecho(_texTile(tile), TECHO_TILE_MS);
             if (tile._aspect)
                 L.h = Math.max(.7, L.w / tile._aspect); // imagen real
             const grp = _panelMesh(tex, L.w, L.h, tile.titulo);
@@ -2081,9 +2093,33 @@ async function montar(tiles) {
             S.panels.push(grp);
             _tweenPanel(grp, L, .12 * i);
             ok++;
-        } catch (e) { /* tile sin textura → saltar */ }
+        } catch (e) {
+            // vencido o sin textura: placeholder en vez de desaparecer
+            try {
+                const tex2 = _texTexto({
+                    titulo: tile.titulo || 'Tile',
+                    texto: 'El gráfico tardó demasiado — ábrelo desde la ficha del indicador.',
+                }, 640, 400);
+                const grp2 = _panelMesh(tex2, L.w, L.h, tile.titulo);
+                grp2.position.set(L.x, L.y, L.z);
+                grp2.rotation.y = L.ry;
+                grp2.userData.base = { x: L.x, y: L.y, z: L.z, ry: L.ry };
+                grp2.userData.flotando = false;
+                grp2.userData.idx = i;
+                grp2.userData.dim = 1;
+                grp2.userData.url = tile.fuente_url || null;
+                grp2.userData.w = L.w;
+                grp2.userData.h = L.h;
+                S.root.add(grp2);
+                S.panels.push(grp2);
+                _tweenPanel(grp2, L, .12 * i);
+                ok++;
+            } catch (e2) { /* ni el placeholder — este tile se salta */ }
+        }
     }
-    S.montando = false;
+    } finally {
+        S.montando = false;   // el escenario jamás queda secuestrado
+    }
     return ok;
 }
 

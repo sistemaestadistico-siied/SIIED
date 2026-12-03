@@ -177,8 +177,12 @@ function _init(container, glbUrl, opciones = {}) {
     // se apaga solo (ver postfx.js) y en XR el composer se bypasea.
     P.fx = crearPipeline(P.renderer, P.scene, P.camera, {
         lutUrl: opciones.lutUrl || null,
-        bloom: { strength: 0.38, radius: 0.45, threshold: 0.82 },
-        exposicion: 1.12,
+        // Bloom muy contenido: los paneles de datos ya son brillantes
+        // por diseño — con valores altos su contenido florece y el
+        // texto se vuelve ilegible. Solo las luces emisivas genuinas
+        // (neones, bombillo) deben pasar el umbral.
+        bloom: { strength: 0.15, radius: 0.3, threshold: 0.9 },
+        exposicion: 1.05,
         vineta: 0.26,
         grano: 0.030,
         lutMix: opciones.lutMix != null ? opciones.lutMix : 1.0,

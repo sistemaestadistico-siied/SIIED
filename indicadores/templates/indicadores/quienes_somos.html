@@ -1,0 +1,1022 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qué es el SIIED — Presentación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   Qué es el SIIED — presentación introductoria
+   Sistema visual: tinta de pluma sobre papel.
+   Dos tintas solamente: azul pluma #1B3A6B, azul río #2B8FE0.
+   ============================================================ */
+:root {
+    --papel: #FBFAF7;
+    --papel-sombra: #F3F1EB;
+    --tinta: #1B3A6B;
+    --tinta-tenue: #1B3A6BD9;
+    --tinta-fantasma: #1B3A6B47;
+    --rio: #2B8FE0;
+    --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body {
+    background: var(--papel);
+    color: var(--tinta);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* textura de papel: fibra apenas visible */
+body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(var(--tinta-fantasma) 0.5px, transparent 0.5px);
+    background-size: 26px 26px;
+    opacity: .18;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* ---------- escenario ---------- */
+.escenario { position: fixed; inset: 0; z-index: 2; }
+.diapositiva {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: clamp(18px, 4vw, 60px) clamp(24px, 5vw, 80px);
+    opacity: 0; visibility: hidden;
+    transform: translateX(4vw);
+    transition: opacity .55s ease, transform .55s cubic-bezier(.22,1,.36,1), visibility 0s .55s;
+}
+.diapositiva.activa {
+    opacity: 1; visibility: visible;
+    transform: translateX(0);
+    transition: opacity .55s ease .08s, transform .55s cubic-bezier(.22,1,.36,1) .08s, visibility 0s;
+}
+.contenido {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transform-origin: center center;
+}
+.diapositiva.saliente-izq { transform: translateX(-4vw); }
+
+/* ---------- tipografía ---------- */
+.kicker {
+    font-size: clamp(13px, 1.3vw, 16px);
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: var(--tinta-tenue);
+    margin-bottom: clamp(10px, 1.8vh, 20px);
+    display: flex; align-items: center; gap: 14px;
+}
+.kicker::before, .kicker::after {
+    content: ''; width: 34px; height: 1px; background: var(--tinta-fantasma);
+}
+.kicker b { color: var(--rio); font-weight: 600; }
+h1, h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    line-height: 1.08;
+    text-align: center;
+    text-wrap: balance;
+}
+h2 { font-size: clamp(32px, 4.4vw, 50px); max-width: 30ch; flex-shrink: 0; }
+@media (max-height: 760px) {
+    h2 { font-size: clamp(30px, 4.2vw, 50px); }
+    .tinta-svg { width: min(80vw, 900px); margin: clamp(10px, 2vh, 22px) 0; }
+}
+h1 { font-size: clamp(40px, 6vw, 76px); }
+.frase {
+    flex-shrink: 0;
+    margin-top: clamp(10px, 1.8vh, 20px);
+    font-family: var(--serif);
+    font-size: clamp(17px, 1.8vw, 22px);
+    line-height: 1.55;
+    color: var(--tinta-tenue);
+    text-align: center;
+    max-width: 62ch;
+    text-wrap: balance;
+}
+.frase strong { color: var(--tinta); font-weight: 600; }
+.frase em { color: var(--rio); font-style: normal; }
+
+/* ---------- ilustraciones de tinta ---------- */
+.tinta-svg {
+    margin: clamp(6px, 1.5vh, 16px) 0;
+    width: min(86vw, 1000px);
+    height: auto;
+    flex-shrink: 0;
+}
+.tinta-svg .trazo {
+    stroke: var(--tinta);
+    stroke-width: 2.4;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.tinta-svg .trazo-fino { stroke-width: 1.5; opacity: .85; }
+.tinta-svg .trazo-rio { stroke: var(--rio); stroke-width: 3.2; }
+.tinta-svg .relleno-tinta { fill: var(--tinta); stroke: none; }
+.tinta-svg .relleno-rio { fill: var(--rio); stroke: none; }
+.tinta-svg text {
+    font-family: var(--sans);
+    fill: var(--tinta-tenue);
+    font-size: 13px !important;
+    letter-spacing: .06em;
+}
+.tinta-svg text.rotulo { fill: var(--tinta); font-weight: 600; font-size: 15px !important; }
+
+/* dibujo que se traza al entrar la diapositiva */
+.diapositiva.activa .trazo-animado {
+    stroke-dasharray: var(--largo, 600);
+    stroke-dashoffset: var(--largo, 600);
+    animation: trazar 1.6s cubic-bezier(.4,0,.2,1) .25s forwards;
+}
+@keyframes trazar { to { stroke-dashoffset: 0; } }
+
+/* ---------- portada ---------- */
+.portada video {
+    width: min(74vw, 880px);
+    flex-shrink: 0;
+    border-radius: 4px;
+    box-shadow: 0 1px 0 var(--tinta-fantasma), 0 24px 60px -24px #1B3A6B40;
+}
+.portada .sub {
+    margin-top: clamp(18px, 3vh, 34px);
+    font-size: clamp(16px, 1.6vw, 19px);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--tinta-tenue);
+    text-align: center;
+}
+.portada .sub b { color: var(--rio); font-weight: 600; }
+
+/* ---------- fila de hitos (slide instrumentos) ---------- */
+.hitos {
+    flex-shrink: 0;
+    display: flex; gap: clamp(20px, 4vw, 56px);
+    margin-top: clamp(16px, 3vh, 36px);
+    flex-wrap: wrap; justify-content: center;
+}
+.hito { text-align: center; max-width: 230px; }
+.hito .hito-nombre {
+    font-family: var(--serif); font-weight: 600;
+    font-size: clamp(17px, 1.7vw, 21px); margin-top: 10px;
+}
+.hito .hito-desc {
+    font-size: clamp(13px, 1.25vw, 15px);
+    color: var(--tinta-tenue); margin-top: 4px; line-height: 1.45;
+}
+.hito svg { width: 92px; height: 92px; }
+
+/* ---------- cierre ---------- */
+.cierre-link {
+    margin-top: clamp(20px, 3.5vh, 40px);
+    display: inline-flex; align-items: center; gap: 10px;
+    color: var(--tinta);
+    font-size: clamp(13px, 1.3vw, 15px);
+    letter-spacing: .06em;
+    text-decoration: none;
+    border-bottom: 1px solid var(--rio);
+    padding-bottom: 3px;
+    transition: color .2s;
+}
+.cierre-link:hover { color: var(--rio); }
+.cierre-link svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+/* ---------- línea temporal ---------- */
+.timeline {
+    display: flex; align-items: stretch;
+    gap: 0;
+    margin-top: clamp(14px, 2.6vh, 30px);
+    width: min(88vw, 1080px);
+}
+.tl {
+    flex: 1;
+    border-top: 2.2px solid var(--tinta);
+    padding: clamp(8px, 1.4vh, 14px) clamp(8px, 1.2vw, 16px) 0;
+    position: relative;
+    text-align: left;
+}
+.tl::before {
+    content: '';
+    position: absolute; top: -6px; left: 0;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--papel);
+    border: 2.2px solid var(--tinta);
+}
+.tl.rio { border-color: var(--rio); }
+.tl.rio::before { border-color: var(--rio); background: var(--rio); }
+.tl .ano {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(19px, 1.9vw, 24px);
+}
+.tl .tl-nombre {
+    font-size: clamp(11.5px, 1.1vw, 13.5px);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--rio);
+    margin: 2px 0 4px;
+}
+.tl p {
+    font-size: clamp(12px, 1.15vw, 14px);
+    line-height: 1.5;
+    color: var(--tinta);
+}
+@media (max-width: 900px) {
+    .timeline { flex-direction: column; gap: 10px; }
+    .tl { border-top: none; border-left: 2.2px solid var(--tinta); padding: 0 0 0 14px; }
+    .tl::before { top: 2px; left: -6px; }
+}
+
+/* ---------- créditos ---------- */
+.creditos .escudo {
+    width: min(24vw, 210px);
+    height: auto;
+    flex-shrink: 0;
+}
+.creditos-lista {
+    margin-top: clamp(10px, 2vh, 22px);
+    width: min(88vw, 720px);
+}
+.cred-fila {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 18px;
+    padding: clamp(3px, .7vh, 7px) 2px;
+    border-bottom: 1px solid var(--tinta-hilo, #1B3A6B22);
+    text-align: left;
+}
+.cred-fila:last-child { border-bottom: none; }
+.cred-fila.cred-apoyo {
+    margin-top: clamp(8px, 1.4vh, 14px);
+    border-top: 1.5px solid var(--tinta-fantasma);
+    border-bottom: none;
+    padding-top: clamp(6px, 1.1vh, 11px);
+}
+.cred-fila.cred-apoyo .cred-rol { font-style: italic; }
+.cred-rol {
+    font-size: clamp(11px, 1.05vw, 13px);
+    color: var(--tinta-tenue);
+    line-height: 1.35;
+}
+.cred-nom {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(12.5px, 1.25vw, 15.5px);
+    color: var(--tinta);
+    text-align: right;
+    flex-shrink: 0;
+}
+.creditos-org {
+    margin-top: clamp(16px, 3vh, 34px);
+    font-family: var(--serif);
+    font-size: clamp(18px, 1.9vw, 24px);
+    text-align: center;
+    line-height: 1.4;
+    color: var(--tinta-tenue);
+}
+.creditos-org strong { color: var(--tinta); font-weight: 600; }
+.creditos-contacto {
+    margin-top: clamp(10px, 1.8vh, 18px);
+    font-size: clamp(14px, 1.4vw, 17px);
+}
+.creditos-contacto a {
+    color: var(--rio);
+    text-decoration: none;
+    border-bottom: 1px solid var(--rio);
+    padding-bottom: 2px;
+}
+.creditos-legal {
+    margin-top: clamp(14px, 2.6vh, 28px);
+    font-size: clamp(12px, 1.15vw, 14px);
+    color: var(--tinta-tenue);
+    text-align: center;
+    line-height: 1.6;
+}
+
+/* ---------- cromía de navegación ---------- */
+.nav-puntos {
+    position: fixed; right: clamp(14px, 2.4vw, 34px); top: 50%;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 14px;
+    z-index: 20;
+}
+.nav-puntos button {
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 1.5px solid var(--tinta-tenue);
+    background: transparent; cursor: pointer;
+    padding: 0;
+    transition: all .25s;
+}
+.nav-puntos button.activo {
+    background: var(--tinta); border-color: var(--tinta);
+    transform: scale(1.35);
+}
+.nav-puntos button:hover { border-color: var(--tinta); }
+
+.contador {
+    position: fixed; left: clamp(16px, 2.6vw, 38px); bottom: clamp(16px, 3vh, 30px);
+    font-family: var(--serif);
+    font-size: 14px; color: var(--tinta-tenue);
+    z-index: 20; letter-spacing: .1em;
+}
+.contador b { color: var(--tinta); font-size: 19px; font-weight: 600; }
+
+.nav-flecha {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    z-index: 20;
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid var(--tinta-fantasma);
+    background: transparent;
+    color: var(--tinta); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .2s;
+}
+.nav-flecha:hover { border-color: var(--tinta); background: #1B3A6B0A; }
+.nav-flecha svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+#flecha-izq { left: clamp(14px, 2vw, 28px); }
+#flecha-der { right: clamp(64px, 7vw, 92px); }
+.nav-flecha.oculta { opacity: 0; pointer-events: none; }
+
+.volver {
+    position: fixed; top: clamp(14px, 2.4vh, 24px); left: clamp(16px, 2.6vw, 38px);
+    z-index: 20;
+    font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--tinta-tenue); text-decoration: none;
+    display: flex; align-items: center; gap: 8px;
+    transition: color .2s;
+}
+.volver:hover { color: var(--tinta); }
+.volver svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+.hint {
+    position: fixed; bottom: clamp(16px, 3vh, 30px); left: 50%;
+    transform: translateX(-50%);
+    font-size: 11.5px; letter-spacing: .12em;
+    color: var(--tinta-tenue); z-index: 20;
+    transition: opacity 1s;
+}
+
+/* ---------- notas del presentador (tecla N) ---------- */
+.notas {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--tinta);
+    color: #FBFAF7E6;
+    font-size: 13.5px; line-height: 1.6;
+    padding: 18px clamp(24px, 5vw, 80px);
+    z-index: 30;
+    transform: translateY(100%);
+    transition: transform .4s cubic-bezier(.22,1,.36,1);
+    max-height: 38vh; overflow-y: auto;
+}
+.notas.visible { transform: translateY(0); }
+.notas b { color: var(--rio); }
+.notas .notas-titulo {
+    font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase;
+    color: #FBFAF780; margin-bottom: 6px;
+}
+
+@media (max-width: 720px) {
+    .nav-flecha { display: none; }
+    .nav-puntos { right: 12px; }
+    .tinta-svg { width: 92vw; }
+    .portada video { width: 92vw; }
+}
+@media print {
+    html, body { overflow: visible; height: auto; }
+    .diapositiva { position: relative; opacity: 1 !important; visibility: visible !important; transform: none !important; page-break-after: always; min-height: 100vh; }
+    .nav-puntos, .nav-flecha, .contador, .hint, .volver, .notas { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<a class="volver" href="{% url 'indicadores:home' %}">
+    <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    Inicio
+</a>
+
+<div class="escenario" id="escenario">
+
+<!-- ============================================================
+     1 · PORTADA — el gif del logo armándose
+     ============================================================ -->
+<section class="diapositiva portada activa" data-notas="Apertura. El sistema no empieza con datos: empieza con personas e instancias. Esta presentación cuenta el viaje del dato por la plataforma, desde la gobernanza hasta el ecosistema 3D.">
+    <video src="{% static 'indicadores/video/siiedes.mp4' %}" autoplay muted playsinline id="video-portada"></video>
+    <p class="sub">La plataforma estadística del Distrito de <b>Santiago de Cali</b></p>
+</section>
+
+
+<!-- ============================================================
+     2 · TRAYECTORIA — cuatro décadas de cultura estadística
+     ============================================================ -->
+<section class="diapositiva" data-notas="La trayectoria. El SIIED no nació de la nada: consolida un modelo de gestión que el DAP construyó desde 1986 — Cali en Cifras por los 450 años de la ciudad, el SIS en 2012 articulando los ciclos de planificación PET y PED, la formalización con el AMDA y el Decreto 0516 en 2016, y en 2025 la plataforma oficial. El hilo conductor: todo lo hizo el Departamento Administrativo de Planeación.">
+    <p class="kicker"><b>I</b> Gobernanza · Trayectoria</p>
+    <h2>Cuatro décadas de<br>cultura estadística</h2>
+
+    <div class="timeline">
+        <div class="tl">
+            <p class="ano">1986</p>
+            <p class="tl-nombre">Cali en Cifras</p>
+            <p>Nace con el plegable «Cali en Cifras 1985» por los 450 años de la ciudad;
+            desde 1987 se convierte en anuario periódico.</p>
+        </div>
+        <div class="tl">
+            <p class="ano">2012</p>
+            <p class="tl-nombre">Automatización</p>
+            <p>El DAP impulsa el Sistema de Indicadores Sociales (SIS) y articula los ciclos
+            de planificación PET y PED.</p>
+        </div>
+        <div class="tl">
+            <p class="ano">2016</p>
+            <p class="tl-nombre">AMDA + formalización</p>
+            <p>Archivo Municipal de Datos como referente en metadatos; la coordinación se
+            formaliza con el Decreto 0516.</p>
+        </div>
+        <div class="tl rio">
+            <p class="ano">2025</p>
+            <p class="tl-nombre">El SIIED en operación</p>
+            <p>Plataforma oficial, unificada y confiable que integra todos los avances previos.</p>
+        </div>
+    </div>
+
+    <p class="frase">El SIIED no nació de la nada: consolida un modelo de gestión de información
+    que el <strong>Departamento Administrativo de Planeación</strong> construyó durante
+    <em>cuatro décadas</em>.</p>
+</section>
+
+<!-- ============================================================
+     3 · LA GOBERNANZA — el sistema empieza con el comité
+     ============================================================ -->
+<section class="diapositiva" data-notas="Antes de los datos está la gobernanza. El sistema empieza con el Comité Técnico de Gestión de la Información Estadística Distrital, el equipo técnico y las operaciones estadísticas del Distrito. El comité es una red de información: articula el intercambio de datos entre organismos bajo un marco seguro, responsable y ético — la información como activo público para la planificación territorial.">
+    <p class="kicker"><b>01</b> Gobernanza</p>
+    <h2>Antes del dato,<br>la gobernanza</h2>
+
+    <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
+        <!-- La mesa del comité: centro, y la red de organismos alrededor -->
+        <!-- círculo central -->
+        <circle class="trazo trazo-animado" style="--largo:200" cx="430" cy="150" r="34"/>
+        <circle class="trazo trazo-fino" cx="430" cy="150" r="27"/>
+        <text x="430" y="154" text-anchor="middle" class="rotulo">CTGIE</text>
+
+        <!-- anillo de organismos: nodos conectados al centro -->
+        <g id="red-organismos"></g>
+
+        <!-- marco ético: arco exterior -->
+        <path class="trazo trazo-rio trazo-animado" style="--largo:700"
+              d="M 120 255 A 330 235 0 0 1 740 255"/>
+        <text x="430" y="24" text-anchor="middle" font-size="10" letter-spacing=".2em">MARCO ÉTICO · SEGURO · RESPONSABLE</text>
+    </svg>
+
+    <p class="frase">El sistema empieza con el <strong>Comité Técnico de Gestión de la Información
+    Estadística Distrital</strong>: una red donde los organismos intercambian datos
+    como <em>activo público</em> de la planificación territorial.</p>
+</section>
+
+<!-- ============================================================
+     3 · INVENTARIO Y BODEGA — operaciones y conjuntos
+     ============================================================ -->
+<section class="diapositiva" data-notas="Tercera diapositiva: el inventario de operaciones estadísticas sincronizado con el Archivo Distrital de Datos — procesos formalizados ante el DANE que levantan información por censos o registros administrativos. Y por aparte, los conjuntos de datos: se almacenan, se consultan y se documentan las variables con metadata. De las operaciones y de los organismos surgen las fuentes: registros administrativos y censos.">
+    <p class="kicker"><b>02</b> Inventario y bodega</p>
+    <h2>El inventario se sincroniza<br>con el archivo distrital</h2>
+
+    <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
+        <!-- libro de inventario -->
+        <g>
+            <rect class="trazo trazo-animado" style="--largo:340" x="60" y="82" width="130" height="150" rx="3"/>
+            <line class="trazo trazo-fino" x1="60" y1="110" x2="190" y2="110"/>
+            <line class="trazo trazo-fino" x1="78" y1="134" x2="172" y2="134"/>
+            <line class="trazo trazo-fino" x1="78" y1="152" x2="172" y2="152"/>
+            <line class="trazo trazo-fino" x1="78" y1="170" x2="150" y2="170"/>
+            <line class="trazo trazo-fino" x1="78" y1="188" x2="162" y2="188"/>
+            <line class="trazo trazo-fino" x1="78" y1="206" x2="140" y2="206"/>
+            <text x="125" y="101" text-anchor="middle" class="rotulo" font-size="10">INVENTARIO</text>
+            <text x="125" y="256" text-anchor="middle">operaciones estadísticas</text>
+            <text x="125" y="274" text-anchor="middle" font-size="9">formalizadas ante el DANE</text>
+        </g>
+
+        <!-- sincronización con el archivo -->
+        <g>
+            <path class="trazo trazo-rio trazo-animado" style="--largo:120" d="M 200 145 L 268 145"/>
+            <path class="trazo trazo-rio" d="M 258 138 L 268 145 L 258 152"/>
+            <path class="trazo trazo-rio trazo-animado" style="--largo:120" d="M 268 178 L 200 178"/>
+            <path class="trazo trazo-rio" d="M 210 171 L 200 178 L 210 185"/>
+            <text x="234" y="130" text-anchor="middle" font-size="9">sincroniza</text>
+        </g>
+
+        <!-- archivo distrital: cajón documental -->
+        <g>
+            <rect class="trazo trazo-animado" style="--largo:340" x="278" y="96" width="130" height="136" rx="3"/>
+            <line class="trazo trazo-fino" x1="278" y1="141" x2="408" y2="141"/>
+            <line class="trazo trazo-fino" x1="278" y1="186" x2="408" y2="186"/>
+            <rect class="trazo trazo-fino" x="322" y="116" width="42" height="9" rx="2"/>
+            <rect class="trazo trazo-fino" x="322" y="161" width="42" height="9" rx="2"/>
+            <rect class="trazo trazo-fino" x="322" y="206" width="42" height="9" rx="2"/>
+            <text x="343" y="256" text-anchor="middle">archivo distrital</text>
+            <text x="343" y="274" text-anchor="middle" font-size="9">AMDA</text>
+        </g>
+
+        <!-- flujo a la bodega -->
+        <path class="trazo trazo-animado" style="--largo:120" d="M 418 162 L 486 162"/>
+        <path class="trazo" d="M 476 155 L 486 162 L 476 169"/>
+
+        <!-- la bodega: estantería con conjuntos -->
+        <g>
+            <rect class="trazo trazo-animado" style="--largo:380" x="496" y="70" width="170" height="162" rx="3"/>
+            <line class="trazo trazo-fino" x1="496" y1="124" x2="666" y2="124"/>
+            <line class="trazo trazo-fino" x1="496" y1="178" x2="666" y2="178"/>
+            <!-- conjuntos: cajas y tambores -->
+            <rect class="trazo trazo-fino" x="516" y="92" width="34" height="32" rx="2"/>
+            <rect class="trazo trazo-fino" x="560" y="98" width="34" height="26" rx="2"/>
+            <ellipse class="trazo trazo-fino" cx="632" cy="98" rx="16" ry="5"/>
+            <path class="trazo trazo-fino" d="M 616 98 L 616 118 A 16 5 0 0 0 648 118 L 648 98"/>
+            <rect class="trazo trazo-fino" x="516" y="146" width="34" height="32" rx="2"/>
+            <ellipse class="trazo trazo-fino" cx="578" cy="150" rx="16" ry="5"/>
+            <path class="trazo trazo-fino" d="M 562 150 L 562 172 A 16 5 0 0 0 594 172 L 594 150"/>
+            <rect class="trazo trazo-fino" x="612" y="148" width="34" height="30" rx="2"/>
+            <rect class="trazo trazo-fino" x="516" y="198" width="34" height="34" rx="2"/>
+            <rect class="trazo trazo-fino" x="560" y="202" width="34" height="30" rx="2"/>
+            <ellipse class="trazo trazo-fino" cx="632" cy="204" rx="16" ry="5"/>
+            <path class="trazo trazo-fino" d="M 616 204 L 616 226 A 16 5 0 0 0 648 226 L 648 204"/>
+            <text x="581" y="256" text-anchor="middle">la bodega de datos</text>
+            <text x="581" y="274" text-anchor="middle" font-size="9">documentados por variable</text>
+        </g>
+
+        <!-- fuente externa: el organismo -->
+        <g>
+            <rect class="trazo trazo-fino" x="716" y="110" width="90" height="104" rx="3"/>
+            <path class="trazo trazo-fino" d="M 716 128 L 806 128"/>
+            <line class="trazo trazo-fino" x1="730" y1="146" x2="792" y2="146"/>
+            <line class="trazo trazo-fino" x1="730" y1="160" x2="792" y2="160"/>
+            <line class="trazo trazo-fino" x1="730" y1="174" x2="770" y2="174"/>
+            <text x="761" y="103" text-anchor="middle" font-size="9">registro del organismo</text>
+            <path class="trazo trazo-animado" style="--largo:90" d="M 716 162 L 674 162"/>
+            <path class="trazo" d="M 684 155 L 674 162 L 684 169"/>
+        </g>
+    </svg>
+
+    <p class="frase">Las operaciones se inventarían y sincronizan con el <strong>Archivo Distrital
+    de Datos</strong>; de ellas y de los organismos nacen los conjuntos —
+    <em>almacenados, consultables y documentados</em> variable por variable.</p>
+</section>
+
+<!-- ============================================================
+     4 · LA MAQUILA — indicadores con puntos de control
+     ============================================================ -->
+<section class="diapositiva" data-notas="Cuarta diapositiva: la capacidad de extraer indicadores de los conjuntos de datos — y también de cargar indicadores sin tener el conjunto de donde se extrae. Es la parte más compleja y la que más valor da: vuelve la plataforma una maquila de datos formalizada, con todos los puntos de control — recolección, delegado del organismo, validación, administrador. La diapositiva da elementos de apoyo; el detalle lo cuenta quien presenta, que ya ha operado el ciclo.">
+    <p class="kicker"><b>03</b> La maquila</p>
+    <h2>Una maquila de datos<br>con puntos de control</h2>
+
+    <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
+        <!-- cinta transportadora -->
+        <line class="trazo trazo-animado" style="--largo:700" x1="70" y1="190" x2="790" y2="190"/>
+        <line class="trazo trazo-fino" x1="70" y1="197" x2="790" y2="197"/>
+        <circle class="trazo trazo-fino" cx="90" cy="193" r="3.4"/>
+        <circle class="trazo trazo-fino" cx="770" cy="193" r="3.4"/>
+
+        <!-- entrada: cubo de datos crudos -->
+        <g>
+            <path class="trazo trazo-animado" style="--largo:200"
+                  d="M 110 150 L 140 136 L 170 150 L 170 182 L 140 196 L 110 182 Z"/>
+            <path class="trazo trazo-fino" d="M 110 150 L 140 164 L 170 150"/>
+            <line class="trazo trazo-fino" x1="140" y1="164" x2="140" y2="196"/>
+            <text x="140" y="222" text-anchor="middle">dato crudo</text>
+        </g>
+
+        <!-- compuertas de control -->
+        <g id="compuertas"></g>
+
+        <!-- salida: el indicador cristalino -->
+        <g>
+            <path class="trazo trazo-rio trazo-animado" style="--largo:200"
+                  d="M 712 158 L 742 132 L 772 158 L 742 190 Z"/>
+            <path class="trazo trazo-rio trazo-fino" d="M 712 158 L 742 168 L 772 158" opacity=".8"/>
+            <line class="trazo trazo-rio trazo-fino" x1="742" y1="132" x2="742" y2="168" opacity=".8"/>
+            <text x="742" y="222" text-anchor="middle" fill="#2B8FE0">el indicador</text>
+        </g>
+
+        <!-- ramas: extracción desde conjunto / carga directa -->
+        <path class="trazo trazo-fino" d="M 140 136 C 210 82 330 70 460 70 L 700 70 C 720 70 730 90 736 120"/>
+        <text x="420" y="58" text-anchor="middle" font-size="9.5">extraído del conjunto de datos</text>
+        <path class="trazo trazo-fino" d="M 170 150 C 300 120 430 118 470 118" stroke-dasharray="3 4" opacity=".7"/>
+        <text x="330" y="108" text-anchor="middle" font-size="9.5" opacity=".8">…o cargado directamente por el organismo</text>
+    </svg>
+
+    <p class="frase">De cada conjunto se extraen indicadores — o el organismo los carga
+    directamente. Formalizada con <strong>todos los puntos de control</strong>:
+    <em>recolección, delegado, validación, administración</em>.</p>
+</section>
+
+<!-- ============================================================
+     5 · CONSULTA — todas las formas de mirar un indicador
+     ============================================================ -->
+<section class="diapositiva" data-notas="Quinta diapositiva: todas las maneras de visualizar un indicador. Primero lo normal: cómo se ve un indicador — cuando tiene mapa, los metadatos, las desagregaciones, los filtros por año. De ahí el visor comparativo de indicadores. De ahí todas las maneras de consultar con Don Datico. Y de ahí todas las maneras de conectarse: por MCP, por API, por skill de IA. En esta diapositiva se mata el tema de la consulta.">
+    <p class="kicker"><b>04</b> Consulta</p>
+    <h2>Todas las formas<br>de mirar un indicador</h2>
+
+    <svg class="tinta-svg" viewBox="0 0 860 330" aria-hidden="true">
+        <!-- el indicador al centro: ficha con gráfica -->
+        <g>
+            <rect class="trazo trazo-animado" style="--largo:420" x="365" y="105" width="130" height="110" rx="4"/>
+            <path class="trazo trazo-rio" d="M 380 190 L 396 172 L 408 180 L 424 158 L 440 166 L 458 140"/>
+            <circle class="relleno-rio" cx="458" cy="140" r="2.6"/>
+            <line class="trazo trazo-fino" x1="380" y1="124" x2="440" y2="124"/>
+            <line class="trazo trazo-fino" x1="380" y1="133" x2="420" y2="133"/>
+            <text x="430" y="238" text-anchor="middle" class="rotulo">el indicador</text>
+            <text x="430" y="252" text-anchor="middle" font-size="9">series · desagregaciones · mapa · metadata</text>
+        </g>
+
+        <!-- radios hacia las herramientas -->
+        <g id="radios"></g>
+
+        <!-- visor comparativo -->
+        <g>
+            <rect class="trazo trazo-fino" x="120" y="60" width="76" height="56" rx="3"/>
+            <line class="trazo trazo-fino" x1="136" y1="102" x2="136" y2="80"/>
+            <line class="trazo trazo-fino" x1="150" y1="102" x2="150" y2="88"/>
+            <line class="trazo trazo-fino" x1="164" y1="102" x2="164" y2="72"/>
+            <line class="trazo trazo-fino" x1="178" y1="102" x2="178" y2="84"/>
+            <text x="158" y="134" text-anchor="middle" font-size="9.5">visor comparativo</text>
+        </g>
+
+        <!-- explorador / gráficos -->
+        <g>
+            <rect class="trazo trazo-fino" x="110" y="220" width="76" height="56" rx="3"/>
+            <path class="trazo trazo-fino" d="M 122 262 L 136 248 L 148 254 L 164 238 L 174 244"/>
+            <text x="148" y="294" text-anchor="middle" font-size="9.5">explorador de datos</text>
+        </g>
+
+        <!-- mapa -->
+        <g>
+            <path class="trazo trazo-fino" d="M 356 40 L 392 30 L 424 42 L 392 52 Z"/>
+            <path class="trazo trazo-fino" d="M 392 30 L 392 8 L 424 20 L 424 42"/>
+            <circle class="relleno-tinta" cx="404" cy="29" r="2.4"/>
+            <text x="392" y="72" text-anchor="middle" font-size="9.5">mapas y capas</text>
+        </g>
+
+        <!-- don datico -->
+        <g>
+            <rect class="trazo trazo-fino" x="656" y="56" width="84" height="54" rx="12"/>
+            <path class="trazo trazo-fino" d="M 674 110 L 668 124 L 686 110"/>
+            <circle class="relleno-rio" cx="688" cy="83" r="2.2"/>
+            <circle class="relleno-rio" cx="700" cy="83" r="2.2"/>
+            <circle class="relleno-rio" cx="712" cy="83" r="2.2"/>
+            <text x="698" y="136" text-anchor="middle" font-size="9.5">Don Datico</text>
+        </g>
+
+        <!-- api / mcp -->
+        <g>
+            <rect class="trazo trazo-fino" x="668" y="216" width="34" height="26" rx="3"/>
+            <rect class="trazo trazo-fino" x="712" y="216" width="34" height="26" rx="3"/>
+            <path class="trazo trazo-fino" d="M 702 229 L 712 229"/>
+            <text x="685" y="232" text-anchor="middle" font-size="8.5">API</text>
+            <text x="729" y="232" text-anchor="middle" font-size="8.5">MCP</text>
+            <text x="707" y="262" text-anchor="middle" font-size="9.5">conexiones abiertas</text>
+        </g>
+
+        <!-- presentador -->
+        <g>
+            <rect class="trazo trazo-fino" x="556" y="270" width="60" height="38" rx="3"/>
+            <path class="trazo trazo-fino" d="M 566 294 L 576 284 L 584 288 L 596 278"/>
+            <text x="586" y="322" text-anchor="middle" font-size="9.5">tableros y presentador</text>
+        </g>
+    </svg>
+
+    <p class="frase">Se grafican, se descargan, se mapean. Se comparan en el visor.
+    Se conversan con <strong>Don Datico</strong>. Y se conectan desde fuera:
+    <em>API, servidor MCP, skills de IA</em>.</p>
+</section>
+
+<!-- ============================================================
+     6 · INSTRUMENTOS Y CIERRE — capacidad, gamificación, 3D
+     ============================================================ -->
+<section class="diapositiva" data-notas="Sexta y última: los instrumentos que ya no miden indicadores sino la capacidad estadística del Distrito — el FICED, el taller de gestión de datos institucionales, la hoja de vida de los organismos; es la última etapa de desarrollo y está en proceso, se menciona así. Y el cierre: la gamificación de la plataforma para nuevos y diferentes públicos, coronada por el ecosistema de datos en 3D de todo el Distrito. La presentación muere mostrando ese ecosistema.">
+    <p class="kicker"><b>05</b> Instrumentos y nuevos públicos</p>
+    <h2>Medir la capacidad misma.<br>Jugar con el dato.</h2>
+
+    <div class="hitos">
+        <div class="hito">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <circle class="trazo" cx="40" cy="40" r="26" fill="none" stroke-width="1.6" stroke="var(--tinta)"/>
+                <path d="M 40 40 L 54 26" stroke="var(--rio)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                <path d="M 22 40 A 18 18 0 0 1 58 40" fill="none" stroke="var(--tinta)" stroke-width="1" opacity=".55"/>
+                <circle cx="40" cy="40" r="3" fill="var(--tinta)"/>
+                <line x1="40" y1="14" x2="40" y2="19" stroke="var(--tinta)" stroke-width="1"/>
+                <line x1="22" y1="24" x2="26" y2="28" stroke="var(--tinta)" stroke-width="1"/>
+                <line x1="58" y1="24" x2="54" y2="28" stroke="var(--tinta)" stroke-width="1"/>
+            </svg>
+            <p class="hito-nombre">FICED</p>
+            <p class="hito-desc">El índice que mide la capacidad estadística del Distrito</p>
+        </div>
+        <div class="hito">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <rect x="22" y="30" width="36" height="28" rx="2" fill="none" stroke="var(--tinta)" stroke-width="1.6"/>
+                <path d="M 22 30 L 40 18 L 58 30" fill="none" stroke="var(--tinta)" stroke-width="1.6"/>
+                <line x1="30" y1="38" x2="50" y2="38" stroke="var(--tinta)" stroke-width="1" opacity=".55"/>
+                <line x1="30" y1="44" x2="50" y2="44" stroke="var(--tinta)" stroke-width="1" opacity=".55"/>
+                <line x1="30" y1="50" x2="44" y2="50" stroke="var(--tinta)" stroke-width="1" opacity=".55"/>
+                <path d="M 51 58 L 55 62 L 63 52" fill="none" stroke="var(--rio)" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <p class="hito-nombre">Taller y hoja de vida</p>
+            <p class="hito-desc">Gestión de datos institucionales, organismo por organismo</p>
+        </div>
+        <div class="hito">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <!-- ciudad isométrica -->
+                <path d="M 20 58 L 30 52 L 40 58 L 30 64 Z" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                <path d="M 30 52 L 30 38 L 40 44 L 40 58" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                <path d="M 20 58 L 20 44 L 30 38" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                <path d="M 42 62 L 52 56 L 62 62 L 52 68 Z" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                <path d="M 52 56 L 52 32 L 62 38 L 62 62" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                <path d="M 42 62 L 42 38 L 52 32" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                <path d="M 47 28 L 57 22 L 67 28 L 57 34 Z" fill="none" stroke="var(--rio)" stroke-width="1.8"/>
+            </svg>
+            <p class="hito-nombre">Ecosistema 3D</p>
+            <p class="hito-desc">La gamificación de la plataforma para nuevos públicos</p>
+        </div>
+    </div>
+
+    <p class="frase" style="margin-top: clamp(14px, 2.5vh, 26px)">
+    Los instrumentos que miden <strong>la capacidad estadística del Distrito</strong> —
+    y el dato abierto a la ciudadanía <em>como territorio que se recorre</em>.</p>
+
+    <a class="cierre-link" href="{% url 'indicadores:presentacion_slides' %}">
+        Documentación técnica completa del sistema
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+</section>
+
+
+<!-- ============================================================
+     7 · CRÉDITOS — escudo de Planeación Distrital
+     ============================================================ -->
+<section class="diapositiva creditos" data-notas="Cierre institucional. El SIIED es operado por la Subdirección de Desarrollo Integral del DAP — contacto directo para asistencias técnicas, alianzas y uso de la plataforma como código abierto.">
+    <img class="escudo" src="{% static 'indicadores/images/planeación.png' %}" alt="Escudo de Planeación Distrital — Alcaldía de Santiago de Cali">
+    <div class="creditos-lista">
+        <div class="cred-fila"><span class="cred-rol">Dirección · Departamento Administrativo de Planeación</span><span class="cred-nom">Vanessa Fernanda López Rojas</span></div>
+        <div class="cred-fila"><span class="cred-rol">Subdirección de Desarrollo Integral</span><span class="cred-nom">Alejandra María Mejía Rua</span></div>
+        <div class="cred-fila"><span class="cred-rol">Dirección del equipo técnico y diseño del sistema</span><span class="cred-nom">Carlos Andrés Torres Ricaurte</span></div>
+        <div class="cred-fila"><span class="cred-rol">Diseño y evaluación de experiencia de usuario · gestión de recursos</span><span class="cred-nom">María Eugenia Peláez Caporali</span></div>
+        <div class="cred-fila"><span class="cred-rol">FICED · modelo de datos · testing</span><span class="cred-nom">Jenifer Gallego Gonzales</span></div>
+        <div class="cred-fila"><span class="cred-rol">Línea editorial · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Lady Maritza Otálora Sevilla</span></div>
+        <div class="cred-fila"><span class="cred-rol">Módulo de satisfacción · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Diana Marcela Bahos</span></div>
+        <div class="cred-fila"><span class="cred-rol">Operación · gestión administrativa · testing</span><span class="cred-nom">Sebastián Castro Santana</span></div>
+        <div class="cred-fila"><span class="cred-rol">Diseño, desarrollo y programación</span><span class="cred-nom">Andrés Felipe Miranda Gómez</span></div>
+        <div class="cred-fila cred-apoyo"><span class="cred-rol">Agradecimientos especiales · Taller de gestión de datos institucionales — apoyo del DADII</span><span class="cred-nom">Francisco Millan</span></div>
+    </div>
+    <p class="creditos-contacto">
+        <a href="mailto:sistemaestadistico@cali.gov.co">sistemaestadistico@cali.gov.co</a>
+    </p>
+    <p class="creditos-legal">Una producción del Departamento Administrativo de Planeación · Alcaldía de Santiago de Cali<br>
+    Parte del Sistema Estadístico Nacional conforme a la <strong>Ley 2335 de 2023</strong> · El SIIED es software de código abierto</p>
+</section>
+
+</div>
+
+<!-- cromía de navegación -->
+<div class="nav-puntos" id="puntos"></div>
+<button class="nav-flecha oculta" id="flecha-izq" aria-label="Anterior">
+    <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+</button>
+<button class="nav-flecha" id="flecha-der" aria-label="Siguiente">
+    <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+<div class="contador"><b id="cont-actual">1</b> / <span id="cont-total">6</span></div>
+<div class="hint" id="hint">← → para navegar · N para notas</div>
+
+<!-- notas del presentador -->
+<div class="notas" id="notas">
+    <p class="notas-titulo">Notas del presentador</p>
+    <p id="notas-texto"></p>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    /* ---------- arte generado: la red de organismos (slide 2) ---------- */
+    const red = document.getElementById('red-organismos');
+    if (red) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const cx = 430, cy = 150, R = 132;
+        const N = 9;
+        for (let i = 0; i < N; i++) {
+            const a = -Math.PI / 2 + (i / N) * Math.PI * 2;
+            const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R * .88;
+            // línea al centro
+            const li = document.createElementNS(NS, 'line');
+            li.setAttribute('x1', cx); li.setAttribute('y1', cy);
+            li.setAttribute('x2', x); li.setAttribute('y2', y);
+            li.setAttribute('class', 'trazo trazo-fino');
+            red.appendChild(li);
+            // nodo: cuadrado rotado (organismo) o círculo pequeño
+            if (i % 3 === 0) {
+                const sq = document.createElementNS(NS, 'rect');
+                sq.setAttribute('x', x - 6); sq.setAttribute('y', y - 6);
+                sq.setAttribute('width', 12); sq.setAttribute('height', 12);
+                sq.setAttribute('rx', 2);
+                sq.setAttribute('transform', `rotate(45 ${x} ${y})`);
+                sq.setAttribute('class', 'trazo trazo-animado');
+                sq.style.setProperty('--largo', 80);
+                red.appendChild(sq);
+            } else {
+                const ci = document.createElementNS(NS, 'circle');
+                ci.setAttribute('cx', x); ci.setAttribute('cy', y);
+                ci.setAttribute('r', 5);
+                ci.setAttribute('class', 'trazo trazo-animado');
+                ci.style.setProperty('--largo', 40);
+                red.appendChild(ci);
+            }
+        }
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', cx); t.setAttribute('y', 286);
+        t.setAttribute('text-anchor', 'middle');
+        t.textContent = 'los organismos de la administración distrital';
+        red.appendChild(t);
+    }
+
+    /* ---------- arte generado: compuertas de control (slide 4) ---------- */
+    const comp = document.getElementById('compuertas');
+    if (comp) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const pasos = [
+            { x: 280, n: '1', nombre: 'recolección' },
+            { x: 400, n: '2', nombre: 'delegado' },
+            { x: 520, n: '3', nombre: 'validación' },
+            { x: 630, n: '4', nombre: 'administración' },
+        ];
+        pasos.forEach((p, i) => {
+            // poste de la compuerta
+            const poste = document.createElementNS(NS, 'line');
+            poste.setAttribute('x1', p.x); poste.setAttribute('y1', 190);
+            poste.setAttribute('x2', p.x); poste.setAttribute('y2', 132);
+            poste.setAttribute('class', 'trazo trazo-animado');
+            poste.style.setProperty('--largo', 80);
+            comp.appendChild(poste);
+            // banderín
+            const band = document.createElementNS(NS, 'path');
+            band.setAttribute('d', `M ${p.x} 132 L ${p.x + 26} 138 L ${p.x} 144 Z`);
+            band.setAttribute('class', 'relleno-tinta');
+            comp.appendChild(band);
+            // número y nombre
+            const num = document.createElementNS(NS, 'text');
+            num.setAttribute('x', p.x - 10); num.setAttribute('y', 140);
+            num.setAttribute('text-anchor', 'end');
+            num.setAttribute('class', 'rotulo');
+            num.textContent = p.n;
+            comp.appendChild(num);
+            const nom = document.createElementNS(NS, 'text');
+            nom.setAttribute('x', p.x); nom.setAttribute('y', 218);
+            nom.setAttribute('text-anchor', 'middle');
+            nom.textContent = p.nombre;
+            comp.appendChild(nom);
+        });
+    }
+
+    /* ---------- arte generado: radios de consulta (slide 5) ---------- */
+    const radios = document.getElementById('radios');
+    if (radios) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const cx = 430, cy = 160;
+        const destinos = [
+            { x: 196, y: 88 },   // visor comparativo
+            { x: 186, y: 248 },  // explorador
+            { x: 392, y: 46 },   // mapa
+            { x: 656, y: 84 },   // don datico
+            { x: 668, y: 240 },  // api/mcp
+            { x: 586, y: 270 },  // presentador
+        ];
+        destinos.forEach(d => {
+            // punto de origen en el borde de la ficha central
+            const dx = d.x - cx, dy = d.y - cy;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            const ux = dx / len, uy = dy / len;
+            const x1 = cx + ux * 78, y1 = cy + uy * 66;
+            const x2 = d.x - ux * 14, y2 = d.y - uy * 14;
+            const li = document.createElementNS(NS, 'line');
+            li.setAttribute('x1', x1); li.setAttribute('y1', y1);
+            li.setAttribute('x2', x2); li.setAttribute('y2', y2);
+            li.setAttribute('class', 'trazo trazo-fino');
+            li.setAttribute('stroke-dasharray', '2 4');
+            radios.appendChild(li);
+            const ci = document.createElementNS(NS, 'circle');
+            ci.setAttribute('cx', x2); ci.setAttribute('cy', y2);
+            ci.setAttribute('r', 2);
+            ci.setAttribute('class', 'relleno-tinta');
+            radios.appendChild(ci);
+        });
+    }
+
+    /* ---------- ajuste al alto disponible ----------
+       El proyector de sala puede ser 1366×768 o menos: el contenido se
+       mide y se escala para caber entero sin perder proporción. Nunca
+       crece — solo encoge cuando la pantalla es baja. */
+    document.querySelectorAll('.diapositiva').forEach(sec => {
+        const wrap = document.createElement('div');
+        wrap.className = 'contenido';
+        while (sec.firstChild) wrap.appendChild(sec.firstChild);
+        sec.appendChild(wrap);
+    });
+    function ajustarAlto() {
+        const H = window.innerHeight - 24;
+        document.querySelectorAll('.contenido').forEach(c => {
+            c.style.transform = '';
+            const natural = c.offsetHeight;
+            if (natural > H) {
+                c.style.transform = 'scale(' + (H / natural).toFixed(3) + ')';
+            }
+        });
+    }
+    ajustarAlto();
+    window.addEventListener('resize', ajustarAlto);
+
+    /* ---------- navegación ---------- */
+    const slides = Array.from(document.querySelectorAll('.diapositiva'));
+    const total = slides.length;
+    document.getElementById('cont-total').textContent = total;
+    const puntos = document.getElementById('puntos');
+    slides.forEach((_, i) => {
+        const b = document.createElement('button');
+        b.setAttribute('aria-label', 'Diapositiva ' + (i + 1));
+        b.addEventListener('click', () => ir(i));
+        puntos.appendChild(b);
+    });
+    const botones = Array.from(puntos.children);
+    let actual = 0;
+
+    const notasEl = document.getElementById('notas');
+    const notasTxt = document.getElementById('notas-texto');
+    const notasAbiertas = { v: false };
+
+    function ir(n) {
+        if (n === actual || n < 0 || n >= total) return;
+        const anterior = slides[actual];
+        anterior.classList.remove('activa');
+        if (n > actual) anterior.classList.add('saliente-izq');
+        else anterior.classList.remove('saliente-izq');
+        slides.forEach((s, i) => { if (i !== n && i !== actual) s.classList.remove('saliente-izq'); });
+        actual = n;
+        slides[actual].classList.remove('saliente-izq');
+        slides[actual].classList.add('activa');
+        botones.forEach((b, i) => b.classList.toggle('activo', i === actual));
+        document.getElementById('cont-actual').textContent = actual + 1;
+        document.getElementById('flecha-izq').classList.toggle('oculta', actual === 0);
+        document.getElementById('flecha-der').classList.toggle('oculta', actual === total - 1);
+        notasTxt.textContent = slides[actual].dataset.notas || '';
+        const hint = document.getElementById('hint');
+        if (hint && actual > 0) hint.style.opacity = '0';
+    }
+
+    botones[0].classList.add('activo');
+    notasTxt.textContent = slides[0].dataset.notas || '';
+
+    document.getElementById('flecha-der').addEventListener('click', () => ir(actual + 1));
+    document.getElementById('flecha-izq').addEventListener('click', () => ir(actual - 1));
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') ir(actual + 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ir(actual - 1);
+        else if (e.key === 'Home') ir(0);
+        else if (e.key === 'End') ir(total - 1);
+        else if (e.key === 'n' || e.key === 'N') {
+            notasAbiertas.v = !notasAbiertas.v;
+            notasEl.classList.toggle('visible', notasAbiertas.v);
+        }
+    });
+
+    /* swipe */
+    let x0 = null;
+    document.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    document.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        if (Math.abs(dx) > 56) ir(actual + (dx < 0 ? 1 : -1));
+        x0 = null;
+    }, { passive: true });
+
+    /* la portada: el video se queda en su último frame al terminar */
+    const vid = document.getElementById('video-portada');
+    if (vid) {
+        vid.addEventListener('ended', () => { vid.pause(); });
+        // reinicia la animación al volver a la portada
+        const obs = new MutationObserver(() => {
+            if (slides[0].classList.contains('activa') && vid.paused && vid.currentTime > 0
+                && vid.currentTime < vid.duration) {
+                /* no reiniciar: el frame final es la marca armada */
+            }
+        });
+    }
+})();
+</script>
+</body>
+</html>

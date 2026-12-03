@@ -4,1038 +4,1849 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SIIED — Presentación de la plataforma</title>
-<link href="{% static 'indicadores/js/vendor/fonts/fonts-slides.css' %}" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'indicadores/js/vendor/font-awesome/css/all.min.css' %}">
+<title>SIIED — Sistema Integrado de Información Estadística Distrital · Documentación completa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* ============================================================
+   SIIED — presentación completa (versión de detalle)
+   El sistema visual tinta-papel de /quienes-somos/, aquí con
+   una segunda capa de lectura: cifras, fichas y listas.
+   ============================================================ */
+:root {
+    --papel: #FBFAF7;
+    --tinta: #1B3A6B;
+    --tinta-tenue: #1B3A6BD9;
+    --tinta-fantasma: #1B3A6B47;
+    --tinta-hilo: #1B3A6B22;
+    --rio: #2B8FE0;
+    --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+    --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+}
 * { margin: 0; padding: 0; box-sizing: border-box; }
-.deck { position: fixed; inset: 0; background: linear-gradient(135deg,#001a33 0%,#003a6b 55%,#00578f 100%); font-family:'Montserrat',sans-serif; overflow:hidden; }
-/* Escenario fijo 1600×900: JS lo escala con --s para que la
-   diapositiva entera encaje a CUALQUIER zoom/tamaño de escritorio
-   — nada se trunca y el espacio se aprovecha (crece en pantallas
-   grandes). En móvil (media query abajo) vuelve a ser fluido. */
-.slide { display:none; position:absolute; left:50%; top:50%; width:1600px; height:900px; padding:52px 72px 96px; overflow:hidden; transform:translate(-50%,-50%) scale(var(--s,1)); animation:fadeIn .35s ease; }
-.slide.activa { display:flex; flex-direction:column; }
-/* 'translate' es propiedad aparte: no pisa el transform del scale */
-@keyframes fadeIn { from { opacity:0; translate:0 14px; } to { opacity:1; translate:0 0; } }
-.kicker { font-size:12px; font-weight:800; letter-spacing:2.5px; text-transform:uppercase; color:#7cc4f0; margin-bottom:10px; }
-.kicker.band-d{color:#7cc4f0;} .kicker.band-c{color:#ffd166;} .kicker.band-e{color:#6fce8f;} .kicker.ctl{color:#ef92c4;}
-.slide h2 { color:#fff; font-size:32px; font-weight:900; line-height:1.15; margin-bottom:8px; text-transform:uppercase; letter-spacing:.5px; }
-.slide h2 .n { color:#67e8f9; }
-.slide .sub { color:#b8d9f0; font-size:15px; font-weight:600; margin-bottom:20px; max-width:1150px; }
-.slide-body { flex:1; min-height:0; display:flex; gap:20px; }
-.col { flex:1; min-width:0; display:flex; flex-direction:column; gap:14px; }
-.card { background:rgba(255,255,255,.97); border-radius:14px; padding:18px 20px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
-.card h4 { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:#004b87; margin-bottom:10px; }
-.card p, .card li { font-size:13px; color:#2d3748; line-height:1.55; }
-.card ul { list-style:none; }
-.card li { padding:4px 0 4px 22px; position:relative; }
-.card li i { position:absolute; left:0; top:7px; color:#007bb5; font-size:11px; }
-.card .lead { font-size:14px; font-weight:600; color:#1a365d; }
-.kpis { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px; }
-.kpi { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius:12px; padding:14px 20px; min-width:140px; backdrop-filter:blur(4px); }
-.kpi .n { font-size:36px; font-weight:900; color:#fff; line-height:1; }
-.kpi .l { font-size:10px; font-weight:700; text-transform:uppercase; color:#b8d9f0; margin-top:6px; letter-spacing:.5px; }
-.kpi.cyan .n{color:#67e8f9;} .kpi.gold .n{color:#ffd166;} .kpi.green .n{color:#6fce8f;} .kpi.pink .n{color:#ef92c4;}
-.flow { display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; }
-.flow .nodo { flex:1; min-width:125px; background:rgba(255,255,255,.95); border-radius:12px; padding:14px 12px; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,.2); display:flex; flex-direction:column; justify-content:center; gap:6px; }
-.flow .nodo i { font-size:20px; color:#007bb5; }
-.flow .nodo .t { font-size:11.5px; font-weight:800; color:#003a6b; text-transform:uppercase; letter-spacing:.4px; }
-.flow .nodo .d { font-size:11px; color:#4a5568; line-height:1.35; }
-.flow .arr { align-self:center; color:#7cc4f0; font-size:20px; font-weight:900; }
-.lanes { display:flex; flex-direction:column; gap:11px; flex:1; }
-.lane { display:flex; align-items:center; gap:16px; border-radius:13px; padding:13px 18px; background:rgba(255,255,255,.95); box-shadow:0 6px 18px rgba(0,0,0,.2); }
-.lane .tag { flex-shrink:0; width:96px; text-align:center; font-weight:900; font-size:12px; color:#fff; border-radius:9px; padding:9px 4px; letter-spacing:.4px; }
-.lane.b-d .tag{background:#007bb5;} .lane.b-c .tag{background:#b7791f;} .lane.b-e .tag{background:#2f855a;}
-.lane .tt { font-size:13px; font-weight:800; color:#003a6b; }
-.lane .dd { font-size:11.5px; color:#4a5568; line-height:1.4; }
-.roles { display:flex; gap:16px; }
-.rol { flex:1; background:rgba(255,255,255,.97); border-radius:14px; padding:18px; border-top:5px solid #007bb5; box-shadow:0 8px 22px rgba(0,0,0,.25); }
-.rol.v2{border-top-color:#b7791f;} .rol.v3{border-top-color:#2f855a;}
-.rol .icono { font-size:26px; color:#004b87; margin-bottom:8px; }
-.rol h4 { font-size:13px; font-weight:900; color:#003a6b; text-transform:uppercase; margin-bottom:6px; }
-.rol p { font-size:12.5px; color:#4a5568; line-height:1.5; }
-.bigquote { font-size:25px; font-weight:800; color:#fff; line-height:1.45; max-width:920px; text-shadow:0 2px 12px rgba(0,0,0,.3); }
-.bigquote em { color:#67e8f9; font-style:normal; }
-.glass { background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.2); border-radius:14px; padding:16px 20px; color:#dbeafe; backdrop-filter:blur(6px); font-size:13px; line-height:1.6; }
-.glass strong { color:#fff; }
-.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:#e0f2fe; font-size:11.5px; font-weight:700; margin:3px 4px 3px 0; }
-.chip i { color:#67e8f9; font-size:10px; }
-.nav-ui { position:fixed; bottom:0; left:0; right:0; z-index:300; display:flex; align-items:center; justify-content:space-between; padding:14px 26px; padding-bottom:calc(14px + env(safe-area-inset-bottom)); pointer-events:none; }
-.nav-ui > * { pointer-events:auto; }
-.nav-btn { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3); color:#fff; font-family:inherit; font-weight:800; font-size:12px; padding:9px 18px; border-radius:999px; cursor:pointer; text-transform:uppercase; letter-spacing:1px; transition: color .2s, background-color .2s, border-color .2s, outline-color .2s, opacity .2s, box-shadow .2s, transform .2s, fill .2s, stroke .2s; }
-.nav-btn:hover { background:rgba(255,255,255,.28); }
-.progreso { position:fixed; top:0; left:0; height:4px; z-index:300; background:linear-gradient(90deg,#06b6d4,#67e8f9); width:0%; transition:width .3s ease; box-shadow:0 0 10px rgba(103,232,249,.7); }
-.contador { color:#b8d9f0; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
-.salir { position:fixed; top:18px; right:24px; z-index:300; color:#b8d9f0; text-decoration:none; font-size:12px; font-weight:700; padding:8px 16px; border-radius:999px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); transition: color .2s, background-color .2s, border-color .2s, outline-color .2s, opacity .2s, box-shadow .2s, transform .2s, fill .2s, stroke .2s; }
-.salir:hover { background:rgba(255,255,255,.2); color:#fff; }
-.mini { display:flex; gap:6px; flex-wrap:wrap; max-width:58vw; justify-content:center; }
-.mini a { width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.25); transition: color .2s, background-color .2s, border-color .2s, outline-color .2s, opacity .2s, box-shadow .2s, transform .2s, fill .2s, stroke .2s; display:block; }
-.mini a.on { background:#67e8f9; transform:scale(1.35); }
-.mini a:hover { background:rgba(255,255,255,.6); }
-.slide.cover { align-items:center; justify-content:center; text-align:center; }
-.slide.cover h1 { color:#fff; font-size:60px; font-weight:900; letter-spacing:2px; line-height:1.05; text-shadow:0 4px 30px rgba(0,0,0,.4); }
-.slide.cover h1 span { color:#67e8f9; }
-.slide.cover .tagline { color:#b8d9f0; font-size:17px; font-weight:600; margin:18px auto 0; max-width:760px; line-height:1.6; }
-.duo { display:grid; grid-template-columns:1fr 1fr; gap:16px; flex:1; min-height:0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+    background: var(--papel);
+    color: var(--tinta);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+}
+body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(var(--tinta-fantasma) 0.5px, transparent 0.5px);
+    background-size: 26px 26px;
+    opacity: .18;
+    pointer-events: none;
+    z-index: 1;
+}
 
-/* ===== Timeline ===== */
-.tl { display:flex; flex-direction:column; gap:0; flex:1; }
-.tl .hit { display:flex; gap:14px; }
-.tl .hit .yr { flex-shrink:0; width:64px; font-weight:900; font-size:15px; color:#67e8f9; text-align:right; padding-top:2px; }
-.tl .hit .bar { flex-shrink:0; width:14px; display:flex; flex-direction:column; align-items:center; }
-.tl .hit .dot { width:11px; height:11px; border-radius:50%; background:#67e8f9; box-shadow:0 0 8px rgba(103,232,249,.8); margin-top:4px; }
-.tl .hit .ln { flex:1; width:2px; background:rgba(124,196,240,.35); }
-.tl .hit:last-child .ln { display:none; }
-.tl .hit .txt { padding-bottom:14px; font-size:12.5px; color:#dbeafe; line-height:1.45; }
-.tl .hit .txt strong { color:#fff; display:block; font-size:13px; margin-bottom:2px; }
+/* ---------- escenario ---------- */
+.escenario { position: fixed; inset: 0; z-index: 2; }
+.diapositiva {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: clamp(14px, 3vw, 44px) clamp(24px, 5vw, 80px);
+    opacity: 0; visibility: hidden;
+    transform: translateX(4vw);
+    transition: opacity .45s ease, transform .45s cubic-bezier(.22,1,.36,1), visibility 0s .45s;
+}
+.diapositiva.activa {
+    opacity: 1; visibility: visible;
+    transform: translateX(0);
+    transition: opacity .45s ease .06s, transform .45s cubic-bezier(.22,1,.36,1) .06s, visibility 0s;
+}
+.contenido {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transform-origin: center center;
+    width: 100%;
+    max-width: 1240px;
+}
 
-/* ===== Listas compactas densas ===== */
-.dlist { list-style:none; }
-.dlist li { font-size:12.5px; color:#2d3748; line-height:1.45; padding:5px 0 5px 24px; position:relative; }
-.dlist li i { position:absolute; left:0; top:8px; color:#007bb5; font-size:11px; }
-.dlist li strong { color:#003a6b; }
-.mini-card { background:rgba(255,255,255,.95); border-radius:12px; padding:13px 16px; box-shadow:0 6px 18px rgba(0,0,0,.2); }
-.mini-card .t { font-size:11px; font-weight:800; text-transform:uppercase; color:#004b87; letter-spacing:.5px; margin-bottom:5px; }
-.mini-card p { font-size:12px; color:#4a5568; line-height:1.45; }
+/* ---------- tipografía ---------- */
+.kicker {
+    font-size: clamp(12px, 1.15vw, 14px);
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: var(--tinta-tenue);
+    margin-bottom: clamp(8px, 1.5vh, 16px);
+    display: flex; align-items: center; gap: 14px;
+}
+.kicker::before, .kicker::after {
+    content: ''; width: 34px; height: 1px; background: var(--tinta-fantasma);
+}
+.kicker b { color: var(--rio); font-weight: 600; }
+h1, h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    line-height: 1.08;
+    text-align: center;
+    text-wrap: balance;
+}
+h2 { font-size: clamp(28px, 3.8vw, 46px); max-width: 32ch; flex-shrink: 0; }
+h1 { font-size: clamp(38px, 5.4vw, 72px); }
+.sub {
+    margin-top: clamp(6px, 1.2vh, 12px);
+    font-family: var(--serif);
+    font-size: clamp(15px, 1.5vw, 19px);
+    color: var(--tinta-tenue);
+    text-align: center;
+    max-width: 64ch;
+    text-wrap: balance;
+    line-height: 1.45;
+}
+.sub strong { color: var(--tinta); }
+.sub em { color: var(--rio); font-style: normal; }
 
-/* Móvil/ventanas angostas: layout fluido apilado con scroll interno
-   real — flex:none para que el contenido defina su altura y nada
-   inferior quede truncado tras la barra de navegación. */
+/* ---------- capa de detalle ---------- */
+.detalle {
+    margin-top: clamp(12px, 2.4vh, 26px);
+    width: 100%;
+    display: grid;
+    gap: clamp(10px, 1.6vw, 20px);
+}
+.detalle.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.detalle.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.detalle.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.ficha {
+    border: 1.5px solid var(--tinta-fantasma);
+    border-radius: 6px;
+    padding: clamp(10px, 1.6vh, 18px) clamp(12px, 1.6vw, 20px);
+    background: #FFFFFF8C;
+    text-align: left;
+}
+.ficha h4 {
+    font-family: var(--sans);
+    font-size: clamp(11px, 1vw, 12.5px);
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--rio);
+    margin-bottom: 7px;
+}
+.ficha h4 span { color: var(--tinta-tenue); font-weight: 500; letter-spacing: .04em; text-transform: none; }
+.ficha p, .ficha li {
+    font-size: clamp(12.5px, 1.15vw, 14.5px);
+    line-height: 1.5;
+    color: var(--tinta);
+}
+.ficha p + p { margin-top: 5px; }
+.ficha ul { list-style: none; }
+.ficha li { padding-left: 15px; position: relative; margin-top: 3.5px; }
+.ficha li::before {
+    content: '';
+    position: absolute; left: 0; top: .58em;
+    width: 6px; height: 1.6px;
+    background: var(--rio);
+}
+.ficha li b { font-weight: 600; }
+.ficha .tenue { color: var(--tinta-tenue); font-size: .92em; }
+
+/* cifras como remates de tinta */
+.cifras {
+    display: flex; gap: clamp(14px, 3vw, 44px);
+    justify-content: center;
+    margin-top: clamp(10px, 2vh, 22px);
+    flex-wrap: wrap;
+}
+.cifra { text-align: center; }
+.cifra .num {
+    font-family: var(--serif);
+    font-size: clamp(30px, 3.6vw, 48px);
+    font-weight: 700;
+    color: var(--tinta);
+    line-height: 1;
+}
+.cifra .num em { color: var(--rio); font-style: normal; }
+.cifra .etq {
+    font-size: clamp(11px, 1vw, 12.5px);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--tinta-tenue);
+    margin-top: 5px;
+    max-width: 17ch;
+}
+
+/* línea temporal */
+.timeline {
+    display: flex; align-items: stretch;
+    gap: 0;
+    margin-top: clamp(12px, 2.4vh, 26px);
+    width: 100%;
+}
+.tl {
+    flex: 1;
+    border-top: 2.2px solid var(--tinta);
+    padding: clamp(8px, 1.4vh, 14px) clamp(8px, 1.2vw, 16px) 0;
+    position: relative;
+    text-align: left;
+}
+.tl::before {
+    content: '';
+    position: absolute; top: -6px; left: 0;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--papel);
+    border: 2.2px solid var(--tinta);
+}
+.tl.rio { border-color: var(--rio); }
+.tl.rio::before { border-color: var(--rio); background: var(--rio); }
+.tl .ano {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(17px, 1.7vw, 22px);
+}
+.tl .tl-nombre {
+    font-size: clamp(11px, 1.05vw, 13px);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--rio);
+    margin: 2px 0 4px;
+}
+.tl p {
+    font-size: clamp(11.5px, 1.05vw, 13px);
+    line-height: 1.45;
+    color: var(--tinta);
+}
+
+/* flujo con flechas */
+.flujo {
+    display: flex; align-items: center; justify-content: center;
+    gap: clamp(6px, 1vw, 14px);
+    margin-top: clamp(12px, 2.2vh, 24px);
+    flex-wrap: wrap;
+}
+.paso {
+    border: 1.5px solid var(--tinta-fantasma);
+    border-radius: 6px;
+    padding: clamp(8px, 1.4vh, 14px) clamp(10px, 1.4vw, 18px);
+    background: #FFFFFF8C;
+    text-align: center;
+    max-width: 200px;
+}
+.paso .paso-n {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(15px, 1.5vw, 19px);
+    color: var(--rio);
+}
+.paso .paso-nombre {
+    font-size: clamp(11.5px, 1.1vw, 13.5px);
+    font-weight: 600;
+    margin-top: 1px;
+}
+.paso .paso-desc {
+    font-size: clamp(10.5px, 1vw, 12px);
+    color: var(--tinta-tenue);
+    line-height: 1.4;
+    margin-top: 3px;
+}
+.flecha-f {
+    color: var(--rio);
+    font-family: var(--serif);
+    font-size: clamp(16px, 1.8vw, 22px);
+    flex-shrink: 0;
+}
+
+/* nota al pie de la diapositiva */
+.pie-nota {
+    margin-top: clamp(10px, 2vh, 22px);
+    font-family: var(--serif);
+    font-size: clamp(13.5px, 1.35vw, 16.5px);
+    color: var(--tinta-tenue);
+    text-align: center;
+    max-width: 62ch;
+    line-height: 1.5;
+    text-wrap: balance;
+}
+.pie-nota strong { color: var(--tinta); }
+.pie-nota em { color: var(--rio); font-style: normal; }
+
+/* ilustraciones de tinta (reutilizadas, tamaño menor en la versión densa) */
+.tinta-svg {
+    margin: clamp(8px, 1.8vh, 20px) 0 0;
+    width: min(64vw, 800px);
+    height: auto;
+    flex-shrink: 0;
+}
+.tinta-svg .trazo {
+    stroke: var(--tinta);
+    stroke-width: 2.4;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.tinta-svg .trazo-fino { stroke-width: 1.5; opacity: .85; }
+.tinta-svg .trazo-rio { stroke: var(--rio); stroke-width: 3.2; }
+.tinta-svg .relleno-tinta { fill: var(--tinta); stroke: none; }
+.tinta-svg .relleno-rio { fill: var(--rio); stroke: none; }
+.tinta-svg text {
+    font-family: var(--sans);
+    fill: var(--tinta-tenue);
+    font-size: 13px !important;
+    letter-spacing: .06em;
+}
+.tinta-svg text.rotulo { fill: var(--tinta); font-weight: 600; font-size: 14px !important; }
+
+/* portada */
+.portada video {
+    width: min(70vw, 840px);
+    flex-shrink: 0;
+    border-radius: 4px;
+    box-shadow: 0 1px 0 var(--tinta-fantasma), 0 24px 60px -24px #1B3A6B40;
+}
+.portada .sub-p {
+    margin-top: clamp(14px, 2.6vh, 30px);
+    font-size: clamp(14px, 1.5vw, 18px);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--tinta-tenue);
+    text-align: center;
+}
+.portada .sub-p b { color: var(--rio); font-weight: 600; }
+.portada .sub-p2 {
+    margin-top: 8px;
+    font-family: var(--serif);
+    font-size: clamp(13px, 1.3vw, 15.5px);
+    color: var(--tinta-tenue);
+    letter-spacing: .04em;
+}
+
+/* ---------- créditos ---------- */
+.creditos-lista {
+    margin-top: clamp(10px, 1.8vh, 20px);
+    width: min(88vw, 780px);
+}
+.cred-fila {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 18px;
+    padding: clamp(3px, .65vh, 6px) 2px;
+    border-bottom: 1px solid var(--tinta-hilo);
+    text-align: left;
+}
+.cred-fila:last-child { border-bottom: none; }
+.cred-fila.cred-apoyo {
+    margin-top: clamp(8px, 1.4vh, 14px);
+    border-top: 1.5px solid var(--tinta-fantasma);
+    border-bottom: none;
+    padding-top: clamp(6px, 1.1vh, 11px);
+}
+.cred-fila.cred-apoyo .cred-rol { font-style: italic; }
+.cred-rol {
+    font-size: clamp(11px, 1.05vw, 13px);
+    color: var(--tinta-tenue);
+    line-height: 1.35;
+}
+.cred-nom {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(12.5px, 1.25vw, 15px);
+    color: var(--tinta);
+    text-align: right;
+    flex-shrink: 0;
+}
+
+/* ---------- cromía de navegación ---------- */
+.nav-puntos {
+    position: fixed; right: clamp(10px, 1.8vw, 26px); top: 50%;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 9px;
+    z-index: 20;
+    max-height: 86vh;
+    overflow: hidden;
+}
+.nav-puntos button {
+    width: 8px; height: 8px; border-radius: 50%;
+    border: 1.5px solid var(--tinta-tenue);
+    background: transparent; cursor: pointer;
+    padding: 0;
+    transition: all .25s;
+    position: relative;
+}
+.nav-puntos button.activo { background: var(--tinta); border-color: var(--tinta); transform: scale(1.4); }
+.nav-puntos button:hover { border-color: var(--tinta); }
+.nav-puntos button.acto { border-radius: 2px; width: 10px; height: 10px; }
+
+.contador {
+    position: fixed; left: clamp(14px, 2.4vw, 34px); bottom: clamp(12px, 2.6vh, 26px);
+    font-family: var(--serif);
+    font-size: 14px; color: var(--tinta-tenue);
+    z-index: 20; letter-spacing: .1em;
+}
+.contador b { color: var(--tinta); font-size: 19px; font-weight: 600; }
+
+.nav-flecha {
+    position: fixed; top: 50%; transform: translateY(-50%);
+    z-index: 20;
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid var(--tinta-fantasma);
+    background: transparent;
+    color: var(--tinta); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .2s;
+}
+.nav-flecha:hover { border-color: var(--tinta); background: #1B3A6B0A; }
+.nav-flecha svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+#flecha-izq { left: clamp(12px, 1.8vw, 24px); }
+#flecha-der { right: clamp(46px, 5vw, 70px); }
+.nav-flecha.oculta { opacity: 0; pointer-events: none; }
+
+.volver {
+    position: fixed; top: clamp(12px, 2.2vh, 22px); left: clamp(14px, 2.4vw, 34px);
+    z-index: 20;
+    font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--tinta-tenue); text-decoration: none;
+    display: flex; align-items: center; gap: 8px;
+    transition: color .2s;
+}
+.volver:hover { color: var(--tinta); }
+.volver svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+.volver + .volver2 { left: clamp(120px, 12vw, 190px); }
+
+.hint {
+    position: fixed; bottom: clamp(12px, 2.6vh, 26px); left: 50%;
+    transform: translateX(-50%);
+    font-size: 11.5px; letter-spacing: .12em;
+    color: var(--tinta-tenue); z-index: 20;
+    transition: opacity 1s;
+}
+.indice-acto {
+    position: fixed; top: clamp(12px, 2.2vh, 22px); right: clamp(46px, 5vw, 70px);
+    z-index: 20;
+    font-size: 11.5px; letter-spacing: .2em; text-transform: uppercase;
+    color: var(--tinta-tenue);
+}
+
 @media (max-width: 900px) {
-  .slide { position:static; width:100%; height:100%; transform:none;
-           padding:64px 18px calc(96px + env(safe-area-inset-bottom));
-           overflow-y:auto; -webkit-overflow-scrolling:touch; }
-  .slide-body, .roles, .duo { flex-direction:column; grid-template-columns:1fr; flex:none !important; }
-  .slide h2 { font-size:24px; }
-  .slide .sub { font-size:13.5px; margin-bottom:14px; }
-  .slide.cover h1 { font-size:34px; }
-  .slide.cover .tagline { font-size:14px; }
-  .bigquote { font-size:19px; }
-  .kpi .n { font-size:28px; }
-  .flow .nodo { min-width:0; flex:1 1 100%; }
-  .flow .arr { transform:rotate(90deg); }
-  .mini{display:none;}
+    .detalle.cols-3, .detalle.cols-4 { grid-template-columns: repeat(2, 1fr); }
+    .timeline { flex-direction: column; gap: 10px; }
+    .tl { border-top: none; border-left: 2.2px solid var(--tinta); padding: 0 0 0 14px; }
+    .tl::before { top: 2px; left: -6px; }
+}
+@media (max-width: 720px) {
+    .nav-flecha { display: none; }
+    .nav-puntos { right: 8px; }
+    .detalle.cols-2 { grid-template-columns: 1fr; }
+}
+@media print {
+    html, body { overflow: visible; height: auto; }
+    .diapositiva { position: relative; opacity: 1 !important; visibility: visible !important; transform: none !important; page-break-after: always; min-height: 100vh; }
+    .nav-puntos, .nav-flecha, .contador, .hint, .volver, .indice-acto { display: none !important; }
 }
 </style>
 </head>
 <body>
-<div class="progreso" id="progreso"></div>
-<a class="salir" href="{% url 'indicadores:home' %}">✕ Salir</a>
-<div class="deck" id="deck">
 
-<!-- ═══ S1 · PORTADA ═══ -->
-<section class="slide cover activa" data-titulo="Portada">
-  <div>
-    <div style="display:flex; align-items:center; justify-content:center; gap:18px; margin-bottom:26px;">
-      <img src="{% static 'indicadores/images/alcaldia-logo.png' %}" alt="Alcaldía de Santiago de Cali" style="height:54px; width:auto; object-fit:contain;">
-      <div style="width:1px; height:44px; background:rgba(184,217,240,.45);"></div>
-      <div style="background:rgba(255,255,255,.96); padding:7px 14px; border-radius:12px; display:flex; align-items:center; box-shadow:0 4px 18px rgba(0,0,0,.25);">
-        <img src="{% static 'indicadores/images/siied-logo.png' %}" alt="SIIED" style="height:44px; width:auto; object-fit:contain;">
-      </div>
+<a class="volver" href="{% url 'indicadores:home' %}">
+    <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    Inicio
+</a>
+<a class="volver volver2" href="{% url 'indicadores:quienes_somos' %}">
+    <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    Versión corta
+</a>
+<div class="indice-acto" id="indice-acto"></div>
+
+<div class="escenario" id="escenario">
+
+<!-- ============================================================
+     ACTO 0 · PORTADA
+     ============================================================ -->
+<section class="diapositiva portada activa" data-acto="Portada" data-titulo="Portada">
+    <video src="{% static 'indicadores/video/siiedes.mp4' %}" autoplay muted playsinline></video>
+    <p class="sub-p">La plataforma estadística del Distrito de <b>Santiago de Cali</b></p>
+    <p class="sub-p2">Documentación completa del sistema — versión de detalle de «Qué es el SIIED»</p>
+</section>
+
+<!-- ============================================================
+     ACTO 1 · GOBERNANZA
+     ============================================================ -->
+<section class="diapositiva" data-acto="I · Gobernanza" data-titulo="Antes del dato, la gobernanza">
+    <p class="kicker"><b>I</b> Gobernanza</p>
+    <h2>Antes del dato,<br>la gobernanza</h2>
+    <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
+        <circle class="trazo" cx="430" cy="150" r="34"/>
+        <circle class="trazo trazo-fino" cx="430" cy="150" r="27"/>
+        <text x="430" y="154" text-anchor="middle" class="rotulo">CTGIE</text>
+        <g id="red-organismos"></g>
+        <path class="trazo trazo-rio" d="M 120 255 A 330 235 0 0 1 740 255"/>
+        <text x="430" y="24" text-anchor="middle" font-size="10" letter-spacing=".2em">MARCO ÉTICO · SEGURO · RESPONSABLE</text>
+    </svg>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>El Comité</h4>
+            <p>El <b>Comité Técnico de Gestión de la Información Estadística Distrital</b>
+            (Decreto 4112.010.20.0565 de 2019) es la instancia donde todos los organismos
+            generan espacios de colaboración para producir, mejorar y difundir estadísticas.</p>
+        </div>
+        <div class="ficha">
+            <h4>La red de información</h4>
+            <p>Intercambios de microdatos en ambientes seguros, integración de información
+            estadística y geográfica para la planificación territorial, y un marco ético
+            para el uso adecuado de los datos.</p>
+        </div>
+        <div class="ficha">
+            <h4>La gobernanza</h4>
+            <p>La administración de datos como <b>objetivo común del trabajo colaborativo</b>
+            de todos los organismos: observatorios, operaciones estadísticas y grupos
+            temáticos articulados.</p>
+        </div>
     </div>
-    <div class="kicker" style="margin-bottom:20px;">Departamento Administrativo de Planeación · Santiago de Cali</div>
-    <h1>SIIED<br><span>Sistema Integrado de Información Estadística Distrital</span></h1>
-    <p class="tagline">La plataforma oficial donde el Distrito produce, valida y publica su información estadística. Un solo sistema que conecta organismos, datos y ciudadanía — documentado y de código abierto.</p>
-    <div style="margin-top:34px;">
-      <span class="chip"><i class="fas fa-circle"></i> {{ stats.indicadores }} indicadores activos</span>
-      <span class="chip"><i class="fas fa-circle"></i> {{ stats.organismos }} organismos</span>
-      <span class="chip"><i class="fas fa-circle"></i> {{ stats.conjuntos }} conjuntos de datos</span>
-      <span class="chip"><i class="fas fa-circle"></i> {{ stats.dominios }} dominios temáticos</span>
+</section>
+
+<section class="diapositiva" data-acto="I · Gobernanza" data-titulo="Marco legal e institucional">
+    <p class="kicker"><b>I</b> Gobernanza · Marco normativo</p>
+    <h2>El respaldo legal e institucional</h2>
+    <p class="sub">El Sistema Estadístico Distrital responde a competencias misionales del DAP
+    dentro del marco nacional de estadísticas oficiales.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Base orgánica</h4>
+            <ul>
+                <li><b>Decreto 411.0.20.0516 de 2016</b> — estructura de la Administración Central;
+                su art. 79 asigna a la Subdirección de Desarrollo Integral el Modelo de Producción
+                de Información, la regulación del intercambio estadístico y la administración del AMDA.</li>
+                <li><b>Decreto 4112.010.20.0565 de 2019</b> — crea el Comité Técnico de Gestión de
+                Información Estadística: la gobernanza con todos los organismos de la entidad.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Marco nacional</h4>
+            <ul>
+                <li><b>Ley 2335 de 2023</b> — marco general para planificación, producción, difusión
+                y administración de estadísticas oficiales; crea el SEN, del cual el Distrital es
+                actor gubernamental territorial.</li>
+                <li><b>Decreto 1499 de 2017</b> — gestión y desempeño institucional en el MIPG; la
+                Política de Gestión de la Información Estadística en la dimensión Información y
+                Comunicación.</li>
+                <li><b>PGIE — Decreto 454 de 2020</b> — política para generar información estadística
+                y registros de calidad: planeación basada en evidencia, diálogo social y transparencia.</li>
+            </ul>
+        </div>
     </div>
-  </div>
+    <p class="pie-nota">El Consejo Superior de Desarrollo Administrativo y las mesas sectoriales
+    completan el andamiaje de coordinación de la gobernanza local.</p>
+</section>
+
+<section class="diapositiva" data-acto="I · Gobernanza" data-titulo="Cuatro décadas de cultura estadística">
+    <p class="kicker"><b>I</b> Gobernanza · Trayectoria</p>
+    <h2>Cuatro décadas de cultura estadística</h2>
+    <p class="sub">El SIIED no nació de la nada: consolida un modelo de gestión de información
+    que el DAP construyó desde 1986.</p>
+    <div class="timeline">
+        <div class="tl">
+            <p class="ano">1986</p>
+            <p class="tl-nombre">Cali en Cifras</p>
+            <p>Nace con el plegable «Cali en Cifras 1985» por los 450 años de la ciudad;
+            desde 1987 se convierte en anuario periódico.</p>
+        </div>
+        <div class="tl">
+            <p class="ano">2012</p>
+            <p class="tl-nombre">Automatización</p>
+            <p>El DAP impulsa el Sistema de Indicadores Sociales (SIS) y articula tres ciclos
+            de planificación: PET 2016-2019, PET 2020-2024 y PED 2025-2029.</p>
+        </div>
+        <div class="tl">
+            <p class="ano">2016</p>
+            <p class="tl-nombre">AMDA + formalización</p>
+            <p>Archivo Municipal de Datos como referente en metadatos; la coordinación se formaliza
+            con el Decreto 0516 y se operacionaliza con el MOP, subproceso MEDE01.07.01.</p>
+        </div>
+        <div class="tl rio">
+            <p class="ano">2025</p>
+            <p class="tl-nombre">El SIIED en operación</p>
+            <p>Plataforma oficial, unificada y confiable que integra todos los avances previos —
+            Cali referente en gestión de información estadística.</p>
+        </div>
+    </div>
+    <p class="pie-nota">PET → PED: la planificación estadística territorial evolucionó de
+    <strong>Plan Estadístico Territorial</strong> (2016-2024) a <strong>Plan Estadístico
+    Distrital</strong> (2025-2029). Todos estos productos fueron desarrollados y modernizados
+    por el <strong>Departamento Administrativo de Planeación</strong>.</p>
+</section>
+
+<section class="diapositiva" data-acto="I · Gobernanza" data-titulo="Qué es el SIIED">
+    <p class="kicker"><b>I</b> Gobernanza · Definición</p>
+    <h2>¿Qué es el SIIED?</h2>
+    <p class="sub">Integra personas, procesos y tecnología para facilitar el acceso, la gestión
+    y el análisis de información estadística <strong>confiable, oficial y actualizada</strong>
+    del Distrito — más que una plataforma tecnológica: la expresión de una función pública de
+    coordinación estadística inserta en la estructura de Planeación Distrital.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Herramientas que ensambla</h4>
+            <ul>
+                <li>Catálogo de datos y explorador de conjuntos.</li>
+                <li>Metadatos bajo estándares internacionales y del DANE (MSD, SDMX, DDI, Dublin Core).</li>
+                <li>Inventario estadístico distrital.</li>
+                <li>Normas y estándares técnicos del Sistema Estadístico Nacional (SEN).</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Qué garantiza</h4>
+            <ul>
+                <li>Calidad, oportunidad, confiabilidad, accesibilidad e interoperabilidad de la
+                información estadística.</li>
+                <li>Insumos para planeación, toma de decisiones y seguimiento de políticas públicas,
+                planes, programas y proyectos.</li>
+                <li>Contribución a la planificación y el desarrollo territorial del Distrito.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="I · Gobernanza" data-titulo="Objetivos">
+    <p class="kicker"><b>I</b> Gobernanza · Objetivos</p>
+    <h2>Objetivo general y específicos</h2>
+    <p class="sub"><strong>Objetivo general:</strong> optimizar la gestión, integración,
+    administración y difusión de datos e información estadística oficial del Distrito,
+    garantizando su calidad, oportunidad y accesibilidad a través de procesos estandarizados
+    y tecnología interoperable.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Estándares e integración</h4>
+            <ul>
+                <li>Lineamientos y estándares técnicos para la producción y gobernanza de la
+                información estadística oficial, con cumplimiento normativo nacional e internacional.</li>
+                <li>Integrar, armonizar y articular fuentes, registros administrativos y sistemas
+                estadísticos, asegurando interoperabilidad, trazabilidad y actualización continua.</li>
+                <li>Actualización, validación y documentación estandarizada de metadatos para
+                interoperabilidad y comprensión de conjuntos y flujos de datos.</li>
+                <li>Armonización con otras infraestructuras de datos territoriales y sistemas
+                sectoriales para productos estadísticos integrados.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Acceso, uso y cultura</h4>
+            <ul>
+                <li>Acceso abierto, confiable y eficiente mediante plataformas digitales
+                interoperables para entidades públicas, ciudadanía, academia y sector privado.</li>
+                <li>Insumos estadísticos confiables para políticas públicas y requerimientos de
+                información de entidades del orden nacional.</li>
+                <li>Fortalecer la cultura estadística con capacitación y asesoría técnica al
+                personal administrativo y usuarios.</li>
+                <li>Participación y colaboración interinstitucional entre productores y usuarios,
+                con coordinación efectiva en el ecosistema y con entidades nacionales.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="I · Gobernanza" data-titulo="Tres componentes">
+    <p class="kicker"><b>I</b> Gobernanza · Arquitectura del sistema</p>
+    <h2>Tres componentes del SIIED</h2>
+    <p class="sub">El sistema se organiza funcionalmente en tres componentes que se articulan
+    para garantizar la calidad del dato — la guía DANE los reconoce como datos, procesos,
+    usuarios y tecnología en un solo organismo.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Conceptual</h4>
+            <p>Define la orientación, estructura y relaciones del Sistema, alrededor de tres ejes:</p>
+            <ul>
+                <li>Difusión de estadísticas oficiales para fomentar su uso público.</li>
+                <li>Fomento de orientaciones y buenas prácticas en producción y difusión.</li>
+                <li>Diálogo con actores públicos y privados sobre oferta y demanda de información
+                de calidad.</li>
+            </ul>
+            <p class="tenue" style="margin-top:6px">Dominios estratégicos alineados con estándares
+            internacionales (INEGI, Eurostat, DANE) y definidos participativamente con el Comité Técnico.</p>
+        </div>
+        <div class="ficha">
+            <h4>Institucional</h4>
+            <p>La función pública que lo sostiene:</p>
+            <ul>
+                <li>El Comité Técnico como órgano de gobernanza.</li>
+                <li>La Subdirección de Desarrollo Integral del DAP como operador técnico y estratégico.</li>
+                <li>Los organismos productores como red de información.</li>
+            </ul>
+            <p class="tenue" style="margin-top:6px">Esquema de gobernanza con roles, responsabilidades
+            y criterios objetivos para la producción.</p>
+        </div>
+        <div class="ficha">
+            <h4>Tecnológico</h4>
+            <p>La infraestructura que lo materializa — y el tema del resto de esta presentación:</p>
+            <ul>
+                <li>La plataforma web y sus módulos de producción.</li>
+                <li>La bodega de datos documentados.</li>
+                <li>Las interfaces de consulta y difusión.</li>
+            </ul>
+            <p class="tenue" style="margin-top:6px">Hardware, software y tecnologías de almacenamiento
+            y comunicación al servicio de la misión estadística.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     ACTO 2 · INVENTARIO Y BODEGA
+     ============================================================ -->
+<section class="diapositiva" data-acto="II · Inventario y bodega" data-titulo="El censo de conjuntos">
+    <p class="kicker"><b>II</b> Inventario y bodega · El origen</p>
+    <h2>Todo empieza por el censo<br>de conjuntos de datos</h2>
+    <p class="sub">Antes de publicar un solo indicador hay que saber qué existe. El
+    <strong>Taller de Gestión de Datos Institucionales</strong> es el módulo donde cada
+    organismo hace el inventario de sus fuentes de información.</p>
+    <div class="flujo">
+        <div class="paso">
+            <p class="paso-n">1</p>
+            <p class="paso-nombre">Wizard del censo</p>
+            <p class="paso-desc">Cada organismo registra sus conjuntos: fuentes primarias y
+            secundarias, dueño, periodicidad y soporte.</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-n">2</p>
+            <p class="paso-nombre">Prediagnóstico</p>
+            <p class="paso-desc">Cada fuente se evalúa en tres fases (F1-F2-F3): madurez,
+            documentación y retos identificados.</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-n">3</p>
+            <p class="paso-nombre">Junta de taller</p>
+            <p class="paso-desc">El equipo técnico SIIED revisa el censo organismo por organismo
+            y aprueba el inventario.</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-n">4</p>
+            <p class="paso-nombre">Inventario oficial</p>
+            <p class="paso-desc">Las fuentes aprobadas alimentan los estantes: indicadores,
+            operaciones estadísticas y catálogo.</p>
+        </div>
+    </div>
+    <p class="pie-nota"><strong>Sin censo no hay producción:</strong> el inventario define qué
+    conjuntos de datos pueden dar origen a indicadores, qué operaciones estadísticas existen
+    y quién responde por cada fuente.</p>
+</section>
+
+<section class="diapositiva" data-acto="II · Inventario y bodega" data-titulo="Sincronización con el archivo">
+    <p class="kicker"><b>II</b> Inventario y bodega</p>
+    <h2>El inventario se sincroniza<br>con el archivo distrital</h2>
+    <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
+        <g>
+            <rect class="trazo" x="60" y="82" width="130" height="150" rx="3"/>
+            <line class="trazo trazo-fino" x1="60" y1="110" x2="190" y2="110"/>
+            <line class="trazo trazo-fino" x1="78" y1="134" x2="172" y2="134"/>
+            <line class="trazo trazo-fino" x1="78" y1="152" x2="172" y2="152"/>
+            <line class="trazo trazo-fino" x1="78" y1="170" x2="150" y2="170"/>
+            <line class="trazo trazo-fino" x1="78" y1="188" x2="162" y2="188"/>
+            <line class="trazo trazo-fino" x1="78" y1="206" x2="140" y2="206"/>
+            <text x="125" y="101" text-anchor="middle" class="rotulo" font-size="10">INVENTARIO</text>
+            <text x="125" y="256" text-anchor="middle">operaciones estadísticas</text>
+            <text x="125" y="274" text-anchor="middle" font-size="9">formalizadas ante el DANE</text>
+        </g>
+        <g>
+            <path class="trazo trazo-rio" d="M 200 145 L 268 145"/>
+            <path class="trazo trazo-rio" d="M 258 138 L 268 145 L 258 152"/>
+            <path class="trazo trazo-rio" d="M 268 178 L 200 178"/>
+            <path class="trazo trazo-rio" d="M 210 171 L 200 178 L 210 185"/>
+            <text x="234" y="130" text-anchor="middle" font-size="9">sincroniza</text>
+        </g>
+        <g>
+            <rect class="trazo" x="278" y="96" width="130" height="136" rx="3"/>
+            <line class="trazo trazo-fino" x1="278" y1="141" x2="408" y2="141"/>
+            <line class="trazo trazo-fino" x1="278" y1="186" x2="408" y2="186"/>
+            <rect class="trazo trazo-fino" x="322" y="116" width="42" height="9" rx="2"/>
+            <rect class="trazo trazo-fino" x="322" y="161" width="42" height="9" rx="2"/>
+            <rect class="trazo trazo-fino" x="322" y="206" width="42" height="9" rx="2"/>
+            <text x="343" y="256" text-anchor="middle">archivo distrital</text>
+            <text x="343" y="274" text-anchor="middle" font-size="9">AMDA</text>
+        </g>
+        <path class="trazo" d="M 418 162 L 486 162"/>
+        <path class="trazo" d="M 476 155 L 486 162 L 476 169"/>
+        <g>
+            <rect class="trazo" x="496" y="70" width="170" height="162" rx="3"/>
+            <line class="trazo trazo-fino" x1="496" y1="124" x2="666" y2="124"/>
+            <line class="trazo trazo-fino" x1="496" y1="178" x2="666" y2="178"/>
+            <rect class="trazo trazo-fino" x="516" y="92" width="34" height="32" rx="2"/>
+            <rect class="trazo trazo-fino" x="560" y="98" width="34" height="26" rx="2"/>
+            <ellipse class="trazo trazo-fino" cx="632" cy="98" rx="16" ry="5"/>
+            <path class="trazo trazo-fino" d="M 616 98 L 616 118 A 16 5 0 0 0 648 118 L 648 98"/>
+            <rect class="trazo trazo-fino" x="516" y="146" width="34" height="32" rx="2"/>
+            <ellipse class="trazo trazo-fino" cx="578" cy="150" rx="16" ry="5"/>
+            <path class="trazo trazo-fino" d="M 562 150 L 562 172 A 16 5 0 0 0 594 172 L 594 150"/>
+            <rect class="trazo trazo-fino" x="612" y="148" width="34" height="30" rx="2"/>
+            <rect class="trazo trazo-fino" x="516" y="198" width="34" height="34" rx="2"/>
+            <rect class="trazo trazo-fino" x="560" y="202" width="34" height="30" rx="2"/>
+            <ellipse class="trazo trazo-fino" cx="632" cy="204" rx="16" ry="5"/>
+            <path class="trazo trazo-fino" d="M 616 204 L 616 226 A 16 5 0 0 0 648 226 L 648 204"/>
+            <text x="581" y="256" text-anchor="middle">la bodega de datos</text>
+            <text x="581" y="274" text-anchor="middle" font-size="9">documentados por variable</text>
+        </g>
+        <g>
+            <rect class="trazo trazo-fino" x="716" y="110" width="90" height="104" rx="3"/>
+            <path class="trazo trazo-fino" d="M 716 128 L 806 128"/>
+            <line class="trazo trazo-fino" x1="730" y1="146" x2="792" y2="146"/>
+            <line class="trazo trazo-fino" x1="730" y1="160" x2="792" y2="160"/>
+            <line class="trazo trazo-fino" x1="730" y1="174" x2="770" y2="174"/>
+            <text x="761" y="103" text-anchor="middle" font-size="9">registro del organismo</text>
+            <path class="trazo" d="M 716 162 L 674 162"/>
+            <path class="trazo" d="M 684 155 L 674 162 L 684 169"/>
+        </g>
+    </svg>
+    <p class="pie-nota">De las operaciones y de los organismos nacen los conjuntos —
+    <em>almacenados, consultables y documentados</em> variable por variable en la bodega.</p>
+</section>
+
+<section class="diapositiva" data-acto="II · Inventario y bodega" data-titulo="Los inventarios del SIIED">
+    <p class="kicker"><b>II</b> Inventario y bodega · Los estantes</p>
+    <h2>Los inventarios del SIIED</h2>
+    <p class="sub">Lo que el censo levanta se ordena en cuatro inventarios vivos — cada uno
+    con su módulo de gestión y su responsable.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Inventario de indicadores <span>· 1.031 activos</span></h4>
+            <p>ODS (Objetivos de Desarrollo Sostenible), Cali en Cifras y dominios del Comité
+            de Gestión. Cada indicador con <b>ficha técnica MSD, serie histórica y
+            desagregaciones</b> — 108.897 datos cargados en el sistema.</p>
+        </div>
+        <div class="ficha">
+            <h4>Operaciones estadísticas <span>· 130 operaciones, 21 organismos</span></h4>
+            <p>Inventario distrital de operaciones estadísticas, cada una con enlace al ADDA
+            (Archivo Distrital de Datos) y a sus documentos metodológicos — el mapa de quién
+            produce qué en el Distrito.</p>
+        </div>
+        <div class="ficha">
+            <h4>Catálogo de consulta</h4>
+            <p>Nomencladores, directorios, inventarios y fichas territoriales con fichas técnicas
+            y variables por conjunto, integrado a la consulta pública — incluidos los listados
+            del anuario Cali en Cifras que sostienen la memoria estadística de la ciudad.</p>
+        </div>
+        <div class="ficha">
+            <h4>Hoja de vida del organismo</h4>
+            <p>Expediente de capacidad estadística (ICED): la capacidad de cada organismo
+            documentada — personas, procesos, infraestructura y metodología, con datos
+            verificables por operación estadística.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="II · Inventario y bodega" data-titulo="ADDA y las 8 fases">
+    <p class="kicker"><b>II</b> Inventario y bodega · Archivo Distrital de Datos</p>
+    <h2>ADDA — el catálogo de operaciones estadísticas</h2>
+    <p class="sub">Describe las características y atributos de las operaciones estadísticas
+    oficiales de la Alcaldía — el instrumento de referencia para identificar y comprender
+    la producción distrital, documentado bajo <strong>DDI y Dublin Core</strong>.</p>
+    <div class="flujo" style="max-width:1100px">
+        <div class="paso"><p class="paso-n">1</p><p class="paso-nombre">Necesidades</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">2</p><p class="paso-nombre">Diseño</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">3</p><p class="paso-nombre">Construcción</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">4</p><p class="paso-nombre">Recolección</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">5</p><p class="paso-nombre">Procesamiento</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">6</p><p class="paso-nombre">Análisis</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">7</p><p class="paso-nombre">Difusión</p></div>
+        <span class="flecha-f">→</span>
+        <div class="paso"><p class="paso-n">8</p><p class="paso-nombre">Evaluación</p></div>
+    </div>
+    <div class="detalle cols-2" style="max-width:900px">
+        <div class="ficha">
+            <h4>Qué documenta cada operación</h4>
+            <ul>
+                <li>Organismo y suborganismo responsable.</li>
+                <li>Área temática y tema específico.</li>
+                <li>Metodología de recolección empleada.</li>
+                <li>Acceso directo a conjuntos de datos y metadatos asociados.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Las 8 fases — Ley 2335 de 2023</h4>
+            <p>Toda operación estadística del Distrito atraviesa las ocho fases del proceso
+            estadístico definidas para el Sistema Estadístico Nacional: desde la detección de
+            necesidades hasta la evaluación del ciclo completo.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="II · Inventario y bodega" data-titulo="Regulación y metadatos">
+    <p class="kicker"><b>II</b> Inventario y bodega · Normas y marco técnico</p>
+    <h2>Regulación estadística y metadatos</h2>
+    <p class="sub">El conjunto de normas, principios y buenas prácticas que rigen la producción,
+    procesamiento y difusión de las estadísticas de Cali.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Regulación estadística</h4>
+            <ul>
+                <li>Marco: <b>Ley 2335 de 2023</b>, PGIE (Decreto 454 de 2020) y Sistema
+                Estadístico Nacional.</li>
+                <li>Lineamientos del DANE y del modelo <b>GSBPM</b> de la CEPE-ONU.</li>
+                <li>Objetivo: calidad, comparabilidad, integridad y transparencia de las
+                estadísticas producidas.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Metadatos — estándar SDMX</h4>
+            <p>Documentación de los indicadores seleccionados por los organismos, estructurada
+            bajo el estándar internacional <b>SDMX</b> (Statistical Data and Metadata Exchange):
+            interoperabilidad, comparabilidad y calidad entre entidades y sistemas.</p>
+        </div>
+        <div class="ficha">
+            <h4>Baterías temáticas de indicadores</h4>
+            <p>Los datos se clasifican por afinidad temática en los 4 dominios, dando estructura
+            lógica ordenada que permite analizar e identificar relaciones entre indicadores.</p>
+        </div>
+        <div class="ficha">
+            <h4>Visualizadores de organismos</h4>
+            <p>Enlaces a herramientas interactivas de los organismos: gráficos, mapas y tableros
+            que facilitan la comprensión del dato y apoyan análisis, planeación y decisiones
+            basadas en evidencia.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     ACTO 3 · LA MAQUILA
+     ============================================================ -->
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="La maquila con puntos de control">
+    <p class="kicker"><b>III</b> La maquila</p>
+    <h2>Una maquila de datos<br>con puntos de control</h2>
+    <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
+        <line class="trazo" x1="70" y1="190" x2="790" y2="190"/>
+        <line class="trazo trazo-fino" x1="70" y1="197" x2="790" y2="197"/>
+        <circle class="trazo trazo-fino" cx="90" cy="193" r="3.4"/>
+        <circle class="trazo trazo-fino" cx="770" cy="193" r="3.4"/>
+        <g>
+            <path class="trazo" d="M 110 150 L 140 136 L 170 150 L 170 182 L 140 196 L 110 182 Z"/>
+            <path class="trazo trazo-fino" d="M 110 150 L 140 164 L 170 150"/>
+            <line class="trazo trazo-fino" x1="140" y1="164" x2="140" y2="196"/>
+            <text x="140" y="222" text-anchor="middle">dato crudo</text>
+        </g>
+        <g id="compuertas"></g>
+        <g>
+            <path class="trazo trazo-rio" d="M 712 158 L 742 132 L 772 158 L 742 190 Z"/>
+            <path class="trazo trazo-rio trazo-fino" d="M 712 158 L 742 168 L 772 158" opacity=".8"/>
+            <line class="trazo trazo-rio trazo-fino" x1="742" y1="132" x2="742" y2="168" opacity=".8"/>
+            <text x="742" y="222" text-anchor="middle" fill="#2B8FE0">el indicador</text>
+        </g>
+        <path class="trazo trazo-fino" d="M 140 136 C 210 82 330 70 460 70 L 700 70 C 720 70 730 90 736 120"/>
+        <text x="420" y="58" text-anchor="middle" font-size="9.5">extraído del conjunto de datos</text>
+        <path class="trazo trazo-fino" d="M 170 150 C 300 120 430 118 470 118" stroke-dasharray="3 4" opacity=".7"/>
+        <text x="330" y="108" text-anchor="middle" font-size="9.5" opacity=".8">…o cargado directamente por el organismo</text>
+    </svg>
+    <p class="pie-nota">De cada conjunto se extraen indicadores — o el organismo los carga
+    directamente. Formalizada con <strong>todos los puntos de control</strong>:
+    <em>recolección, delegado, validación, administración</em>.</p>
+</section>
+
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="Tres roles">
+    <p class="kicker"><b>III</b> La maquila · Quiénes mueven el sistema</p>
+    <h2>Tres roles, alimentados desde la base</h2>
+    <p class="sub">El SIIED no produce datos por sí solo: los observatorios y el Comité de
+    Gestión alimentan tres roles que operan dentro de la plataforma, cada uno con su alcance.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Recolector</h4>
+            <p>Personal de cada organismo que carga series, conjuntos y metadatos. Trabaja con
+            <b>plantillas oficiales, cargas masivas</b> y evidencias trazables de cada envío.</p>
+        </div>
+        <div class="ficha">
+            <h4>Delegado</h4>
+            <p>Responsable designado por el organismo: completa fichas técnicas, responde el
+            <b>FICED</b> (formulario de capacidad estadística) por equipos técnicos y gestiona
+            la información institucional de su dependencia.</p>
+        </div>
+        <div class="ficha">
+            <h4>Validador</h4>
+            <p>Equipo técnico del SIIED: revisa, aprueba o devuelve con observaciones todo lo
+            que sube el delegado — series, conjuntos, metadatos y expedientes FICED.</p>
+        </div>
+    </div>
+    <p class="pie-nota"><strong>Quién les da el trabajo:</strong> los observatorios de cada
+    organismo observan a la ciudadanía y generan la materia prima; el Comité de Gestión define
+    lineamientos, dominios y prioridades que ordenan la producción.</p>
+</section>
+
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="Recolección y delegado">
+    <p class="kicker"><b>III</b> La maquila · Generación de datos</p>
+    <h2>Recolección y Delegado — la materia prima sube</h2>
+    <p class="sub">El recolector trabaja sobre su organismo; el delegado responde por la
+    información institucional. Ambos descargan el resultado de su trabajo en los módulos
+    administrativos de la plataforma.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Qué cargan</h4>
+            <ul>
+                <li>Series de indicadores por archivo maestro o formulario.</li>
+                <li>Conjuntos de datos con documentación DDI completa.</li>
+                <li>Metadatos de ficha técnica bajo el estándar MSD del DANE.</li>
+                <li>Evidencias con código único de carga para trazabilidad.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>FICED por equipos</h4>
+            <p>El delegado reparte el formulario entre los equipos técnicos del organismo;
+            cada equipo responde sus preguntas asignadas, con conciliación cuando varios
+            equipos responden la misma pregunta.</p>
+        </div>
+        <div class="ficha">
+            <h4>Ingesta de conjuntos</h4>
+            <p>Conjuntos documentados con <b>DDI completo</b>: identificación, universo,
+            cobertura, método y condiciones de uso — el estándar internacional de archivos
+            de datos.</p>
+        </div>
+    </div>
+    <p class="pie-nota"><strong>Regla de oro del ciclo:</strong> nada de lo que sube el organismo
+    se publica directo. Todo pasa primero por el punto de control — la validación.</p>
+</section>
+
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="Validación">
+    <p class="kicker"><b>III</b> La maquila · Punto de control</p>
+    <h2>Validación — nada se publica sin pasar por aquí</h2>
+    <p class="sub">El punto de control detiene el expediente en la sala de decisión: el equipo
+    técnico SIIED revisa todo lo que subió el delegado — series, conjuntos, metadatos y FICED.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Qué revisa</h4>
+            <ul>
+                <li>Series y cargas masivas con sus evidencias.</li>
+                <li>Conjuntos de datos y su documentación DDI.</li>
+                <li>Fichas de metadatos MSD por indicador.</li>
+                <li>Formularios FICED por equipo y su consolidado.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Qué decide</h4>
+            <ul>
+                <li><b>Aprobar</b> — el dato queda publicado y trazable.</li>
+                <li><b>Devolver</b> — regresa con observaciones al organismo, en devoluciones
+                en cadena entre validador del organismo y facilitadores SIIED.</li>
+                <li><b>Conciliar</b> — cuando varios equipos respondieron la misma pregunta,
+                elige la respuesta oficial.</li>
+            </ul>
+        </div>
+    </div>
+    <p class="pie-nota"><strong>Trazabilidad total:</strong> cada decisión queda con observaciones
+    del validador, fecha y responsable — la bitácora es parte del dato. La publicación del
+    consolidado es un paso posterior e independiente de la validación.</p>
+</section>
+
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="Administración">
+    <p class="kicker"><b>III</b> La maquila · Torre de control</p>
+    <h2>Módulo de administración — la cabina</h2>
+    <p class="sub">El equipo técnico opera la plataforma desde las consolas del módulo de
+    administración: configuración, fichas, dominios y reglas del sistema.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Configura</h4>
+            <ul>
+                <li>Fichas MSD y reglas de metadatos por indicador.</li>
+                <li>Dominios temáticos y desagregaciones oficiales.</li>
+                <li>Capas geográficas y mapas base.</li>
+                <li>Usuarios, roles y asignaciones pregunta-equipo del FICED.</li>
+                <li>Extracción de indicadores desde conjuntos: columnas fuente, fórmula y orden
+                de desagregaciones — la operación compleja de la maquila, desde el administrador.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Monitorea</h4>
+            <ul>
+                <li>Tablero de producción mensual y producción por organismo.</li>
+                <li>Completitud de fichas y frescura de series.</li>
+                <li>Cargas pendientes de validación por módulo.</li>
+                <li>Reportes y auditoría: indicadores sin datos, series desactualizadas,
+                completitud MSD+SDMX, trazabilidad.</li>
+            </ul>
+        </div>
+    </div>
+    <p class="pie-nota">La administración opera <strong>desde las consolas, no desde el
+    código</strong>: el equipo técnico puede abrir, corregir y reprogramar el ecosistema sin
+    tocar un despliegue — incluidas las ventanas de diligenciamiento con aperturas, cierres
+    y prórrogas por organismo.</p>
+</section>
+
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="Clasificación">
+    <p class="kicker"><b>III</b> La maquila · Estructura de la información</p>
+    <h2>Clasificación: 4 niveles, 4 dominios</h2>
+    <p class="sub">La información se organiza en jerarquía Dominio → Tema → Subtema → Indicador:
+    trazabilidad, comparabilidad, interoperabilidad e identificación rápida de vacíos de producción.</p>
+    <div class="flujo">
+        <div class="paso">
+            <p class="paso-nombre">Dominio</p>
+            <p class="paso-desc">Gran área de interés estadístico</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-nombre">Tema</p>
+            <p class="paso-desc">Subdivisión específica del dominio</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-nombre">Subtema</p>
+            <p class="paso-desc">Dimensión o aspecto particular</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-nombre">Indicador</p>
+            <p class="paso-desc">Unidad básica: medida cuantitativa o cualitativa</p>
+        </div>
+    </div>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Salud, Bienestar Social y Demografía</h4>
+            <p>Población con enfoque diferencial, educación, salud, seguridad social, condiciones
+            de vida, seguridad alimentaria, deporte, recreación y TIC.</p>
+        </div>
+        <div class="ficha">
+            <h4>Economía</h4>
+            <p>Sistemas productivos, construcción, cuentas distritales, finanzas públicas, precios,
+            turismo, mercado laboral, ecosistema empresarial y comercio exterior.</p>
+        </div>
+        <div class="ficha">
+            <h4>Geografía, Medio Ambiente, Planificación y OT</h4>
+            <p>Ordenamiento territorial, medio ambiente, protección animal, residuos sólidos,
+            vivienda, catastro, riesgo y participación ciudadana.</p>
+        </div>
+        <div class="ficha">
+            <h4>Gobierno, Seguridad y Paz</h4>
+            <p>Gestión institucional, seguridad ciudadana, convivencia, cooperación institucional,
+            paz y Derechos Humanos.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="III · La maquila" data-titulo="Asistencias técnicas">
+    <p class="kicker"><b>III</b> La maquila · Acompañamiento a organismos</p>
+    <h2>Asistencias técnicas —<br>seis líneas de acompañamiento</h2>
+    <p class="sub">Mecanismos de acompañamiento especializado del equipo SIIED a los organismos:
+    orientación, revisión documental, talleres, ejercicios y validaciones — con productos
+    verificables y compromisos.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>1 · Documentación de metadatos</h4>
+            <p>Identificar, organizar, revisar y estandarizar la información que describe bases
+            de datos, variables e indicadores — fichas técnicas y trazabilidad de elementos
+            metodológicos.</p>
+        </div>
+        <div class="ficha">
+            <h4>2 · Operaciones y registros</h4>
+            <p>Caracterización, clasificación y documentación de fuentes con potencial estadístico;
+            diagnósticos técnicos y fortalecimiento de documentos metodológicos.</p>
+        </div>
+        <div class="ficha">
+            <h4>3 · Socialización de lineamientos</h4>
+            <p>Sesiones de socialización, explicación de instrumentos, resolución de inquietudes
+            y compromisos para incorporar los criterios del SIIED.</p>
+        </div>
+        <div class="ficha">
+            <h4>4 · Actualización en sistemas</h4>
+            <p>Revisión, validación y preparación de la información que se incorporará a la
+            plataforma; culmina con la entrega formal del paquete validado al administrador.</p>
+        </div>
+        <div class="ficha">
+            <h4>5 · Fortalecimiento de capacidades</h4>
+            <p>Talleres, sesiones de trabajo y ejercicios prácticos para cerrar brechas de
+            conocimiento en la gestión de información estadística.</p>
+        </div>
+        <div class="ficha">
+            <h4>6 · Diseño de observatorios</h4>
+            <p>Estructuración documental y revisión técnica para crear o ajustar observatorios
+            de información (tareas 1-12 del procedimiento), con validación y remisión al organismo.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     ACTO 4 · CONSULTA
+     ============================================================ -->
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="Todas las formas de mirar un indicador">
+    <p class="kicker"><b>IV</b> Consulta</p>
+    <h2>Todas las formas<br>de mirar un indicador</h2>
+    <svg class="tinta-svg" viewBox="0 0 860 330" aria-hidden="true">
+        <g>
+            <rect class="trazo" x="365" y="105" width="130" height="110" rx="4"/>
+            <path class="trazo trazo-rio" d="M 380 190 L 396 172 L 408 180 L 424 158 L 440 166 L 458 140"/>
+            <circle class="relleno-rio" cx="458" cy="140" r="2.6"/>
+            <line class="trazo trazo-fino" x1="380" y1="124" x2="440" y2="124"/>
+            <line class="trazo trazo-fino" x1="380" y1="133" x2="420" y2="133"/>
+            <text x="430" y="238" text-anchor="middle" class="rotulo">el indicador</text>
+            <text x="430" y="252" text-anchor="middle" font-size="9">series · desagregaciones · mapa · metadata</text>
+        </g>
+        <g id="radios"></g>
+        <g>
+            <rect class="trazo trazo-fino" x="120" y="60" width="76" height="56" rx="3"/>
+            <line class="trazo trazo-fino" x1="136" y1="102" x2="136" y2="80"/>
+            <line class="trazo trazo-fino" x1="150" y1="102" x2="150" y2="88"/>
+            <line class="trazo trazo-fino" x1="164" y1="102" x2="164" y2="72"/>
+            <line class="trazo trazo-fino" x1="178" y1="102" x2="178" y2="84"/>
+            <text x="158" y="134" text-anchor="middle" font-size="9.5">visor comparativo</text>
+        </g>
+        <g>
+            <rect class="trazo trazo-fino" x="110" y="220" width="76" height="56" rx="3"/>
+            <path class="trazo trazo-fino" d="M 122 262 L 136 248 L 148 254 L 164 238 L 174 244"/>
+            <text x="148" y="294" text-anchor="middle" font-size="9.5">explorador de datos</text>
+        </g>
+        <g>
+            <path class="trazo trazo-fino" d="M 356 40 L 392 30 L 424 42 L 392 52 Z"/>
+            <path class="trazo trazo-fino" d="M 392 30 L 392 8 L 424 20 L 424 42"/>
+            <circle class="relleno-tinta" cx="404" cy="29" r="2.4"/>
+            <text x="392" y="72" text-anchor="middle" font-size="9.5">mapas y capas</text>
+        </g>
+        <g>
+            <rect class="trazo trazo-fino" x="656" y="56" width="84" height="54" rx="12"/>
+            <path class="trazo trazo-fino" d="M 674 110 L 668 124 L 686 110"/>
+            <circle class="relleno-rio" cx="688" cy="83" r="2.2"/>
+            <circle class="relleno-rio" cx="700" cy="83" r="2.2"/>
+            <circle class="relleno-rio" cx="712" cy="83" r="2.2"/>
+            <text x="698" y="136" text-anchor="middle" font-size="9.5">Don Datico</text>
+        </g>
+        <g>
+            <rect class="trazo trazo-fino" x="668" y="216" width="34" height="26" rx="3"/>
+            <rect class="trazo trazo-fino" x="712" y="216" width="34" height="26" rx="3"/>
+            <path class="trazo trazo-fino" d="M 702 229 L 712 229"/>
+            <text x="685" y="232" text-anchor="middle" font-size="8.5">API</text>
+            <text x="729" y="232" text-anchor="middle" font-size="8.5">MCP</text>
+            <text x="707" y="262" text-anchor="middle" font-size="9.5">conexiones abiertas</text>
+        </g>
+        <g>
+            <rect class="trazo trazo-fino" x="556" y="270" width="60" height="38" rx="3"/>
+            <path class="trazo trazo-fino" d="M 566 294 L 576 284 L 584 288 L 596 278"/>
+            <text x="586" y="322" text-anchor="middle" font-size="9.5">tableros y presentador</text>
+        </g>
+    </svg>
+    <p class="pie-nota">Se grafican, se descargan, se mapean. Se comparan en el visor.
+    Se conversan con <strong>Don Datico</strong>. Y se conectan desde fuera:
+    <em>API, servidor MCP, skills de IA</em>.</p>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="El indicador completo">
+    <p class="kicker"><b>IV</b> Consulta · La unidad básica</p>
+    <h2>Cómo se ve un indicador</h2>
+    <p class="sub">La vista del indicador concentra todo lo que la maquila produjo — la ficha
+    completa de lo que se mide, cómo se mide y dónde se mide.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Series y desagregaciones</h4>
+            <ul>
+                <li>Serie histórica con filtros por año y frecuencia.</li>
+                <li>Desagregaciones geográficas y temáticas con verificación de dominios
+                declarados y totales.</li>
+                <li>Gráficos interactivos y tablas descargables.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Geografía</h4>
+            <ul>
+                <li>Mapas cuando el indicador tiene dimensión territorial.</li>
+                <li>Capas geográficas oficiales administradas desde el módulo.</li>
+                <li>Conjuntos geográficos de uso público en el catálogo.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Metadata</h4>
+            <ul>
+                <li>Ficha técnica MSD con secciones SDMX.</li>
+                <li>Trazabilidad de la fuente: conjunto, operación estadística y organismo.</li>
+                <li>Estado de validación y fecha de última actualización.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="Visor, explorador y capacidades en producción">
+    <p class="kicker"><b>IV</b> Consulta · Herramientas verificables</p>
+    <h2>Capacidades verificables hoy</h2>
+    <p class="sub">Estas no son promesas del roadmap: son las herramientas que el portal
+    ya opera en producción, cada una con su ruta propia dentro del sistema.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Visor comparativo de indicadores</h4>
+            <p>Cruce libre de <b>más de 1.000 indicadores</b>: combinaciones ilimitadas de
+            comparación, varios formatos de salida, 100% datos oficiales.</p>
+        </div>
+        <div class="ficha">
+            <h4>Inventario de operaciones estadísticas</h4>
+            <p><b>130 operaciones de 21 organismos</b>, cada una con su ficha metodológica y
+            enlace al ADDA — consultas ilimitadas sobre la producción distrital.</p>
+        </div>
+        <div class="ficha">
+            <h4>Explorador de conjuntos de datos</h4>
+            <p>Navegación de los conjuntos documentados del sistema: variables y matrices
+            descargables — el acceso directo al sustrato de cada indicador.</p>
+        </div>
+        <div class="ficha">
+            <h4>Catálogo integrado</h4>
+            <p>Nomencladores, directorios, inventarios, fichas territoriales y conjuntos
+            geográficos con fichas técnicas y variables — la consulta unificada del sustrato
+            documental del sistema.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="Don Datico en todas sus formas">
+    <p class="kicker"><b>IV</b> Consulta · El loro estadístico</p>
+    <h2>Don Datico — en todas sus formas</h2>
+    <p class="sub">El asistente de inteligencia artificial de la plataforma ya no es solo un
+    chat: es una familia de interfaces que interpretan el dato en lenguaje natural.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>El chat</h4>
+            <p>Consultas en lenguaje natural con búsqueda semántica — indicadores, conjuntos,
+            estructura jerárquica, ICED por organismo, productos académicos, documentos de
+            infraestructura, sistemas de información y operaciones estadísticas. Las respuestas
+            incluyen <b>gráficos y mapas generados a partir de la consulta</b>, con
+            interpretación contextual del resultado. Sin tecnicismos: basta preguntar.</p>
+        </div>
+        <div class="ficha">
+            <h4>Consulta y Tableros</h4>
+            <p>El usuario describe en lenguaje natural el tablero que necesita y Don Datico
+            lo construye con fuentes de datos reales del sistema; los tableros generados se
+            <b>recalculan con los datos vigentes</b> y se integran con Apache Superset.</p>
+        </div>
+        <div class="ficha">
+            <h4>El presentador de voz</h4>
+            <p>Don Datico en 3D habla y presenta la plataforma: responde preguntas institucionales
+            y de datos con guion, voz y diagramas — la forma más reciente y la más completa
+            de consultar el sistema.</p>
+        </div>
+        <div class="ficha">
+            <h4>IA dentro de la operación</h4>
+            <p>La asistencia de Don Datico vive también dentro de los módulos operativos:
+            gestión de noticias y contenidos, administración de metadatos y wizard
+            administrativo de indicadores — apoyando al equipo del SIIED en la administración
+            misma del sistema.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="Conexiones abiertas">
+    <p class="kicker"><b>IV</b> Consulta · El sistema hacia afuera</p>
+    <h2>Todas las maneras de conectarse</h2>
+    <p class="sub">El SIIED no solo se visita: se conecta. Los datos abiertos del sistema son
+    herramientas de consulta para cualquier software — humano o de inteligencia artificial.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>API abierta</h4>
+            <p>Acceso programático libre y gratuito, <b>sin registro ni autenticación</b>:
+            indicadores, conjuntos de datos, estructura temática y capas geográficas en formato
+            estándar — para aplicaciones ciudadanas, investigación y herramientas externas.</p>
+        </div>
+        <div class="ficha">
+            <h4>Servidor MCP</h4>
+            <p>El servidor <b>Model Context Protocol</b> del SIIED expone los datos abiertos como
+            herramientas nativas para asistentes de IA externos: búsqueda de indicadores, fichas
+            y series, estructura dominio–tema–subtema, catálogo de consulta, resultados ICED/FICED,
+            encuestas de satisfacción, operaciones estadísticas y ecosistema de datos.</p>
+        </div>
+        <div class="ficha">
+            <h4>Skills de IA</h4>
+            <p>Documentación de capacidades para que agentes de inteligencia artificial aprendan
+            a usar el sistema: consulta estructurada, interpretación de fichas y uso correcto
+            de las fuentes oficiales.</p>
+        </div>
+    </div>
+    <p class="pie-nota">Un indicador del SIIED puede terminar en una tesis, en una aplicación
+    ciudadana o en la respuesta de cualquier asistente de IA — <em>con la misma trazabilidad
+    oficial</em>.</p>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="El portal público">
+    <p class="kicker"><b>IV</b> Consulta · El producto terminado</p>
+    <h2>Lo que la ciudadanía ve — el portal</h2>
+    <p class="sub">La vitrina donde todo el trabajo interno se convierte en información
+    consultable. Principio rector: un sistema de información no se legitima por lo que promete,
+    sino por lo que ya produjo.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Consulta</h4>
+            <ul>
+                <li>Catálogo de indicadores con fichas técnicas y metadatos MSD/SDMX.</li>
+                <li>Explorador de conjuntos de datos descargables.</li>
+                <li>Visor comparativo, mapas y gráficos interactivos.</li>
+                <li>API abierta sin registro ni autenticación.</li>
+                <li>Dominios 3D — exploración inmersiva del inventario.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Contenido editorial</h4>
+            <ul>
+                <li>Noticias, eventos y línea editorial del ecosistema estadístico.</li>
+                <li>Productos académicos y educativos para niños, niñas y adolescentes.</li>
+                <li>Calendario y agenda pública de difusión estadística.</li>
+                <li>Documentación open source — la plataforma explicada archivo por archivo.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Medición visible</h4>
+            <ul>
+                <li>Ecosistema de datos del taller — el censo organismo por organismo.</li>
+                <li>Tablero de satisfacción — la ciudadanía califica la atención estadística.</li>
+                <li>Módulo ICED — capacidad estadística por organismo.</li>
+                <li>Hall de capacidad estadística — la vitrina de expedientes del Distrito.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="Audiencias: niños y adolescentes">
+    <p class="kicker"><b>IV</b> Consulta · Interfaces por perfil</p>
+    <h2>El dato adaptado a cada audiencia</h2>
+    <p class="sub">Las interfaces no almacenan datos: los interpretan, visualizan y entregan
+    adaptados a cada perfil y nivel de conocimiento.</p>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Niños · 6-11 años</h4>
+            <p>Visualizaciones animadas y explorables — bloques de dato interactivo, gráfico 3D,
+            mapa e infografías; paleta «Aventura de Datos», nivel Explorador, quizzes, puntos
+            e insignias.</p>
+        </div>
+        <div class="ficha">
+            <h4>Narrativa navegable</h4>
+            <p>Secciones secuenciales (bienvenida → conceptos → exploración → gráficos) con
+            logros y certificados — vinculadas a indicadores reales del SIIED.</p>
+        </div>
+        <div class="ficha">
+            <h4>Adolescentes</h4>
+            <p>Mayor profundidad: explorador con conjuntos de datos, mapas georreferenciados y
+            retos de interpretación para trabajos escolares.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="IV · Consulta" data-titulo="Cali en Cifras y ODS">
+    <p class="kicker"><b>IV</b> Consulta · Memoria estadística y agenda global</p>
+    <h2>Cali en Cifras y los ODS</h2>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Del anuario a la plataforma</h4>
+            <p>El anuario que nació en 1986 se migró completo al SIIED — de hojas de presentación
+            a series procesables. Periódico desde 1987, consolidó 14 capítulos: Generalidades,
+            Salud y Educación, Justicia y Seguridad, Servicios públicos, Recreación y turismo,
+            Construcción, Tránsito y transporte, Comercio y sociedades, Hacienda pública,
+            Consumo y precios, Comunas y Corregimientos, Estratificación, Cuentas distritales
+            y SISBEN.</p>
+            <p style="margin-top:6px">Los 121 indicadores compartidos con la batería base se
+            definieron con los <b>delegados de los organismos</b>. Hoy se consultan con
+            visualizaciones y tablas, y se descargan en CSV.</p>
+        </div>
+        <div class="ficha">
+            <h4>Objetivos de Desarrollo Sostenible</h4>
+            <p>Seguimiento anual de los 17 ODS en el marco del reporte que el DANE solicita a las
+            entidades territoriales para el Índice de Capacidad Estadística Territorial (ICET).
+            La batería de Cali: <b>85 indicadores</b> — 66 ODS, 8 OCDE, 9 SisPT, 1 DAFP y 1 del
+            Censo Nacional de Población y Vivienda. Origen: CONPES 3918 de 2018.</p>
+            <p style="margin-top:6px">Las series se mantienen a la última vigencia disponible y se
+            clasifican según el ODS al que contribuyen — insumo directo para diagnóstico y
+            evaluación de políticas públicas.</p>
+        </div>
+    </div>
+    <div class="cifras">
+        <div class="cifra"><p class="num">527</p><p class="etq">indicadores migrados del anuario</p></div>
+        <div class="cifra"><p class="num">121</p><p class="etq">coinciden con la batería base</p></div>
+        <div class="cifra"><p class="num">14</p><p class="etq">capítulos del anuario original</p></div>
+        <div class="cifra"><p class="num">85</p><p class="etq">indicadores en la batería ODS</p></div>
+        <div class="cifra"><p class="num">17</p><p class="etq">objetivos con seguimiento anual</p></div>
+    </div>
+</section>
+
+<!-- ============================================================
+     ACTO 5 · INSTRUMENTOS Y ECOSISTEMA
+     ============================================================ -->
+<section class="diapositiva" data-acto="V · Instrumentos y ecosistema" data-titulo="FICED e ICED">
+    <p class="kicker"><b>V</b> Instrumentos · Capacidad estadística</p>
+    <h2>FICED — el examen de capacidad del organismo</h2>
+    <p class="sub">El Formulario de Indicadores de Capacidad Estadística y Datos evalúa a cada
+    organismo en cinco dimensiones. Del FICED diligenciado nace el <strong>ICED</strong>: el
+    índice oficial de capacidad estadística distrital — instrumentos que ya no miden indicadores,
+    sino la capacidad estadística misma del Distrito.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>ICED — Índice de Capacidad Estadística Distrital</h4>
+            <ul>
+                <li>Evaluación estratégica — entorno institucional y capacidad de decisión
+                de cada organismo.</li>
+                <li>Evaluación táctica y operativa — infraestructura y operación estadística
+                en detalle.</li>
+                <li>Resultados por organismo en el módulo ICED y en el Hall de capacidad
+                estadística — la vitrina pública de expedientes.</li>
+                <li>Identidad propia: nombre y paleta oficial en el módulo y sus resultados.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>El ciclo de medición</h4>
+            <ul>
+                <li>Ventanas de diligenciamiento con apertura, cierre y prórrogas por organismo
+                — control transversal desde el hub de formularios.</li>
+                <li>Sistema de roles de operación: gestor, diligenciador, encuestador.</li>
+                <li>Bitácora auditable de acciones en todo el ciclo.</li>
+                <li>Historico ICED disponible para comparación entre vigencias.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="V · Instrumentos y ecosistema" data-titulo="Gestión de formularios y taller">
+    <p class="kicker"><b>V</b> Instrumentos · La operación de la medición</p>
+    <h2>Gestión de formularios<br>y taller de datos</h2>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Hub de formularios</h4>
+            <ul>
+                <li>Acceso por pestañas: FICED, Taller y Encuestas desde un solo módulo.</li>
+                <li>Login propio del módulo y control transversal de ventanas de diligenciamiento.</li>
+                <li>Estados operativos por formulario y organismo.</li>
+                <li>Bitácora auditable de todas las acciones.</li>
+            </ul>
+        </div>
+        <div class="ficha">
+            <h4>Taller de Gestión de Datos Institucionales</h4>
+            <ul>
+                <li>El censo de conjuntos organismo por organismo — wizard, prediagnóstico y junta.</li>
+                <li>Hoja de vida estadística del organismo con datos verificables por operación
+                estadística.</li>
+                <li>Ecosistema de datos: la visualización del censo completo del Distrito.</li>
+                <li>Encuestas de satisfacción — pulso rápido y formulario completo de la
+                atención estadística.</li>
+            </ul>
+        </div>
+    </div>
+    <p class="pie-nota">Es la última etapa de desarrollo del sistema y está en operación
+    progresiva — se menciona con esa honestidad: <em>los instrumentos ya miden, y cada vigencia
+    miden mejor</em>.</p>
+</section>
+
+<section class="diapositiva" data-acto="V · Instrumentos y ecosistema" data-titulo="Satisfacción ciudadana">
+    <p class="kicker"><b>V</b> Instrumentos · La ciudadanía evalúa</p>
+    <h2>La ciudadanía — el destino<br>y el punto de partida</h2>
+    <p class="sub">El ecosistema cierra el círculo: la ciudadanía observa, consume y evalúa —
+    y su evaluación vuelve a entrar al sistema.</p>
+    <div class="detalle cols-2">
+        <div class="ficha">
+            <h4>Ventanilla PQRS</h4>
+            <p>Peticiones, quejas, reclamos y sugerencias: atención al ciudadano con encuestas
+            que viajan al módulo de satisfacción — la atención estadística de cada organismo
+            queda medida y visible en el tablero público.</p>
+        </div>
+        <div class="ficha">
+            <h4>Medición de la experiencia</h4>
+            <p>Encuestas de satisfacción con pulso rápido y formulario completo; la percepción
+            de la ciudadanía se convierte en insumo de la evaluación del sistema — el ciclo
+            PHVA aplicado a la plataforma misma.</p>
+        </div>
+    </div>
+</section>
+
+<section class="diapositiva" data-acto="V · Instrumentos y ecosistema" data-titulo="Gamificación y ecosistema 3D">
+    <p class="kicker"><b>V</b> Instrumentos · Nuevos públicos</p>
+    <h2>Medir la capacidad misma.<br>Jugar con el dato.</h2>
+    <div class="detalle cols-3">
+        <div class="ficha">
+            <h4>Datico Arena</h4>
+            <p>El juego de preguntas del ecosistema: misiones y bots sobre el inventario real
+            del sistema — la estadística distrital como terreno de juego, con campaña de
+            difusión y agente de voz.</p>
+        </div>
+        <div class="ficha">
+            <h4>Libro 3D interactivo</h4>
+            <p>El contenido educativo como objeto navegable en tres dimensiones — los conceptos
+            estadísticos se recorren con las manos, integrado al ecosistema de juegos.</p>
+        </div>
+        <div class="ficha">
+            <h4>Cali Vivo — el simulador</h4>
+            <p>Un Valle del Cauca simplificado donde cada decisión económica se espeja con datos
+            reales: el jugador construye, la simulación compara con el desempleo y la canasta
+            exportadora reales del Valle.</p>
+        </div>
+    </div>
+    <p class="pie-nota">Todo el ecosistema interactivo comparte un acabado cinematográfico
+    unificado — <strong>el ecosistema de datos en 3D de todo el Distrito</strong> es la
+    coronación: cada organismo, cada conjunto y cada operación como territorio que se recorre.</p>
+</section>
+
+<section class="diapositiva" data-acto="V · Instrumentos y ecosistema" data-titulo="El grafo completo">
+    <p class="kicker"><b>V</b> Instrumentos · Nivel estratégico</p>
+    <h2>Del organismo al liderazgo estratégico</h2>
+    <p class="sub">Cuando todas las líneas producen, el ecosistema funciona como un grafo:
+    cada nodo informa al siguiente y el resultado llega al nivel estratégico.</p>
+    <div class="flujo">
+        <div class="paso">
+            <p class="paso-nombre">Organismos</p>
+            <p class="paso-desc">Delegados y recolectores cargan datos, metadatos y evidencias.</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-nombre">Equipo técnico SIIED</p>
+            <p class="paso-desc">Valida, consolida y calcula: series, conjuntos, ICED.</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-nombre">Comité de Gestión</p>
+            <p class="paso-desc">Todos los organismos deliberan en plenaria sobre el ecosistema.</p>
+        </div>
+        <span class="flecha-f">→</span>
+        <div class="paso">
+            <p class="paso-nombre">Liderazgo estratégico</p>
+            <p class="paso-desc">Información estratégica para la toma de decisiones.</p>
+        </div>
+    </div>
+    <p class="pie-nota">Inventarios, roles, líneas y módulos no son piezas sueltas: cada respuesta
+    de un organismo alimenta un indicador, cada indicador un tablero, cada tablero una decisión.
+    La plenaria del Comité proyecta el <strong>tablero de producción mensual</strong>: quién
+    entregó, qué falta y dónde está el cuello de botella — y la información llega al nivel de decisión
+    <em>con trazabilidad completa, del dato crudo a la cifra publicada</em>.</p>
+</section>
+
+<!-- ============================================================
+     CIERRE
+     ============================================================ -->
+<section class="diapositiva" data-acto="Cierre" data-titulo="Código abierto">
+    <p class="kicker"><b>Cierre</b> El sistema como bien público</p>
+    <h2>El SIIED es código abierto</h2>
+    <p class="sub">Toda la plataforma — su núcleo estadístico, el asistente de IA Don Datico
+    y los módulos de recolección, validación, editorial, satisfacción y taller de gestión de
+    datos institucionales — <strong>se documenta y comparte para que otras ciudades e
+    instituciones construyan su propio sistema estadístico sobre esta base</strong>.</p>
+    <div class="cifras">
+        <div class="cifra"><p class="num">1.031</p><p class="etq">indicadores activos</p></div>
+        <div class="cifra"><p class="num">108.897</p><p class="etq">datos cargados</p></div>
+        <div class="cifra"><p class="num">130</p><p class="etq">operaciones estadísticas</p></div>
+        <div class="cifra"><p class="num">32</p><p class="etq">organismos en el ecosistema</p></div>
+    </div>
+    <p class="pie-nota" style="margin-top:20px">Subdirección de Desarrollo Integral —
+    Departamento Administrativo de Planeación ·
+    <strong>sistemaestadistico@cali.gov.co</strong><br>
+    Parte del Sistema Estadístico Nacional conforme a la <strong>Ley 2335 de 2023</strong>
+    y al Decreto 411.0.20.0516 de 2016.</p>
 </section>
 
 
-<!-- ═══ F1 · QUÉ ES ═══ -->
-<section class="slide" data-titulo="Qué es el SIIED">
-  <div class="kicker">Fundamento · Definición</div>
-  <h2>¿Qué es el <span class="n">SIIED</span>?</h2>
-  <p class="sub">El Sistema Integrado de Información Estadística Distrital de la Alcaldía de Santiago de Cali.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-layer-group"></i> Definición</h4>
-        <p class="lead">Integra <strong>personas, procesos y tecnología</strong> para facilitar el acceso, gestión y análisis de información estadística confiable, oficial y actualizada del Distrito.</p>
-        <p style="margin-top:8px;">Es un sistema ensamblado para apoyar el acceso a datos y a un conjunto de herramientas de planificación y calidad estadística.</p></div>
-      <div class="card"><h4><i class="fas fa-toolbox"></i> Herramientas que ensambla</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i><strong>Catálogo de datos</strong> y explorador de conjuntos.</li>
-          <li><i class="fas fa-check"></i><strong>Metadatos</strong> bajo estándares internacionales y del DANE (MSD, SDMX, DDI, Dublin Core).</li>
-          <li><i class="fas fa-check"></i><strong>Inventario estadístico</strong> distrital.</li>
-          <li><i class="fas fa-check"></i><strong>Normas y estándares técnicos</strong> del Sistema Estadístico Nacional (SEN).</li>
-        </ul></div>
+<!-- ============================================================
+     CRÉDITOS
+     ============================================================ -->
+<section class="diapositiva" data-acto="Créditos" data-titulo="Créditos">
+    <img style="width:min(20vw,180px);height:auto;flex-shrink:0" src="{% static 'indicadores/images/planeación.png' %}" alt="Escudo de Planeación Distrital — Alcaldía de Santiago de Cali">
+    <div class="creditos-lista">
+        <div class="cred-fila"><span class="cred-rol">Dirección · Departamento Administrativo de Planeación</span><span class="cred-nom">Vanessa Fernanda López Rojas</span></div>
+        <div class="cred-fila"><span class="cred-rol">Subdirección de Desarrollo Integral</span><span class="cred-nom">Alejandra María Mejía Rua</span></div>
+        <div class="cred-fila"><span class="cred-rol">Dirección del equipo técnico y diseño del sistema</span><span class="cred-nom">Carlos Andrés Torres Ricaurte</span></div>
+        <div class="cred-fila"><span class="cred-rol">Diseño y evaluación de experiencia de usuario · gestión de recursos</span><span class="cred-nom">María Eugenia Peláez Caporali</span></div>
+        <div class="cred-fila"><span class="cred-rol">FICED · modelo de datos · testing</span><span class="cred-nom">Jenifer Gallego Gonzales</span></div>
+        <div class="cred-fila"><span class="cred-rol">Línea editorial · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Lady Maritza Otálora Sevilla</span></div>
+        <div class="cred-fila"><span class="cred-rol">Módulo de satisfacción · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Diana Marcela Bahos</span></div>
+        <div class="cred-fila"><span class="cred-rol">Operación · gestión administrativa · testing</span><span class="cred-nom">Sebastián Castro Santana</span></div>
+        <div class="cred-fila"><span class="cred-rol">Diseño, desarrollo y programación</span><span class="cred-nom">Andrés Felipe Miranda Gómez</span></div>
+        <div class="cred-fila cred-apoyo"><span class="cred-rol">Agradecimientos especiales · Taller de gestión de datos institucionales — apoyo del DADII</span><span class="cred-nom">Francisco Millan</span></div>
     </div>
-    <div class="col">
-      <div class="glass" style="font-size:15px; line-height:1.7;"><strong>El SIIED es más que una plataforma tecnológica:</strong> es la expresión de una función pública de coordinación estadística inserta en la estructura de Planeación Distrital.</div>
-      <div class="card"><h4><i class="fas fa-crosshairs"></i> Qué garantiza</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i>Calidad, oportunidad, confiabilidad, accesibilidad e interoperabilidad de la información estadística.</li>
-          <li><i class="fas fa-check"></i>Insumos para planeación, toma de decisiones y seguimiento de políticas públicas, planes, programas y proyectos.</li>
-          <li><i class="fas fa-check"></i>Contribución a la planificación y el desarrollo territorial del Distrito.</li>
-        </ul></div>
-    </div>
-  </div>
+    <p class="pie-nota">Una producción del Departamento Administrativo de Planeación · Alcaldía de
+    Santiago de Cali — con el Departamento Administrativo de Desarrollo e Innovación Institucional
+    (DADII) · <strong>sistemaestadistico@cali.gov.co</strong></p>
 </section>
 
-<!-- ═══ F2 · OBJETIVOS ═══ -->
-<section class="slide" data-titulo="Objetivos">
-  <div class="kicker">Fundamento · Objetivos</div>
-  <h2>Objetivo <span class="n">general y específicos</span></h2>
-  <p class="sub">Optimizar la gestión, integración, administración y difusión de datos e información estadística oficial del Distrito, garantizando su calidad, oportunidad y accesibilidad a través de procesos estandarizados y tecnología interoperable.</p>
-  <div class="slide-body">
-    <div class="col">
-      <ul class="dlist" style="background:rgba(255,255,255,.97); border-radius:14px; padding:18px 20px;">
-        <li><i class="fas fa-check"></i><strong>Lineamientos y estándares técnicos</strong> para la producción y gobernanza de la información estadística oficial, con cumplimiento normativo nacional e internacional.</li>
-        <li><i class="fas fa-check"></i><strong>Integrar, armonizar y articular</strong> fuentes, registros administrativos y sistemas estadísticos, asegurando interoperabilidad, trazabilidad y actualización continua.</li>
-        <li><i class="fas fa-check"></i><strong>Acceso abierto, confiable y eficiente</strong> mediante plataformas digitales interoperables para entidades públicas, ciudadanía, academia y sector privado.</li>
-        <li><i class="fas fa-check"></i><strong>Insumos estadísticos confiables</strong> para políticas públicas y requerimientos de información de entidades del orden nacional.</li>
-      </ul>
-    </div>
-    <div class="col">
-      <ul class="dlist" style="background:rgba(255,255,255,.97); border-radius:14px; padding:18px 20px;">
-        <li><i class="fas fa-check"></i><strong>Fortalecer la cultura estadística</strong> con capacitación y asesoría técnica al personal administrativo y usuarios.</li>
-        <li><i class="fas fa-check"></i><strong>Actualización, validación y documentación</strong> estandarizada de metadatos para interoperabilidad y comprensión de conjuntos y flujos de datos.</li>
-        <li><i class="fas fa-check"></i><strong>Participación y colaboración interinstitucional</strong> entre productores y usuarios, con coordinación efectiva en el ecosistema y con entidades nacionales.</li>
-        <li><i class="fas fa-check"></i><strong>Armonización</strong> con otras infraestructuras de datos territoriales y sistemas sectoriales para productos estadísticos integrados.</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ F3 · CONTEXTO HISTÓRICO ═══ -->
-<section class="slide" data-titulo="Contexto histórico">
-  <div class="kicker">Fundamento · Trayectoria</div>
-  <h2>Cuatro décadas de <span class="n">cultura estadística</span></h2>
-  <p class="sub">El SIIED no nació de la nada: consolida un modelo de gestión de información que el DAP construyó desde 1986.</p>
-  <div class="slide-body">
-    <div class="col" style="flex:1.15;">
-      <div class="tl">
-        <div class="hit"><div class="yr">1986</div><div class="bar"><div class="dot"></div><div class="ln"></div></div><div class="txt"><strong>Cali en Cifras</strong> Nace con el plegable "Cali en Cifras 1985" por los 450 años de la ciudad; desde 1987 se convierte en anuario periódico.</div></div>
-        <div class="hit"><div class="yr">2012</div><div class="bar"><div class="dot"></div><div class="ln"></div></div><div class="txt"><strong>Automatización</strong> El DAP impulsa el Sistema de Indicadores Sociales (SIS) y articula tres ciclos de planificación: PET 2016-2019, PET 2020-2024 y PED 2025-2029.</div></div>
-        <div class="hit"><div class="yr">2016</div><div class="bar"><div class="dot"></div><div class="ln"></div></div><div class="txt"><strong>AMDA + formalización</strong> Archivo Municipal de Datos como referente en metadatos y conjuntos de datos; la coordinación se formaliza con el Decreto 0516 y se operacionaliza con el Modelo de Operación por Procesos (MOP), subproceso MEDE01.07.01.</div></div>
-        <div class="hit"><div class="yr">2025</div><div class="bar"><div class="dot"></div><div class="ln"></div></div><div class="txt"><strong>El SIIED entra en operación</strong> Plataforma oficial, unificada y confiable que integra todos los avances previos — Cali referente en gestión de información estadística.</div></div>
-      </div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-landmark"></i> El hilo conductor</h4>
-        <p>Todos estos productos, procesos y herramientas fueron desarrollados, gestionados y modernizados por el <strong>Departamento Administrativo de Planeación</strong>, que lidera técnica y estratégicamente la gobernanza estadística distrital.</p>
-        <p style="margin-top:8px;">El SIIED sintetiza <strong>décadas de innovación, coordinación y compromiso institucional</strong> al servicio de la transparencia, la planeación y el desarrollo sostenible.</p></div>
-      <div class="glass"><strong>PET → PED:</strong> la planificación estadística territorial evolucionó de Plan Estadístico Territorial (2016-2024) a Plan Estadístico Distrital (2025-2029), consolidando la capacidad estadística de la Alcaldía.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ F4 · MARCO INSTITUCIONAL ═══ -->
-<section class="slide" data-titulo="Marco institucional">
-  <div class="kicker">Fundamento · Marco normativo</div>
-  <h2>El respaldo <span class="n">legal e institucional</span></h2>
-  <p class="sub">El Sistema Estadístico Distrital responde a competencias misionales del DAP dentro del marco nacional de estadísticas oficiales.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-scale-balanced"></i> Base orgánica</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-gavel"></i><strong>Decreto 411.0.20.0516 de 2016</strong> — estructura de la Administración Central; su art. 79 asigna a la Subdirección de Desarrollo Integral el Modelo de Producción de Información, la regulación del intercambio estadístico y la administración del AMDA.</li>
-          <li><i class="fas fa-gavel"></i><strong>Decreto 4112.010.20.0565 de 2019</strong> — crea el Comité Técnico de Gestión de Información Estadística: gobernanza con todos los organismos de la entidad.</li>
-        </ul></div>
-      <div class="card"><h4><i class="fas fa-city"></i> Gobernanza local</h4>
-        <p>Consejo Superior de Desarrollo Administrativo y mesas sectoriales completan el andamiaje de coordinación.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-flag"></i> Marco nacional</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-gavel"></i><strong>Ley 2335 de 2023</strong> — marco general para planificación, producción, difusión y administración de estadísticas oficiales; crea el SEN, del cual el Distrital es actor gubernamental territorial.</li>
-          <li><i class="fas fa-gavel"></i><strong>Decreto 1499 de 2017</strong> — incorpora gestión y desempeño institucional al MIPG; la Política de Gestión de la Información Estadística hace parte de la dimensión Información y Comunicación.</li>
-          <li><i class="fas fa-gavel"></i><strong>PGIE — Política de Gobierno de la Información Estadística</strong> (Decreto 454 de 2020) — política para que las entidades generen información estadística y registros de calidad para planeación basada en evidencia, diálogo social y transparencia.</li>
-        </ul></div>
-      <div class="glass"><strong>Decreto 0565 de 2019:</strong> el Comité Técnico es la instancia donde todos los organismos generan espacios de colaboración para producir, mejorar y difundir estadísticas.</div>
-    </div>
-  </div>
-</section>
-
-
-<!-- ═══ F5 · COMPONENTES ═══ -->
-<section class="slide" data-titulo="Componentes del SIIED">
-  <div class="kicker">Fundamento · Arquitectura del sistema</div>
-  <h2>Tres <span class="n">componentes</span> del SIIED</h2>
-  <p class="sub">El sistema se organiza funcionalmente en tres componentes que se articulan para garantizar la calidad del dato.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-brain"></i> Componente conceptual</h4>
-        <p>Define la orientación, estructura y relaciones del Sistema. Gira alrededor de tres ejes:</p>
-        <ul class="dlist" style="margin-top:8px;">
-          <li><i class="fas fa-bullhorn"></i><strong>Difusión</strong> de estadísticas oficiales para fomentar su uso público.</li>
-          <li><i class="fas fa-seedling"></i><strong>Fomento</strong> de orientaciones y buenas prácticas en producción y difusión.</li>
-          <li><i class="fas fa-comments"></i><strong>Diálogo</strong> con actores públicos y privados sobre oferta y demanda de información de calidad.</li>
-        </ul></div>
-      <div class="mini-card"><div class="t">Dominios estratégicos</div>
-        <p>Integran la multidimensionalidad del Distrito, alineados con estándares internacionales (INEGI, Eurostat, DANE) y definidos participativamente con el Comité Técnico.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-gears"></i> Gestión de la Información Estadística</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-calendar-check"></i><strong>Planificación estadística</strong> — define, organiza y prioriza las estadísticas necesarias; asegura pertinencia, oportunidad y accesibilidad.</li>
-          <li><i class="fas fa-ruler-combined"></i><strong>Regulación estadística</strong> — normas, lineamientos y buenas prácticas en concordancia con el DANE (Departamento Administrativo Nacional de Estadística) y el SEN, basadas en el modelo GSBPM (Generic Statistical Business Process Model) de la CEPE-ONU.</li>
-          <li><i class="fas fa-award"></i><strong>Calidad estadística</strong> — mecanismos bajo la NTC PE 1000:2020 (verificación metodológica, validación de fuentes, coherencia de datos) + estándar SDMX para intercambio interoperable.</li>
-        </ul></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ F6 · COMPONENTE TECNOLÓGICO ═══ -->
-<section class="slide" data-titulo="Componente tecnológico">
-  <div class="kicker">Fundamento · Tecnología</div>
-  <h2>Componente tecnológico <span class="n">— la infraestructura</span></h2>
-  <p class="sub">Soporta captura, procesamiento, almacenamiento, análisis, difusión y aprovechamiento — garantizando confianza, oportunidad, integridad, trazabilidad y disponibilidad.</p>
-  <div class="lanes">
-    <div class="lane b-d"><div class="tag">Ingesta</div><div><div class="tt">Lineamientos tecnológicos para procesamiento y cargue</div><div class="dd">Mecanismos de recepción desde las dependencias, revisión y control de calidad, estandarización de formatos SEN y recolección periódica de capacidad estadística por organismo.</div></div></div>
-    <div class="lane b-d"><div class="tag">Arquitectura</div><div><div class="tt">Estandarización tecnológica de datos</div><div class="dd">Módulos temáticos y geográficos, estándares nacionales e internacionales de metadatos, intercambio con otros sistemas y escalabilidad sin perder rendimiento.</div></div></div>
-    <div class="lane b-d"><div class="tag">Operación</div><div><div class="tt">Administración, operación y seguridad</div><div class="dd">Monitoreo permanente, perfiles y permisos por rol, respaldos, protección de datos y notificaciones del estado de los procesos.</div></div></div>
-    <div class="lane b-d"><div class="tag">Servicios</div><div><div class="tt">Interoperabilidad, acceso y explotación</div><div class="dd">Consulta pública con visualizaciones y mapas, productos de difusión, diagnóstico de flujos de datos, medición de capacidad, retroalimentación ciudadana y tableros de seguimiento.</div></div></div>
-    <div class="lane b-e"><div class="tag">IA</div><div><div class="tt">Inteligencia artificial y analítica avanzada</div><div class="dd">Asistente conversacional (Don Datico), búsqueda semántica inteligente, detección automática de conjuntos, verificación de inconsistencias, respuestas en audio y análisis de redes del ecosistema.</div></div></div>
-  </div>
-</section>
-
-<!-- ═══ S2 · LA PLATAFORMA ═══ -->
-<section class="slide" data-titulo="La plataforma">
-  <div class="kicker">El sistema</div>
-  <h2>Una sola plataforma para toda la estadística distrital</h2>
-  <p class="sub">El SIIED integra personas, procesos y tecnología. Lo que antes era una cadena de correos, Excels y fichas sueltas hoy es un ciclo continuo: el dato nace en los organismos, viaja por la plataforma y sale validado hacia la ciudadanía.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-bullseye"></i> Objetivo</h4>
-        <p class="lead">Optimizar la gestión, integración, administración y difusión de los datos e información estadística oficial del Distrito — con calidad, oportunidad y accesibilidad.</p>
-        <p style="margin-top:8px;">Aporta insumos a la planeación, la toma de decisiones y el seguimiento de las políticas públicas.</p></div>
-      <div class="card"><h4><i class="fas fa-landmark"></i> Operador</h4>
-        <p>Liderado técnica y estratégicamente por la <strong>Subdirección de Desarrollo Integral del DAP</strong>, dentro del Sistema Estadístico Nacional conforme a la <strong>Ley 2335 de 2023</strong> y el <strong>Decreto 411.0.20.0516 de 2016</strong>.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-route"></i> El ciclo del dato</h4>
-        <ul>
-          <li><i class="fas fa-warehouse"></i><strong>Origen:</strong> inventario y censo de conjuntos de datos de cada organismo.</li>
-          <li><i class="fas fa-truck-loading"></i><strong>Producción:</strong> roles que cargan series, metadatos y conjuntos documentados.</li>
-          <li><i class="fas fa-check-double"></i><strong>Control:</strong> validación, calidad y evaluación de capacidad estadística.</li>
-          <li><i class="fas fa-bullhorn"></i><strong>Difusión:</strong> fichas, gráficos, API abierta y productos editoriales.</li>
-          <li><i class="fas fa-city"></i><strong>Cierre:</strong> el dato llega al ciudadano y su percepción retroalimenta el sistema.</li>
-        </ul></div>
-      <div class="glass"><strong>Desde 1986</strong> con <em>Cali en Cifras</em> → <strong>2012</strong> el SIS automatizó la integración → <strong>2025</strong> el SIIED lo consolida todo en una plataforma unificada.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S3 · EL PRODUCTO VISIBLE ═══ -->
-<section class="slide" data-titulo="El portal público">
-  <div class="kicker">El producto</div>
-  <h2>Lo que la ciudadanía ve <span class="n">— el portal</span></h2>
-  <p class="sub">Antes de explicar la fábrica, miremos el producto terminado: el portal público es la vitrina donde todo el trabajo interno se convierte en información consultable.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-chart-line"></i> Consulta</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Catálogo de indicadores con fichas técnicas y metadatos MSD/SDMX.</li>
-          <li><i class="fas fa-check"></i>Explorador de conjuntos de datos descargables.</li>
-          <li><i class="fas fa-check"></i>Visor comparativo, mapas y gráficos interactivos.</li>
-          <li><i class="fas fa-check"></i>API abierta de acceso programático — sin registro ni autenticación.</li>
-        </ul></div>
-      <div class="card"><h4><i class="fas fa-robot"></i> Don Datico</h4>
-        <p>Asistente virtual con IA: consultas en lenguaje natural sobre los indicadores y conjuntos del Distrito.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-newspaper"></i> Contenido editorial</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Noticias, eventos y línea editorial del ecosistema estadístico.</li>
-          <li><i class="fas fa-check"></i>Productos académicos y educativos para niños, niñas y adolescentes.</li>
-          <li><i class="fas fa-check"></i>Calendario y agenda pública de difusión estadística.</li>
-        </ul></div>
-      <div class="glass"><strong>Principio rector:</strong> un sistema de información no se legitima por lo que promete, sino por lo que ya produjo. Todo lo del portal sale de un proceso trazable que empieza en el inventario.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S4 · ORIGEN ═══ -->
-<section class="slide" data-titulo="El origen: censo">
-  <div class="kicker">Origen del dato</div>
-  <h2>Todo empieza por el <span class="n">censo de conjuntos de datos</span></h2>
-  <p class="sub">Antes de publicar un solo indicador hay que saber qué existe. El <strong>Taller de Gestión de Datos Institucionales</strong> es el módulo donde cada organismo hace el inventario de sus fuentes de información.</p>
-  <div class="slide-body">
-    <div class="flow" style="flex:1; align-items:stretch;">
-      <div class="nodo"><i class="fas fa-clipboard-list"></i><div class="t">Wizard del censo</div><div class="d">Cada organismo registra sus conjuntos de datos: fuentes primarias y secundarias, dueño, periodicidad y soporte.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-stethoscope"></i><div class="t">Prediagnóstico</div><div class="d">Cada fuente se evalúa en tres fases (F1-F2-F3): madurez, documentación y retos identificados.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-users"></i><div class="t">Junta de taller</div><div class="d">El equipo técnico SIIED revisa el censo organismo por organismo y aprueba el inventario.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-boxes"></i><div class="t">Inventario oficial</div><div class="d">Las fuentes aprobadas alimentan los estantes: indicadores, operaciones estadísticas y catálogo.</div></div>
-    </div>
-  </div>
-  <div class="glass" style="margin-top:16px;"><strong>Sin censo no hay producción:</strong> el inventario define qué conjuntos de datos pueden dar origen a indicadores, qué operaciones estadísticas existen y quién responde por cada fuente.</div>
-</section>
-
-<!-- ═══ S5 · INVENTARIOS ═══ -->
-<section class="slide" data-titulo="Los inventarios">
-  <div class="kicker">Los estantes de la fábrica</div>
-  <h2>Los <span class="n">inventarios</span> del SIIED</h2>
-  <p class="sub">Lo que el censo levanta se ordena en cuatro inventarios vivos — cada uno con su módulo de gestión y su responsable.</p>
-  <div class="duo">
-    <div class="card"><h4><i class="fas fa-chart-line"></i> Inventario de indicadores</h4>
-      <p class="lead">{{ stats.indicadores }} indicadores activos</p>
-      <p style="margin-top:6px;">ODS (Objetivos de Desarrollo Sostenible) · Cali en Cifras · dominios del Comité de Gestión. Cada indicador con ficha técnica MSD, serie histórica y desagregaciones.</p></div>
-    <div class="card"><h4><i class="fas fa-cogs"></i> Operaciones estadísticas</h4>
-      <p class="lead">Inventario distrital de operaciones estadísticas</p>
-      <p style="margin-top:6px;">Cada operación con enlace al ADDA (Archivo Distrital de Datos) y a sus documentos metodológicos — el mapa de quién produce qué en el Distrito.</p></div>
-    <div class="card"><h4><i class="fas fa-list-alt"></i> Catálogo de consulta</h4>
-      <p class="lead">Listados del anuario Cali en Cifras</p>
-      <p style="margin-top:6px;">Gestionado por el módulo editorial: el archivo histórico que sostiene la memoria estadística de la ciudad.</p></div>
-    <div class="card"><h4><i class="fas fa-id-card"></i> Hoja de vida del organismo</h4>
-      <p class="lead">Expediente de capacidad estadística (ICED)</p>
-      <p style="margin-top:6px;">La capacidad estadística de cada organismo documentada: personas, procesos, infraestructura y metodología.</p></div>
-  </div>
-</section>
-
-<!-- ═══ S6 · ROLES ═══ -->
-<section class="slide" data-titulo="Los roles">
-  <div class="kicker">Quiénes mueven el sistema</div>
-  <h2>Tres roles, <span class="n">alimentados desde la base</span></h2>
-  <p class="sub">El SIIED no produce datos por sí solo: los observatorios y el Comité de Gestión alimentan tres roles que operan dentro de la plataforma, cada uno con su alcance.</p>
-  <div class="slide-body" style="flex-direction:column;">
-    <div class="roles">
-      <div class="rol"><div class="icono"><i class="fas fa-dolly"></i></div><h4>Recolector</h4>
-        <p>Personal de cada organismo que carga series, conjuntos y metadatos. Trabaja con plantillas oficiales, cargas masivas y evidencias trazables de cada envío.</p></div>
-      <div class="rol v2"><div class="icono"><i class="fas fa-user-tie"></i></div><h4>Delegado</h4>
-        <p>Responsable designado por el organismo: completa fichas técnicas, responde el FICED (formulario de capacidad estadística) por equipos técnicos y gestiona la información institucional de su dependencia.</p></div>
-      <div class="rol v3"><div class="icono"><i class="fas fa-shield-halved"></i></div><h4>Validador</h4>
-        <p>Equipo técnico del SIIED: revisa, aprueba o devuelve con observaciones todo lo que sube el delegado — series, conjuntos, metadatos y expedientes FICED.</p></div>
-    </div>
-    <div class="glass"><strong>Quién les da el trabajo:</strong> los <strong>observatorios</strong> de cada organismo observan a la ciudadanía y generan la materia prima; el <strong>Comité de Gestión</strong> del Sistema Estadístico Distrital define lineamientos, dominios y prioridades que ordenan la producción.</div>
-  </div>
-</section>
-
-<!-- ═══ S7 · MAPA DE LÍNEAS ═══ -->
-<section class="slide" data-titulo="Líneas de producción">
-  <div class="kicker">El recorrido del dato</div>
-  <h2>Cinco líneas de <span class="n">producción</span></h2>
-  <p class="sub">En la presentación 3D estas líneas son las bandas transportadoras por las que viaja la información. Cada una tiene sus módulos, sus roles y su destino.</p>
-  <div class="lanes">
-    <div class="lane b-d"><div class="tag">Datos</div><div><div class="tt">Generación de datos — Recolección y Delegado</div><div class="dd">Series estadísticas, conjuntos documentados y metadatos institucionales suben del organismo a la plataforma.</div></div></div>
-    <div class="lane b-c"><div class="tag">Capacidad</div><div><div class="tt">Capacidad estadística — FICED / ICED</div><div class="dd">El formulario de capacidad estadística evalúa a cada organismo en cinco módulos y produce el índice ICED.</div></div></div>
-    <div class="lane b-e"><div class="tag">Editorial</div><div><div class="tt">Editorial — noticias y productos</div><div class="dd">La línea editorial convierte el dato en contenido: noticias, eventos y listados del anuario.</div></div></div>
-    <div class="lane b-e"><div class="tag">Aprendizaje</div><div><div class="tt">Aprendizaje — productos educativos</div><div class="dd">Contenido académico con gráficos interactivos construidos sobre los propios indicadores.</div></div></div>
-    <div class="lane b-e"><div class="tag">Agenda</div><div><div class="tt">Agenda — difusión programada</div><div class="dd">Calendario de difusión estadística y agenda pública: la programación oficial de lo que sale y cuándo.</div></div></div>
-  </div>
-</section>
-
-<!-- ═══ S8 · LÍNEA D ═══ -->
-<section class="slide" data-titulo="Línea de datos · Recolección">
-  <div class="kicker band-d">Línea D · Generación de datos</div>
-  <h2>Recolección y Delegado <span class="n">— la materia prima sube</span></h2>
-  <p class="sub">El recolector trabaja sobre su organismo; el delegado responde por la información institucional. Ambos descargan el resultado de su trabajo en los módulos administrativos de la plataforma.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-cloud-arrow-up"></i> Qué cargan</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Series de indicadores por archivo maestro o formulario.</li>
-          <li><i class="fas fa-check"></i>Conjuntos de datos con documentación DDI completa.</li>
-          <li><i class="fas fa-check"></i>Metadatos de ficha técnica bajo el estándar MSD del DANE.</li>
-          <li><i class="fas fa-check"></i>Evidencias con código único de carga para trazabilidad.</li>
-        </ul></div>
-      <div class="card"><h4><i class="fas fa-users-gear"></i> FICED por equipos</h4>
-        <p>El delegado reparte el formulario entre los equipos técnicos del organismo; cada equipo responde sus preguntas asignadas.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-box-archive"></i> Ingesta de conjuntos</h4>
-        <p>Conjuntos de datos documentados con <strong>DDI completo</strong>: identificación, universo, cobertura, método y condiciones de uso — el estándar internacional de archivos de datos.</p></div>
-      <div class="glass"><strong>Regla de oro del ciclo:</strong> nada de lo que sube el organismo se publica directo. Todo pasa primero por el punto de control — la validación.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S9 · LÍNEA C — FICED/ICED ═══ -->
-<section class="slide" data-titulo="Línea de capacidad · FICED">
-  <div class="kicker band-c">Línea C · Capacidad estadística</div>
-  <h2>FICED <span class="n">— el examen de capacidad del organismo</span></h2>
-  <p class="sub">El Formulario de Indicadores de Capacidad Estadística y Datos evalúa a cada organismo en cinco dimensiones. Del FICED diligenciado nace el ICED: el índice oficial de capacidad estadística distrital.</p>
-  <div class="slide-body">
-    <div class="flow" style="flex:1;">
-      <div class="nodo"><i class="fas fa-id-badge"></i><div class="t">A · Identificación</div><div class="d">Organismo, personas de contacto y datos institucionales.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-sitemap"></i><div class="t">B · Entorno institucional</div><div class="d">Planificación, coordinación y mecanismos de continuidad.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-server"></i><div class="t">C · Infraestructura</div><div class="d">Herramientas, recurso humano (hojas de vida) y financiación.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-flask"></i><div class="t">D · Metodología</div><div class="d">Operaciones, indicadores, analítica y observatorios.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-universal-access"></i><div class="t">E · Accesibilidad y uso</div><div class="d">Difusión, satisfacción del usuario y apertura del dato.</div></div>
-    </div>
-  </div>
-  <div class="slide-body" style="margin-top:14px; flex:0;">
-    <div class="card" style="flex:1;"><h4><i class="fas fa-people-arrows"></i> Por equipos técnicos</h4>
-      <p>Cada pregunta se asigna a un equipo del organismo (ETUAG-PSP, ETOBS, ETPP, ETSGC, ETGIE). Las respuestas compartidas se <strong>concilian</strong> en un formulario consolidado.</p></div>
-    <div class="card" style="flex:1;"><h4><i class="fas fa-scale-balanced"></i> Del formulario al índice</h4>
-      <p>El validador revisa el consolidado, calcula el puntaje por dimensión y obtiene el <strong>ICED (0-100)</strong> con nivel de madurez del organismo.</p></div>
-    <div class="card" style="flex:1;"><h4><i class="fas fa-briefcase"></i> Complejo de capacidad</h4>
-      <p>El expediente ICED viaja junto a la vitrina de hojas de vida del recurso humano estadístico — capacidad medida con evidencia, no con declaraciones.</p></div>
-  </div>
-</section>
-
-<!-- ═══ S10 · LÍNEA E ═══ -->
-<section class="slide" data-titulo="Línea de difusión · Contenido">
-  <div class="kicker band-e">Línea E · Lo que sale</div>
-  <h2>El dato se convierte en <span class="n">contenido</span></h2>
-  <p class="sub">Tres sublíneas convierten la estadística validada en productos para cada público.</p>
-  <div class="roles">
-    <div class="rol v3"><div class="icono"><i class="fas fa-newspaper"></i></div><h4>Editorial</h4>
-      <p>Gestión de noticias, redacción, portada y calendario de eventos. Administra también los listados del anuario Cali en Cifras que el catálogo de consulta publica.</p></div>
-    <div class="rol v3"><div class="icono"><i class="fas fa-graduation-cap"></i></div><h4>Aprendizaje</h4>
-      <p>Productos académicos y educativos para cada público — niños, jóvenes, academia — con gráficos interactivos construidos sobre los propios indicadores de la plataforma.</p></div>
-    <div class="rol v3"><div class="icono"><i class="fas fa-calendar-days"></i></div><h4>Agenda</h4>
-      <p>Calendario de difusión estadística y agenda pública programada: qué producto sale, cuándo y por qué canal — la programación oficial del ecosistema.</p></div>
-  </div>
-</section>
-
-<!-- ═══ S11 · MAPA DE MÓDULOS ═══ -->
-<section class="slide" data-titulo="Módulos administrativos">
-  <div class="kicker">Detrás del portal</div>
-  <h2>Los módulos donde los roles <span class="n">descargan su trabajo</span></h2>
-  <p class="sub">Todo lo que cargan recolectores y delegados aterriza en módulos administrativos que el equipo técnico SIIED opera y audita.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-database"></i> Datos</h4>
-        <ul>
-          <li><i class="fas fa-check"></i><strong>Operaciones estadísticas</strong> — inventario distrital y catálogo ADDA.</li>
-          <li><i class="fas fa-check"></i><strong>Ingesta de conjuntos</strong> — conjuntos de datos con DDI.</li>
-          <li><i class="fas fa-check"></i><strong>Catálogo de consulta</strong> — anuario Cali en Cifras.</li>
-          <li><i class="fas fa-check"></i><strong>Control de calidad y desagregación</strong> — dominios declarados, totales verificados, bitácora.</li>
-        </ul></div>
-      <div class="card"><h4><i class="fas fa-chart-column"></i> Series y publicación</h4>
-        <ul>
-          <li><i class="fas fa-check"></i><strong>Series de indicadores</strong> — cada indicador con sus metadatos completos.</li>
-          <li><i class="fas fa-check"></i><strong>Extracción</strong> — del conjunto a la serie: columnas fuente, fórmula y orden de desagregaciones.</li>
-          <li><i class="fas fa-check"></i><strong>Metadatos</strong> — ficha técnica MSD con secciones SDMX.</li>
-          <li><i class="fas fa-check"></i><strong>Difusión del dato</strong> — gráficos, calendario y API abierta.</li>
-        </ul></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-clipboard-check"></i> Evaluación y control</h4>
-        <ul>
-          <li><i class="fas fa-check"></i><strong>Reportes y auditoría</strong> — tablero de monitoreo: indicadores sin datos, series desactualizadas, completitud MSD+SDMX, trazabilidad.</li>
-          <li><i class="fas fa-check"></i><strong>Evaluación estratégica</strong> — entorno institucional y capacidad de decisión de cada organismo.</li>
-          <li><i class="fas fa-check"></i><strong>Evaluación táctica y operativa</strong> — infraestructura y operación estadística en detalle.</li>
-          <li><i class="fas fa-check"></i><strong>Satisfacción ciudadana</strong> — pulso rápido y formulario completo de la atención estadística.</li>
-        </ul></div>
-      <div class="glass"><strong>Inventario de indicadores:</strong> {{ stats.indicadores }} activos — ODS · Cali en Cifras · dominios del Comité de Gestión.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S12 · VALIDACIÓN ═══ -->
-<section class="slide" data-titulo="Validación">
-  <div class="kicker">Punto de control</div>
-  <h2>Validación <span class="n">— nada se publica sin pasar por aquí</span></h2>
-  <p class="sub">El punto de control detiene el expediente en la sala de decisión: el equipo técnico SIIED revisa todo lo que subió el delegado — series, conjuntos, metadatos y FICED.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-clipboard-check"></i> Qué revisa</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Series y cargas masivas con sus evidencias.</li>
-          <li><i class="fas fa-check"></i>Conjuntos de datos y su documentación DDI.</li>
-          <li><i class="fas fa-check"></i>Fichas de metadatos MSD por indicador.</li>
-          <li><i class="fas fa-check"></i>Formularios FICED por equipo y su consolidado.</li>
-        </ul></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-code-branch"></i> Qué decide</h4>
-        <ul>
-          <li><i class="fas fa-check"></i><strong>Aprobar</strong> — el dato queda publicado y trazable.</li>
-          <li><i class="fas fa-check"></i><strong>Devolver</strong> — regresa con observaciones al organismo.</li>
-          <li><i class="fas fa-check"></i><strong>Conciliar</strong> — cuando varios equipos respondieron la misma pregunta, elige la respuesta oficial.</li>
-        </ul></div>
-      <div class="glass"><strong>Trazabilidad total:</strong> cada decisión queda con observaciones del validador, fecha y responsable — la bitácora es parte del dato.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S13 · ADMINISTRACIÓN ═══ -->
-<section class="slide" data-titulo="Administración">
-  <div class="kicker ctl">Torre de control</div>
-  <h2>Módulo de administración <span class="n">— la cabina</span></h2>
-  <p class="sub">El equipo técnico opera la plataforma desde las consolas del módulo de administración: configuración, fichas, dominios y reglas del sistema.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-sliders"></i> Configura</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Fichas MSD y reglas de metadatos por indicador.</li>
-          <li><i class="fas fa-check"></i>Dominios temáticos y desagregaciones oficiales.</li>
-          <li><i class="fas fa-check"></i>Capas geográficas y mapas base.</li>
-          <li><i class="fas fa-check"></i>Usuarios, roles y asignaciones pregunta-equipo del FICED.</li>
-        </ul></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-gauge-high"></i> Monitorea</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Tablero de producción mensual y producción por organismo.</li>
-          <li><i class="fas fa-check"></i>Completitud de fichas y frescura de series.</li>
-          <li><i class="fas fa-check"></i>Cargas pendientes de validación por módulo.</li>
-        </ul></div>
-      <div class="glass"><strong>La administración opera desde las consolas</strong>, no desde el código: el equipo técnico puede abrir, corregir y reprogramar el ecosistema sin tocar un despliegue.</div>
-    </div>
-  </div>
-</section>
-
-
-<!-- ═══ R1 · CLASIFICACIÓN ═══ -->
-<section class="slide" data-titulo="Clasificación">
-  <div class="kicker">Recursos · Estructura de la información</div>
-  <h2>Clasificación: <span class="n">4 niveles, 4 dominios</span></h2>
-  <p class="sub">La información se organiza en jerarquía Dominio → Tema → Subtema → Indicador: trazabilidad, comparabilidad, interoperabilidad e identificación rápida de vacíos de producción.</p>
-  <div class="slide-body" style="flex-direction:column; gap:14px;">
-    <div class="flow">
-      <div class="nodo"><i class="fas fa-globe"></i><div class="t">Dominio</div><div class="d">Gran área de interés estadístico</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-folder-open"></i><div class="t">Tema</div><div class="d">Subdivisión específica del dominio</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-folder"></i><div class="t">Subtema</div><div class="d">Dimensión o aspecto particular</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-chart-line"></i><div class="t">Indicador</div><div class="d">Unidad básica: medida cuantitativa o cualitativa</div></div>
-    </div>
-    <div class="duo" style="flex:0;">
-      <div class="mini-card"><div class="t"><i class="fas fa-heart-pulse"></i> Salud, Bienestar Social y Demografía</div><p>Población con enfoque diferencial, educación, salud, seguridad social, condiciones de vida, seguridad alimentaria, deporte, recreación y TIC.</p></div>
-      <div class="mini-card"><div class="t"><i class="fas fa-coins"></i> Economía</div><p>Sistemas productivos, construcción, cuentas distritales, finanzas públicas, precios, turismo, mercado laboral, ecosistema empresarial y comercio exterior.</p></div>
-      <div class="mini-card"><div class="t"><i class="fas fa-mountain-city"></i> Geografía, Medio Ambiente, Planificación y Ordenamiento Territorial</div><p>Ordenamiento territorial, medio ambiente, protección animal, residuos sólidos, vivienda, catastro, riesgo y participación ciudadana.</p></div>
-      <div class="mini-card"><div class="t"><i class="fas fa-dove"></i> Gobierno, Seguridad y Paz</div><p>Gestión institucional, seguridad ciudadana, convivencia, cooperación institucional, paz y Derechos Humanos.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R2 · CALI EN CIFRAS ═══ -->
-<section class="slide" data-titulo="Cali en Cifras">
-  <div class="kicker">Recursos · Memoria estadística</div>
-  <h2>Cali en Cifras <span class="n">— del anuario a la plataforma</span></h2>
-  <p class="sub">El anuario que nació en 1986 por los 450 años de la ciudad se migró completo al SIIED — de hojas de presentación a series procesables.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-book-open"></i> El anuario histórico</h4>
-        <p>Periódico desde 1987, consolidó <strong>14 capítulos</strong>: Generalidades, Salud y Educación, Justicia y Seguridad, Servicios públicos, Recreación y turismo, Construcción, Tránsito y transporte, Comercio y sociedades, Hacienda pública, Consumo y precios, Comunas y Corregimientos, Estratificación, Cuentas distritales y SISBEN.</p>
-        <p style="margin-top:8px;">Se publicaba en hojas de cálculo orientadas a <em>presentación</em>, no a análisis: múltiples hojas, encabezados institucionales y gráficos — difícil lectura automática.</p></div>
-      <div class="card"><h4><i class="fas fa-right-left"></i> La migración</h4>
-        <p>Se identificó <strong>uno a uno</strong> cada indicador y conjunto de los capítulos y se estructuró como <strong>serie de tiempo procesable</strong>.</p></div>
-    </div>
-    <div class="col">
-      <div class="kpis" style="margin-top:6px;">
-        <div class="kpi cyan"><div class="n">527</div><div class="l">Indicadores migrados con serie histórica</div></div>
-        <div class="kpi gold"><div class="n">121</div><div class="l">Coinciden con la batería base SIIED</div></div>
-        <div class="kpi green"><div class="n">14</div><div class="l">Capítulos del anuario original</div></div>
-      </div>
-      <div class="card"><h4><i class="fas fa-handshake"></i> Ejercicio con delegados</h4>
-        <p>Los 121 indicadores compartidos con la batería base se definieron conjuntamente con los <strong>delegados de los organismos</strong>, responsables de su recolección, procesamiento, consolidación y actualización periódica.</p></div>
-      <div class="glass">Hoy se consultan con visualizaciones y tablas, y se descargan en <strong>CSV</strong> para reutilización.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R3 · ODS ═══ -->
-<section class="slide" data-titulo="ODS">
-  <div class="kicker">Recursos · Agenda global</div>
-  <h2>Objetivos de Desarrollo <span class="n">Sostenible</span></h2>
-  <p class="sub">Seguimiento anual de los 17 ODS en el marco del reporte que el DANE solicita a las entidades territoriales para calcular el Índice de Capacidad Estadística Territorial (ICET).</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-list-ol"></i> La batería de Cali — 85 indicadores</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i><strong>66</strong> corresponden a los ODS.</li>
-          <li><i class="fas fa-check"></i><strong>8</strong> a requerimientos de la OCDE.</li>
-          <li><i class="fas fa-check"></i><strong>9</strong> al Sistema de Planeación Territorial (SisPT).</li>
-          <li><i class="fas fa-check"></i><strong>1</strong> al DAFP (Departamento Administrativo de la Función Pública) y <strong>1</strong> al Censo Nacional de Población y Vivienda.</li>
-        </ul></div>
-      <div class="mini-card"><div class="t">Origen: CONPES 3918 de 2018</div><p>El Consejo Nacional de Política Económica y Social ordenó en su acción 2.5 que el DANE fortalezca las capacidades territoriales para el seguimiento de los ODS mediante el cuestionario de disponibilidad de la batería base.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-rotate"></i> Cómo se publica</h4>
-        <p>Las series se mantienen actualizadas a la última vigencia disponible y se clasifican en el SIIED <strong>según el ODS al que contribuyen</strong>: los usuarios consultan por objetivo, verifican continuidad y trazabilidad histórica.</p>
-        <p style="margin-top:8px;">Insumo directo para diagnóstico, seguimiento y evaluación de las políticas públicas del Distrito.</p></div>
-      <div class="glass"><strong>17 objetivos interrelacionados</strong>: pobreza, planeta, paz y prosperidad — la clave del éxito de uno suele involucrar a los demás.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R4 · ICED + SATISFACCIÓN ═══ -->
-<section class="slide" data-titulo="ICED y satisfacción">
-  <div class="kicker">Procesos estadísticos del DAP</div>
-  <h2>ICED y <span class="n">satisfacción del usuario</span></h2>
-  <p class="sub">Dos mediciones institucionales que retroalimentan el ecosistema: la capacidad de los organismos y la percepción de la ciudadanía.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-gauge"></i> ICED — Índice de Capacidad Estadística Distrital</h4>
-        <p>Mide qué tan preparado está cada organismo para producir, organizar, analizar, publicar y usar información estadística de calidad. Revisa:</p>
-        <ul class="dlist" style="margin-top:6px;">
-          <li><i class="fas fa-check"></i>Condiciones institucionales para gestionar datos.</li>
-          <li><i class="fas fa-check"></i>Recursos humanos y tecnológicos disponibles.</li>
-          <li><i class="fas fa-check"></i>Aplicación de métodos estadísticos adecuados.</li>
-          <li><i class="fas fa-check"></i>Facilidad de consulta y uso por ciudadanía, academia, sector privado y la propia Administración.</li>
-        </ul>
-        <p style="margin-top:8px;"><strong>Adaptación metodológica del ICET del DANE.</strong> Sus resultados definen acciones de fortalecimiento — informes publicados 2024 y 2025.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-face-smile"></i> Satisfacción de usuarios externos</h4>
-        <p>Operación estadística sobre las solicitudes de información respondidas por canales institucionales: <strong>2 preguntas de referencia</strong> (organismo y fecha) + <strong>7 de satisfacción</strong>:</p>
-        <ul class="dlist" style="margin-top:6px;">
-          <li><i class="fas fa-check"></i><strong>Utilidad</strong> — oportunidad de la respuesta; información clara, precisa y fácil de usar.</li>
-          <li><i class="fas fa-check"></i><strong>Relevancia</strong> — corresponde a lo solicitado y a la periodicidad requerida.</li>
-          <li><i class="fas fa-check"></i><strong>Accesibilidad</strong> — facilidad de acceso por el canal usado y formato de entrega.</li>
-          <li><i class="fas fa-check"></i><strong>Pregunta abierta</strong> — causas de valoraciones neutras o insatisfactorias.</li>
-        </ul>
-        <p style="margin-top:8px;">Resultados <strong>trimestrales</strong>: Informe de Seguimiento al Ciudadano + boletín técnico anual. Actualmente en fase piloto en equipos del DAP.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R5 · HERRAMIENTAS DE CONSULTA ═══ -->
-<section class="slide" data-titulo="Herramientas de consulta">
-  <div class="kicker">Recursos · Herramientas de consulta</div>
-  <h2>Interfaces que <span class="n">interpretan el dato</span></h2>
-  <p class="sub">No almacenan datos: los interpretan, visualizan y entregan adaptados a cada perfil y nivel de conocimiento.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-child-reaching"></i> Niños, niñas y adolescentes</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i><strong>6-11 años:</strong> visualizaciones animadas y explorables — bloques de dato interactivo, gráfico 3D, mapa e infografías; paleta "Aventura de Datos", nivel Explorador, quizzes, puntos e insignias.</li>
-          <li><i class="fas fa-check"></i><strong>Narrativa navegable:</strong> secciones secuenciales (bienvenida → conceptos → exploración → gráficos) con logros y certificados — vinculadas a indicadores reales del SIIED.</li>
-          <li><i class="fas fa-check"></i><strong>Adolescentes:</strong> mayor profundidad — explorador con conjuntos de datos, mapas georreferenciados y retos de interpretación para trabajos escolares.</li>
-        </ul></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-robot"></i> Don Datico — asistente IA</h4>
-        <p>El loro estadístico oficial: chatbot con IA y búsqueda semántica, <strong>15 herramientas especializadas</strong> — indicadores, conjuntos de datos, estructura jerárquica, ICED por organismo, productos académicos, documentos de infraestructura, sistemas de información y operaciones estadísticas. Sin tecnicismos: basta preguntar.</p></div>
-      <div class="card"><h4><i class="fas fa-plug"></i> API abierta</h4>
-        <p>Acceso programático <strong>libre y gratuito, sin registro ni autenticación</strong>: indicadores, conjuntos de datos, estructura temática y geografía — para aplicaciones ciudadanas, investigación y herramientas externas.</p></div>
-    </div>
-  </div>
-</section>
-
-
-
-<!-- ═══ R6 · CAPACIDADES ANALÍTICAS REALES ═══ -->
-<section class="slide" data-titulo="Capacidades analíticas">
-  <div class="kicker">Recursos · El portal en producción</div>
-  <h2>Capacidades <span class="n">verificables hoy</span></h2>
-  <p class="sub">Estas no son promesas del roadmap: son las herramientas que el portal ya opera en producción, cada una con su ruta propia dentro del sistema.</p>
-  <div class="duo">
-    <div class="mini-card"><div class="t"><i class="fas fa-chart-line"></i> Visor comparativo de indicadores</div>
-      <p>Cruce libre de <strong>400+ indicadores</strong>: <strong>∞ combinaciones</strong> de comparación, <strong>4+ formatos</strong> de salida, <strong>100% datos oficiales</strong>. <a href="{% url 'indicadores:visor_comparativo' %}" class="chip" style="margin:6px 0 0;"><i class="fas fa-arrow-right"></i> Abrir visor</a></p></div>
-    <div class="mini-card"><div class="t"><i class="fas fa-magnifying-glass-chart"></i> Inventario de operaciones estadísticas</div>
-      <p><strong>100+ operaciones</strong> estadísticas de <strong>14+ organismos</strong>, cada una con su ficha metodológica y enlace al ADDA — consultas ilimitadas sobre la producción distrital. <a href="{% url 'indicadores:inventario_operaciones' %}" class="chip" style="margin:6px 0 0;"><i class="fas fa-arrow-right"></i> Explorar inventario</a></p></div>
-    <div class="mini-card"><div class="t"><i class="fas fa-database"></i> Explorador de conjuntos de datos</div>
-      <p>Navegación de los <strong>conjuntos documentados</strong> del sistema: variables y matrices descargables — el acceso directo al sustrato de cada indicador. <a href="{% url 'indicadores:conjuntos_datos_explorer' %}" class="chip" style="margin:6px 0 0;"><i class="fas fa-arrow-right"></i> Explorar conjuntos</a></p></div>
-    <div class="mini-card"><div class="t"><i class="fas fa-code"></i> API abierta</div>
-      <p>Acceso programático <strong>libre, sin registro ni autenticación</strong>: indicadores, conjuntos de datos, estructura temática y capas geográficas en formato estándar. <a href="{% url 'indicadores:api_documentation' %}" class="chip" style="margin:6px 0 0;"><i class="fas fa-arrow-right"></i> Documentación API</a></p></div>
-  </div>
-</section>
-
-<!-- ═══ R7 · MAPA DE NAVEGACIÓN DEL PORTAL ═══ -->
-<section class="slide" data-titulo="Mapa del portal">
-  <div class="kicker">Recursos · Navegación real</div>
-  <h2>El portal, <span class="n">módulo a módulo</span></h2>
-  <p class="sub">Mapa completo de las rutas públicas del SIIED — todo lo que la ciudadanía, la academia y los organismos pueden abrir hoy mismo.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-map"></i> Consulta y visualización</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:dominios' %}" style="color:#007bb5; font-weight:700;">Dominios y temas</a> — navegación jerárquica Dominio → Tema → Subtema → Indicador.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:dominios_3d' %}" style="color:#007bb5; font-weight:700;">Dominios 3D</a> — exploración inmersiva del inventario.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:chat' %}" style="color:#007bb5; font-weight:700;">Don Datico</a> — asistente IA: 400+ indicadores, disponible 24/7, tecnología de lenguaje natural.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:calendario_difusion' %}" style="color:#007bb5; font-weight:700;">Calendario de difusión</a> — publicación programada oficial.</li>
-        </ul></div>
-      <div class="card"><h4><i class="fas fa-newspaper"></i> Contenido</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:noticias_lista' %}" style="color:#007bb5; font-weight:700;">Noticias</a> y <a href="{% url 'indicadores:eventos' %}" style="color:#007bb5; font-weight:700;">eventos</a> — línea editorial del ecosistema.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:documentacion' %}" style="color:#007bb5; font-weight:700;">Documentación open source</a> — la plataforma explicada archivo por archivo.</li>
-        </ul></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-tachometer-alt"></i> Medición del ecosistema</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:taller_ecosistema' %}" style="color:#007bb5; font-weight:700;">Ecosistema de datos del taller</a> — el censo de conjuntos de datos organismo por organismo.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:satisfaccion_dashboard' %}" style="color:#007bb5; font-weight:700;">Tablero de satisfacción</a> — la ciudadanía califica la atención estadística.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:modulo_iced' %}" style="color:#007bb5; font-weight:700;">Módulo ICED</a> — capacidad estadística por organismo.</li>
-          <li><i class="fas fa-check"></i><a href="{% url 'indicadores:hall_capacidad_estadistica' %}" style="color:#007bb5; font-weight:700;">Hall de capacidad estadística</a> — la vitrina de expedientes del Distrito.</li>
-        </ul></div>
-      <div class="glass"><strong>Consistencia:</strong> cada cifra de esta presentación corresponde a un módulo navegable — el sistema se demuestra a sí mismo.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R6 · ADDA ═══ -->
-<section class="slide" data-titulo="ADDA">
-  <div class="kicker">Recursos · Archivo Distrital de Datos</div>
-  <h2>ADDA <span class="n">— el catálogo de operaciones estadísticas</span></h2>
-  <p class="sub">Describe las características y atributos de las operaciones estadísticas oficiales de la Alcaldía — el instrumento de referencia para identificar y comprender la producción distrital.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-list-check"></i> Las 8 fases de una operación estadística</h4>
-        <p style="font-size:11px; margin-bottom:6px; color:#718096;">Conforme a la Ley 2335 de 2023</p>
-        <div class="flow" style="flex-wrap:wrap; gap:6px;">
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">1 · Necesidades</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">2 · Diseño</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">3 · Construcción</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">4 · Recolección</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">5 · Procesamiento</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">6 · Análisis</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">7 · Difusión</div></div>
-          <div class="nodo" style="min-width:100px; padding:8px;"><div class="t" style="font-size:10px;">8 · Evaluación</div></div>
-        </div></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-file-lines"></i> Qué documenta cada operación</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i>Organismo y suborganismo responsable.</li>
-          <li><i class="fas fa-check"></i>Área temática y tema específico.</li>
-          <li><i class="fas fa-check"></i>Metodología de recolección empleada.</li>
-          <li><i class="fas fa-check"></i>Acceso directo a conjuntos de datos y metadatos asociados.</li>
-        </ul></div>
-      <div class="glass"><strong>Estándares internacionales:</strong> el ADDA documenta bajo <em>DDI</em> (Iniciativa de Documentación de Datos) y <em>Dublin Core</em> — consulta técnica detallada de fuentes y procesos de generación.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R7 · REGULACIÓN ═══ -->
-<section class="slide" data-titulo="Regulación y metadatos">
-  <div class="kicker">Recursos · Normas y marco técnico</div>
-  <h2>Regulación estadística <span class="n">y metadatos</span></h2>
-  <p class="sub">El conjunto de normas, principios y buenas prácticas que rigen la producción, procesamiento y difusión de las estadísticas de Cali.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-scale-balanced"></i> Regulación estadística</h4>
-        <ul class="dlist">
-          <li><i class="fas fa-check"></i>Marco: <strong>Ley 2335 de 2023</strong>, PGIE (Decreto 454 de 2020) y Sistema Estadístico Nacional.</li>
-          <li><i class="fas fa-check"></i>Lineamientos del <strong>DANE</strong> y del modelo <strong>GSBPM</strong> de la CEPE-ONU.</li>
-          <li><i class="fas fa-check"></i>Objetivo: calidad, comparabilidad, integridad y transparencia de las estadísticas producidas.</li>
-        </ul></div>
-      <div class="card"><h4><i class="fas fa-table"></i> MARIAE — conjunto de indicadores temáticos</h4>
-        <p>Los datos se clasifican por afinidad temática en los 4 dominios, dando estructura lógica ordenada que permite analizar e identificar relaciones entre indicadores.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-tags"></i> Metadatos</h4>
-        <p>Documentación de los indicadores seleccionados por los organismos, estructurada bajo el estándar internacional <strong>SDMX</strong> (Statistical Data and Metadata Exchange): interoperabilidad, comparabilidad y calidad entre entidades y sistemas.</p></div>
-      <div class="card"><h4><i class="fas fa-display"></i> Visualizadores</h4>
-        <p>Enlaces a herramientas interactivas de los organismos: gráficos, mapas y tableros que facilitan la comprensión del dato y apoyan análisis, planeación y decisiones basadas en evidencia.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ R8 · ASISTENCIAS TÉCNICAS ═══ -->
-<section class="slide" data-titulo="Asistencias técnicas">
-  <div class="kicker">Recursos · Acompañamiento a organismos</div>
-  <h2>Asistencias técnicas <span class="n">— las rutas LADY</span></h2>
-  <p class="sub">Mecanismos de acompañamiento especializado del equipo SIIED a los organismos: orientación, revisión documental, talleres, ejercicios y validaciones — con productos verificables y compromisos.</p>
-  <div class="duo">
-    <div class="mini-card"><div class="t">1 · Documentación de metadatos</div><p>Acompañamiento para identificar, organizar, revisar y estandarizar la información que describe bases de datos, variables e indicadores — fichas técnicas y trazabilidad de elementos metodológicos.</p></div>
-    <div class="mini-card"><div class="t">2 · Operaciones estadísticas y registros administrativos</div><p>Caracterización, clasificación y documentación de fuentes de información con potencial estadístico; diagnósticos técnicos y fortalecimiento de documentos metodológicos.</p></div>
-    <div class="mini-card"><div class="t">3 · Socialización y adopción de lineamientos</div><p>Sesiones de socialización, explicación de instrumentos, resolución de inquietudes y compromisos para que los organismos incorporen los criterios del SIIED.</p></div>
-    <div class="mini-card"><div class="t">4 · Actualización de información en sistemas</div><p>Revisión, validación y preparación de la información que se incorporará a una plataforma; culmina con la entrega formal del paquete validado al administrador del sistema.</p></div>
-    <div class="mini-card"><div class="t">5 · Fortalecimiento de capacidades</div><p>Talleres, sesiones de trabajo y ejercicios prácticos para cerrar brechas de conocimiento en la gestión de información estadística.</p></div>
-    <div class="mini-card"><div class="t">6 · Diseño e implementación de observatorios</div><p>Estructuración documental y revisión técnica para crear o ajustar observatorios de información (tareas 1-12 del procedimiento), con validación y remisión al organismo.</p></div>
-  </div>
-</section>
-
-<!-- ═══ S14 · NIVEL ESTRATÉGICO ═══ -->
-<section class="slide" data-titulo="Nivel estratégico">
-  <div class="kicker">El grafo completo</div>
-  <h2>Del organismo <span class="n">al despacho del Alcalde</span></h2>
-  <p class="sub">Cuando todas las líneas producen, el ecosistema funciona como un grafo: cada nodo informa al siguiente y el resultado llega al nivel estratégico.</p>
-  <div class="slide-body">
-    <div class="flow" style="flex:1;">
-      <div class="nodo"><i class="fas fa-building"></i><div class="t">Organismos</div><div class="d">Delegados y recolectores cargan datos, metadatos y evidencias.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-shield-halved"></i><div class="t">Equipo técnico SIIED</div><div class="d">Valida, consolida y calcula: series, conjuntos, ICED.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-users-rectangle"></i><div class="t">Comité de Gestión</div><div class="d">Todos los organismos deliberan en plenaria sobre el ecosistema.</div></div>
-      <div class="arr">→</div>
-      <div class="nodo"><i class="fas fa-landmark-dome"></i><div class="t">Despacho del Alcalde</div><div class="d">Información estratégica para la toma de decisiones.</div></div>
-    </div>
-  </div>
-  <div class="slide-body" style="margin-top:14px; flex:0;">
-    <div class="card" style="flex:1;"><h4><i class="fas fa-diagram-project"></i> El grafo</h4>
-      <p>Inventarios, roles, líneas y módulos no son piezas sueltas: cada respuesta de un organismo alimenta un indicador, cada indicador un tablero, cada tablero una decisión.</p></div>
-    <div class="card" style="flex:1;"><h4><i class="fas fa-table-columns"></i> Tablero de producción</h4>
-      <p>La plenaria del Comité proyecta el tablero de producción mensual: quién entregó, qué falta y dónde está el cuello de botella del ecosistema.</p></div>
-    <div class="card" style="flex:1;"><h4><i class="fas fa-flag"></i> Decisión informada</h4>
-      <p>La información estratégica llega al despacho con trazabilidad completa: del dato crudo del organismo a la cifra publicada.</p></div>
-  </div>
-</section>
-
-<!-- ═══ S15 · LA CIUDADANÍA ═══ -->
-<section class="slide" data-titulo="La ciudadanía">
-  <div class="kicker">Para quién es todo esto</div>
-  <h2>La ciudadanía <span class="n">— el destino y el punto de partida</span></h2>
-  <p class="sub">El ecosistema cierra el círculo: la ciudadanía observa, consume y evalúa — y su evaluación vuelve a entrar al sistema.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-headset"></i> Ventanilla PQRS</h4>
-        <p>Peticiones, quejas, reclamos y sugerencias (PQRS): atención al ciudadano con encuestas que viajan al módulo de satisfacción — la atención estadística de cada organismo queda medida.</p></div>
-      <div class="card"><h4><i class="fas fa-binoculars"></i> El observatorio</h4>
-        <p>Los organismos observan a la ciudadanía: ahí nace la necesidad de información que reinicia el ciclo de recolección.</p></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-rotate"></i> El círculo completo</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>La ciudadanía necesita respuestas →</li>
-          <li><i class="fas fa-check"></i>el organismo produce el dato →</li>
-          <li><i class="fas fa-check"></i>el SIIED lo valida y publica →</li>
-          <li><i class="fas fa-check"></i>la ciudadanía lo consume y califica →</li>
-          <li><i class="fas fa-check"></i>la calificación retroalimenta al organismo.</li>
-        </ul></div>
-      <div class="glass"><strong>La región que todo el sistema sirve:</strong> detrás de cada indicador hay una plaza, un barrio y una decisión pública que afecta a 2.2 millones de personas.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S16 · SOFTWARE ABIERTO ═══ -->
-<section class="slide" data-titulo="Código abierto">
-  <div class="kicker">Más allá de Cali</div>
-  <h2>El SIIED también es <span class="n">software de código abierto</span></h2>
-  <p class="sub">Toda la plataforma se documenta y comparte para que otras ciudades e instituciones construyan su propio sistema estadístico sobre esta base.</p>
-  <div class="slide-body">
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-box-open"></i> Qué se comparte</h4>
-        <ul>
-          <li><i class="fas fa-check"></i>Núcleo estadístico: indicadores, conjuntos, fichas MSD/SDMX.</li>
-          <li><i class="fas fa-check"></i>Módulos de recolección, delegado, validación y el taller de gestión de datos.</li>
-          <li><i class="fas fa-check"></i>Editorial, satisfacción, evaluación FICED/ICED.</li>
-          <li><i class="fas fa-check"></i>Don Datico: el asistente de IA sobre los datos.</li>
-        </ul></div>
-    </div>
-    <div class="col">
-      <div class="card"><h4><i class="fas fa-book"></i> Documentación viva</h4>
-        <p>La sección <strong>Documentación</strong> del portal describe la plataforma archivo por archivo, con métricas calculadas en vivo sobre el código instalado — el documento nunca se desactualiza respecto a lo que corre el servidor.</p>
-        <p style="margin-top:10px;"><a href="{% url 'indicadores:documentacion' %}" class="chip" style="background:#007bb5; border-color:#007bb5; color:#fff;"><i class="fas fa-arrow-right"></i> Ver documentación</a>
-           <a href="{% url 'indicadores:presentacion' %}" class="chip" style="background:#003a6b; border-color:#003a6b; color:#fff;"><i class="fas fa-cube"></i> Versión 3D</a></p></div>
-      <div class="glass"><strong>{{ stats.modelos }} modelos de datos</strong> documentados — la arquitectura completa del ecosistema estadístico distrital.</div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ S17 · CIERRE ═══ -->
-<section class="slide cover" data-titulo="Cierre">
-  <div>
-    <div class="kicker" style="margin-bottom:26px;">Y al caer el turno…</div>
-    <p class="bigquote">Un sistema de información no se legitima por lo que <em>promete</em>,<br>sino por lo que <em>ya produjo</em> — esto es Cali.</p>
-    <div style="margin-top:38px;">
-      <span class="chip"><i class="fas fa-chart-line"></i> {{ stats.indicadores }} indicadores publicados</span>
-      <span class="chip"><i class="fas fa-database"></i> {{ stats.conjuntos }} conjuntos de datos</span>
-      <span class="chip"><i class="fas fa-building"></i> {{ stats.organismos }} organismos en el ecosistema</span>
-      <span class="chip"><i class="fas fa-code-branch"></i> Código abierto</span>
-    </div>
-    <div style="margin:26px auto 0; max-width:880px; width:100%; text-align:left;">
-      <div class="kicker" style="text-align:center; margin-bottom:12px;">CRÉDITOS</div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 34px;">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Dirección · DAP</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Vanessa Fernanda López Rojas</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Subdirección de Desarrollo Integral</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Alejandra María Mejía Rua</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Dir. equipo técnico · diseño del sistema</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Carlos Andrés Torres Ricaurte</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">UX · gestión de recursos</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">María Eugenia Peláez Caporali</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">FICED · modelo de datos · testing</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Jenifer Gallego Gonzales</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Línea editorial · UX</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Lady Maritza Otálora Sevilla</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Módulo de satisfacción · UX</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Diana Marcela Bahos</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Operación · gestión administrativa · testing</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Sebastián Castro Santana</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Taller de Gestión de Datos Institucionales · DADII</span>
-          <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; flex-shrink:0; text-align:right;">Francisco Millan</span></div>
-        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:14px; border-bottom:1px dashed rgba(255,255,255,.25); padding-bottom:4px;">
-          <span style="font-size:9.5px; letter-spacing:1px; text-transform:uppercase; color:#7cc4f0; font-weight:700; flex:1 1 auto; min-width:0; line-height:1.45;">Diseño, desarrollo y programación</span>
-          <span style="font-size:12px; font-weight:800; color:#ffd166; white-space:nowrap; flex-shrink:0; text-align:right;">Andrés Felipe Miranda Gómez</span></div>
-      </div>
-    </div>
-    <div style="display:flex; align-items:center; justify-content:center; gap:16px; margin-top:22px;">
-      <img src="{% static 'indicadores/images/alcaldia-logo.png' %}" alt="Alcaldía de Santiago de Cali" style="height:44px; width:auto; object-fit:contain;">
-      <div style="width:1px; height:34px; background:rgba(184,217,240,.45);"></div>
-      <div style="background:rgba(255,255,255,.96); padding:5px 12px; border-radius:10px; display:flex; align-items:center; box-shadow:0 4px 14px rgba(0,0,0,.25);">
-        <img src="{% static 'indicadores/images/siied-logo.png' %}" alt="SIIED" style="height:34px; width:auto; object-fit:contain;">
-      </div>
-    </div>
-    <p class="tagline" style="margin:14px auto 0; text-align:center;">SIIED · Subdirección de Desarrollo Integral · Departamento Administrativo de Planeación<br>Alcaldía de Santiago de Cali · sistemaestadistico@cali.gov.co</p>
-  </div>
-</section>
-
-</div><!-- /deck -->
-
-<div class="nav-ui">
-  <button class="nav-btn" id="btnPrev">← Anterior</button>
-  <div style="display:flex; align-items:center; gap:16px;">
-    <div class="mini" id="mini"></div>
-    <span class="contador" id="contador">1 / 33</span>
-  </div>
-  <button class="nav-btn" id="btnNext">Siguiente →</button>
 </div>
 
+<!-- cromía de navegación -->
+<div class="nav-puntos" id="puntos"></div>
+<button class="nav-flecha oculta" id="flecha-izq" aria-label="Anterior">
+    <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+</button>
+<button class="nav-flecha" id="flecha-der" aria-label="Siguiente">
+    <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+</button>
+<div class="contador"><b id="cont-actual">1</b> / <span id="cont-total">0</span></div>
+<div class="hint" id="hint">← → para navegar · 1-5 salta al acto</div>
+
 <script>
-(function() {
-    const slides = Array.from(document.querySelectorAll('.slide'));
-    const total = slides.length;
-    let cur = 0;
+(function () {
+    'use strict';
 
-    // ---- Escenario de diseño 1600×900 escalado al viewport ----
-    // El zoom del navegador reduce innerWidth/innerHeight y dispara
-    // resize, así que cualquier zoom reajusta la escala: la
-    // diapositiva entera siempre encaja, letterbox centrado.
-    const REF_W = 1600, REF_H = 900;
-    function escalar() {
-        const s = Math.min(window.innerWidth / REF_W,
-                           window.innerHeight / REF_H);
-        document.documentElement.style.setProperty('--s', s.toFixed(4));
+    /* ---------- arte generado: la red de organismos ---------- */
+    const red = document.getElementById('red-organismos');
+    if (red) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const cx = 430, cy = 150, R = 132;
+        const N = 9;
+        for (let i = 0; i < N; i++) {
+            const a = -Math.PI / 2 + (i / N) * Math.PI * 2;
+            const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R * .88;
+            const li = document.createElementNS(NS, 'line');
+            li.setAttribute('x1', cx); li.setAttribute('y1', cy);
+            li.setAttribute('x2', x); li.setAttribute('y2', y);
+            li.setAttribute('class', 'trazo trazo-fino');
+            red.appendChild(li);
+            if (i % 3 === 0) {
+                const sq = document.createElementNS(NS, 'rect');
+                sq.setAttribute('x', x - 6); sq.setAttribute('y', y - 6);
+                sq.setAttribute('width', 12); sq.setAttribute('height', 12);
+                sq.setAttribute('rx', 2);
+                sq.setAttribute('transform', `rotate(45 ${x} ${y})`);
+                sq.setAttribute('class', 'trazo');
+                red.appendChild(sq);
+            } else {
+                const ci = document.createElementNS(NS, 'circle');
+                ci.setAttribute('cx', x); ci.setAttribute('cy', y);
+                ci.setAttribute('r', 5);
+                ci.setAttribute('class', 'trazo');
+                red.appendChild(ci);
+            }
+        }
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', cx); t.setAttribute('y', 292);
+        t.setAttribute('text-anchor', 'middle');
+        t.textContent = 'los organismos de la administración distrital';
+        red.appendChild(t);
     }
-    window.addEventListener('resize', escalar);
-    window.addEventListener('orientationchange', escalar);
-    escalar();
 
-    const mini = document.getElementById('mini');
-    slides.forEach((s, i) => {
-        const a = document.createElement('a');
-        a.href = '#'; a.title = s.dataset.titulo || ('Slide ' + (i+1));
-        a.addEventListener('click', e => { e.preventDefault(); ir(i); });
-        mini.appendChild(a);
+    /* ---------- arte generado: compuertas de control ---------- */
+    const comp = document.getElementById('compuertas');
+    if (comp) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const pasos = [
+            { x: 280, n: '1', nombre: 'recolección' },
+            { x: 400, n: '2', nombre: 'delegado' },
+            { x: 520, n: '3', nombre: 'validación' },
+            { x: 630, n: '4', nombre: 'administración' },
+        ];
+        pasos.forEach(p => {
+            const poste = document.createElementNS(NS, 'line');
+            poste.setAttribute('x1', p.x); poste.setAttribute('y1', 190);
+            poste.setAttribute('x2', p.x); poste.setAttribute('y2', 132);
+            poste.setAttribute('class', 'trazo');
+            comp.appendChild(poste);
+            const band = document.createElementNS(NS, 'path');
+            band.setAttribute('d', `M ${p.x} 132 L ${p.x + 26} 138 L ${p.x} 144 Z`);
+            band.setAttribute('class', 'relleno-tinta');
+            comp.appendChild(band);
+            const num = document.createElementNS(NS, 'text');
+            num.setAttribute('x', p.x - 10); num.setAttribute('y', 140);
+            num.setAttribute('text-anchor', 'end');
+            num.setAttribute('class', 'rotulo');
+            num.textContent = p.n;
+            comp.appendChild(num);
+            const nom = document.createElementNS(NS, 'text');
+            nom.setAttribute('x', p.x); nom.setAttribute('y', 218);
+            nom.setAttribute('text-anchor', 'middle');
+            nom.textContent = p.nombre;
+            comp.appendChild(nom);
+        });
+    }
+
+    /* ---------- arte generado: radios de consulta ---------- */
+    const radios = document.getElementById('radios');
+    if (radios) {
+        const NS = 'http://www.w3.org/2000/svg';
+        const cx = 430, cy = 160;
+        const destinos = [
+            { x: 196, y: 88 }, { x: 186, y: 248 }, { x: 392, y: 46 },
+            { x: 656, y: 84 }, { x: 668, y: 240 }, { x: 586, y: 270 },
+        ];
+        destinos.forEach(d => {
+            const dx = d.x - cx, dy = d.y - cy;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            const ux = dx / len, uy = dy / len;
+            const x1 = cx + ux * 78, y1 = cy + uy * 66;
+            const x2 = d.x - ux * 14, y2 = d.y - uy * 14;
+            const li = document.createElementNS(NS, 'line');
+            li.setAttribute('x1', x1); li.setAttribute('y1', y1);
+            li.setAttribute('x2', x2); li.setAttribute('y2', y2);
+            li.setAttribute('class', 'trazo trazo-fino');
+            li.setAttribute('stroke-dasharray', '2 4');
+            radios.appendChild(li);
+            const ci = document.createElementNS(NS, 'circle');
+            ci.setAttribute('cx', x2); ci.setAttribute('cy', y2);
+            ci.setAttribute('r', 2);
+            ci.setAttribute('class', 'relleno-tinta');
+            radios.appendChild(ci);
+        });
+    }
+
+    /* ---------- ajuste al alto disponible ---------- */
+    document.querySelectorAll('.diapositiva').forEach(sec => {
+        const wrap = document.createElement('div');
+        wrap.className = 'contenido';
+        while (sec.firstChild) wrap.appendChild(sec.firstChild);
+        sec.appendChild(wrap);
     });
+    function ajustarAlto() {
+        const H = window.innerHeight - 24;
+        document.querySelectorAll('.contenido').forEach(c => {
+            c.style.transform = '';
+            const natural = c.offsetHeight;
+            if (natural > H) {
+                c.style.transform = 'scale(' + (H / natural).toFixed(3) + ')';
+            }
+        });
+    }
+    ajustarAlto();
+    window.addEventListener('resize', ajustarAlto);
+
+    /* ---------- navegación ---------- */
+    const slides = Array.from(document.querySelectorAll('.diapositiva'));
+    const total = slides.length;
+    document.getElementById('cont-total').textContent = total;
+    const puntos = document.getElementById('puntos');
+    // primer slide de cada acto: punto cuadrado; teclas 1-5/0 saltan
+    const primerosPorActo = {};
+    slides.forEach((s, i) => {
+        const acto = s.dataset.acto || '';
+        if (!(acto in primerosPorActo)) primerosPorActo[acto] = i;
+    });
+    slides.forEach((s, i) => {
+        const b = document.createElement('button');
+        const esPrimero = Object.values(primerosPorActo).includes(i);
+        if (esPrimero) b.classList.add('acto');
+        b.setAttribute('aria-label', (s.dataset.acto || '') + ' — ' + (s.dataset.titulo || 'Diapositiva ' + (i + 1)));
+        b.title = s.dataset.titulo || '';
+        b.addEventListener('click', () => ir(i));
+        puntos.appendChild(b);
+    });
+    const botones = Array.from(puntos.children);
+    let actual = 0;
 
     function ir(n) {
-        cur = Math.max(0, Math.min(total - 1, n));
-        slides.forEach((s, i) => s.classList.toggle('activa', i === cur));
-        document.getElementById('contador').textContent = (cur + 1) + ' / ' + total;
-        document.getElementById('progreso').style.width = ((cur + 1) / total * 100) + '%';
-        mini.querySelectorAll('a').forEach((a, i) => a.classList.toggle('on', i === cur));
-        // Deep-link por slide para compartir posición
-        history.replaceState(null, '', '#s' + (cur + 1));
+        if (n === actual || n < 0 || n >= total) return;
+        slides[actual].classList.remove('activa');
+        actual = n;
+        slides[actual].classList.add('activa');
+        botones.forEach((b, i) => b.classList.toggle('activo', i === actual));
+        document.getElementById('cont-actual').textContent = actual + 1;
+        document.getElementById('flecha-izq').classList.toggle('oculta', actual === 0);
+        document.getElementById('flecha-der').classList.toggle('oculta', actual === total - 1);
+        document.getElementById('indice-acto').textContent = slides[actual].dataset.acto || '';
+        const hint = document.getElementById('hint');
+        if (hint && actual > 0) hint.style.opacity = '0';
     }
 
-    document.getElementById('btnPrev').addEventListener('click', () => ir(cur - 1));
-    document.getElementById('btnNext').addEventListener('click', () => ir(cur + 1));
+    botones[0].classList.add('activo');
+    document.getElementById('indice-acto').textContent = slides[0].dataset.acto || '';
+
+    document.getElementById('flecha-der').addEventListener('click', () => ir(actual + 1));
+    document.getElementById('flecha-izq').addEventListener('click', () => ir(actual - 1));
+
+    const actosOrden = Object.keys(primerosPorActo);
     document.addEventListener('keydown', e => {
-        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); ir(cur + 1); }
-        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); ir(cur - 1); }
-        else if (e.key === 'Home') { e.preventDefault(); ir(0); }
-        else if (e.key === 'End') { e.preventDefault(); ir(total - 1); }
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') ir(actual + 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ir(actual - 1);
+        else if (e.key === 'Home') ir(0);
+        else if (e.key === 'End') ir(total - 1);
+        else if (/^[0-9]$/.test(e.key)) {
+            const idx = parseInt(e.key, 10);
+            // 0=portada, 1..5 actos, 9=cierre
+            const mapa = { '0': 0, '9': total - 1 };
+            if (idx >= 1 && idx <= actosOrden.length) {
+                ir(primerosPorActo[actosOrden[idx - 1]] ?? actual);
+            } else if (e.key in mapa) {
+                ir(mapa[e.key]);
+            }
+        }
     });
 
-    // Click en mitades de pantalla navega (fuera de controles)
-    document.getElementById('deck').addEventListener('click', e => {
-        if (e.target.closest('a, button, .nav-ui')) return;
-        ir(cur + (e.clientX > window.innerWidth / 2 ? 1 : -1));
-    });
-
-    // Arrancar en el slide del hash (#sN)
-    const m = (location.hash || '').match(/^#s(\d+)$/);
-    ir(m ? parseInt(m[1], 10) - 1 : 0);
+    /* swipe */
+    let x0 = null;
+    document.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    document.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        if (Math.abs(dx) > 56) ir(actual + (dx < 0 ? 1 : -1));
+        x0 = null;
+    }, { passive: true });
 })();
 </script>
 </body>
