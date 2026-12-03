@@ -623,6 +623,10 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     const camRig = new THREE.Group();
     camRig.add(camera);
     scene.add(camRig);
+    // Altura real del usuario en VR (medida por frame al entrar al loop)
+    // y euler de trabajo para extraer solo el yaw del encuadre.
+    let hmdAltura = 1.6;
+    const _eulRig = new THREE.Euler();
 
     // renderizador
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false }); // sin antialias = más pixelado
@@ -3990,6 +3994,10 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     let ultimoTiempoFrame = performance.now();
 
     function animate() {
+        // En VR el WebXRManager escribe la pose real del HMD en camera al
+        // renderizar; al entrar al callback aún está disponible — se captura
+        // antes de que orbit/juego la reescriban en este frame.
+        if (renderer.xr.isPresenting) hmdAltura = camera.position.y;
         controls.update();
         // Entrada XR antes de la física: los thumbsticks escriben en
         // el mismo canal de teclas que el teclado/joystick móvil
@@ -4154,13 +4162,27 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
         //   encima; NUNCA se arrastra la vista en tercera persona.
         // - fuera de juego: se conserva el encuadre del orbit.
         if (renderer.xr.isPresenting) {
+            // VR correcto: el ojo debe caer donde la experiencia lo
+            // diseña, sin duplicar la altura del HMD ni componer pitch.
+            // rig.y = objetivo - hmdAltura ⇒ ojo = rig.y + hmd = altura
+            // exacta (antes se sumaban ~1.6m de más: el mundo quedaba
+            // bajo el horizonte y mirar al frente parecía mirar al suelo).
+            // Orientación: solo yaw — pitch/roll son de la cabeza.
             if (gameState.modoJuego) {
+                // A lomos del ave: el ojo a 1.1 sobre su lomo, no sobre
+                // el suelo — compensando la altura real del usuario.
                 camRig.position.copy(donDatico.position);
-                camRig.position.y += 1.1;      // ojos sobre el lomo del ave
+                camRig.position.y += 1.1 - hmdAltura;
                 camRig.rotation.set(0, donDatico.rotation.y, 0);
             } else {
-                camRig.position.copy(camera.position);
-                camRig.quaternion.copy(camera.quaternion);
+                // Orbit cinematográfico: conserva el encuadre con la
+                // misma compensación; solo el yaw pasa al rig.
+                _eulRig.setFromQuaternion(camera.quaternion, 'YXZ');
+                camRig.position.set(
+                    camera.position.x,
+                    camera.position.y - hmdAltura,
+                    camera.position.z);
+                camRig.quaternion.setFromEuler(_eulRig.set(0, _eulRig.y, 0));
             }
             camera.position.set(0, 0, 0);
             camera.quaternion.identity();

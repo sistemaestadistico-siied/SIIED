@@ -1093,10 +1093,18 @@ function _tick() {
 
     // En VR el HMD sobreescribe la pose local de la cámara; el encuadre
     // del director (ya damped en camera) pasa al rig y la cabeza se
-    // compone encima.
+    // compone encima. PERO solo el encuadre horizontal: la altura ya la
+    // da el HMD con local-floor (sumarla duplicaba la altura — el mundo
+    // quedaba debajo del horizonte) y el pitch/yaw de la cabeza son del
+    // usuario (componer el pitch del lookAt hacía mirar al suelo con
+    // la cabeza nivelada). Solo XZ + yaw pasan al rig.
     if (P.renderer.xr.isPresenting) {
-        P.camRig.position.copy(P.camera.position);
-        P.camRig.quaternion.copy(P.camera.quaternion);
+        if (!P._eulTmp) P._eulTmp = new THREE.Euler();
+        P._eulTmp.setFromQuaternion(P.camera.quaternion, 'YXZ');
+        P.camRig.position.set(
+            P.camera.position.x, 0, P.camera.position.z);
+        P.camRig.quaternion.setFromEuler(
+            P._eulTmp.set(0, P._eulTmp.y, 0, 'YXZ'));
         P.camera.position.set(0, 0, 0);
         P.camera.quaternion.identity();
     }
