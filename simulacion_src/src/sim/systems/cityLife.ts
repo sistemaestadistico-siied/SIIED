@@ -75,9 +75,9 @@ function updateImmigration(state: GameState): void {
       id: state.nextIds.citizen++,
       name: `Habitante ${String(number).padStart(2, '0')}`,
       homeId: null, jobId: null, activity: 'home',
-      location: entry?.access ?? tileIndex(3, 24),
+      location: entry?.access ?? tileIndex(3, 38),
       destinationId: null,
-      route: makeRoute([entry?.access ?? tileIndex(3, 24)]),
+      route: makeRoute([entry?.access ?? tileIndex(3, 38)]),
       food: 100,
     });
   }

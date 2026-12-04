@@ -101,7 +101,7 @@ button { border: 0; cursor: pointer; }
 .segmented-control button { flex: 1 1 28%; padding: 6px 5px; border-radius: 4px; background: transparent; color: #aebcae; font-size: 9px; white-space: nowrap; }
 .segmented-control button.active { color: #e8f2fb; background: #2f5a86; }
 
-.side-panel { position: absolute; top: 86px; bottom: 78px; right: 12px; width: 318px; padding: 17px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3d5878 transparent; }
+.side-panel { position: absolute; top: 148px; bottom: 78px; right: 12px; width: 318px; padding: 17px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3d5878 transparent; }
 .contract-card { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .contract-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .contract-heading h3 { max-width: 160px; color: #e8f0f9; font-size: 16px; line-height: 1.25; }
@@ -176,13 +176,13 @@ button { border: 0; cursor: pointer; }
 .positive-text { display: block; margin-top: 7px; color: #9fc78d; font-size: 9px; }
 .danger-text { color: var(--danger) !important; }
 
-.event-feed { position: absolute; left: 256px; bottom: 77px; width: min(420px, calc(100vw - 610px)); display: flex; flex-direction: column; gap: 4px; }
+.event-feed { position: absolute; left: 96px; bottom: 77px; width: min(420px, calc(100vw - 610px)); display: flex; flex-direction: column; gap: 4px; }
 .event-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 9px; border-left: 2px solid rgba(196, 205, 185, .35); border-radius: 0 5px 5px 0; background: rgba(18, 32, 45, .78); backdrop-filter: blur(8px); }
 .event-item span { flex: 0 0 52px; padding-top: 1px; color: #a8b5a8; font-size: 8px; }
 .event-item p { color: #ccd6cc; font-size: 9px; line-height: 1.35; }
 .event-item.success { border-color: #4ecdb0; }
 .event-item.warning { border-color: #d49161; }
-.status-bar { position: absolute; left: 256px; right: 342px; bottom: 12px; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 9px; background: rgba(16, 30, 44, .9); backdrop-filter: blur(12px); }
+.status-bar { position: absolute; left: 96px; right: 342px; bottom: 12px; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 9px; background: rgba(16, 30, 44, .9); backdrop-filter: blur(12px); }
 .hover-message { color: #d8d9c8; font-size: 10px; }
 .camera-help { color: #a4b4a9; font-size: 8px; white-space: nowrap; }
 .camera-help strong { color: #b5beb1; font-weight: 500; }
@@ -231,28 +231,105 @@ button { border: 0; cursor: pointer; }
 .almanac-two-columns .almanac-table-wrap { border: 0; background: transparent; }
 .almanac-two-columns h4 { margin-top: 4px; }
 
-@media (max-width: 1450px) {
-  .food-stat { display: none; }
+
+/* ---------- rediseño Tropico: riel + flyouts + KPI lateral ---------- */
+
+/* riel de herramientas: botones grandes, uno por gesto */
+.tool-rail {
+  position: absolute; top: 86px; left: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+  pointer-events: auto;
 }
+.rail-button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; width: 72px; height: 68px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: linear-gradient(150deg, rgba(24, 42, 58, 0.97), var(--panel));
+  color: #c8d6e4; box-shadow: 0 8px 24px rgba(7, 16, 12, 0.22);
+  backdrop-filter: blur(12px);
+  transition: border-color .15s, color .15s, transform .1s;
+}
+.rail-button i { font-size: 21px; }
+.rail-button span { font-size: 9px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; }
+.rail-button:hover { color: white; transform: translateX(2px); }
+.rail-button.active {
+  border-color: rgba(111, 179, 232, .65); color: #eaf3fc;
+  background: linear-gradient(150deg, rgba(47, 90, 134, .95), rgba(30, 58, 88, .94));
+  box-shadow: 0 8px 28px rgba(30, 80, 130, 0.35);
+}
+.rail-cancel { border-color: rgba(208, 119, 98, .35); color: #dba595; }
+
+/* flyout: el panel que se despliega a demanda, junto al riel */
+.flyout {
+  position: absolute; top: 86px; left: 96px; width: 264px;
+  max-height: calc(100vh - 170px);
+  display: flex; flex-direction: column;
+  padding: 14px 12px 12px;
+  animation: flyout-in .16s ease-out;
+}
+@keyframes flyout-in { from { opacity: 0; transform: translateX(-8px); } }
+.flyout-options { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px; }
+.flyout-option {
+  display: flex; align-items: center; gap: 11px; padding: 10px 11px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent;
+  color: #c4d0da; text-align: left; font-size: 12px; text-transform: capitalize;
+}
+.flyout-option i { width: 18px; text-align: center; font-size: 13px; color: #8fb8dd; }
+.flyout-option:hover { background: rgba(255, 255, 255, .05); color: white; }
+.flyout-option.active { border-color: rgba(111, 179, 232, .5); background: rgba(111, 179, 232, .1); color: #eaf3fc; }
+.build-flyout .build-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3d5878 transparent; }
+.category-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  margin: 8px 0 2px; padding: 8px 7px;
+  background: rgba(255, 255, 255, .03); border: 1px solid transparent; border-radius: 7px;
+  color: #91a298; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.25px;
+}
+.category-toggle:hover { color: #c8d6c8; background: rgba(255, 255, 255, .06); }
+.category-toggle.open { color: #c9d8e6; border-color: var(--line); }
+.category-toggle i { font-size: 8px; }
+.flyout .pot-counts, .flyout .pot-rule { display: block; padding: 8px 6px 0; color: var(--muted); font-size: 9px; }
+.flyout .pot-rule { padding-top: 3px; color: #78878f; }
+
+/* tablero KPI: corona la columna derecha, solo lo esencial */
+.kpi-strip {
+  position: absolute; top: 86px; right: 12px; width: 318px;
+  display: flex; align-items: stretch; gap: 0;
+  padding: 8px 10px;
+}
+.kpi { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 2px 8px; border-right: 1px solid var(--line); }
+.kpi:last-of-type { border-right: 0; }
+.kpi > span { color: var(--muted); font-size: 8px; text-transform: uppercase; letter-spacing: 1px; }
+.kpi > strong { margin-top: 2px; font-size: 13px; color: #eaf1f8; font-family: 'Manrope', sans-serif; display: flex; align-items: baseline; gap: 5px; }
+.kpi-alert { color: #e6c890; font-size: 8px; font-weight: 400; }
+.kpi-button { background: transparent; text-align: left; }
+.kpi-button:hover strong { color: var(--gold-light); }
+.kpi-actions { display: flex; align-items: center; gap: 2px; padding-left: 8px; }
+.kpi-actions button {
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px;
+}
+.kpi-actions button:hover { background: rgba(255, 255, 255, .06); color: var(--gold-light); }
+
 @media (max-width: 1180px) {
   .brand { padding-right: 12px; }
   .brand small { display: none; }
-  .top-stat { min-width: 130px; padding-inline: 12px; }
   .camera-help { display: none; }
 }
 @media (max-width: 900px) {
   .brand { display: none; }
-  .build-panel { width: 202px; }
   .side-panel { width: 275px; }
-  .status-bar { left: 226px; right: 299px; }
-  .event-feed { left: 226px; width: calc(100vw - 525px); }
-  .top-stat { min-width: 120px; }
-  .save-controls { display: none; }
+  .kpi-strip { width: 275px; }
+  .status-bar { left: 96px; right: 299px; }
+  .event-feed { left: 96px; width: calc(100vw - 425px); }
   .time-controls { gap: 8px; padding-inline: 8px; }
+  .flyout { width: 232px; }
+  .rail-button { width: 62px; height: 60px; }
 }
 @media (max-height: 720px) {
   .top-hud { min-height: 56px; }
-  .build-panel, .side-panel { top: 80px; bottom: 66px; }
+  .kpi-strip { top: 80px; }
+  .side-panel { top: 140px; bottom: 66px; }
+  .tool-rail, .flyout { top: 80px; }
   .event-feed { display: none; }
   .status-bar { min-height: 42px; }
   .guide-tip { display: none; }

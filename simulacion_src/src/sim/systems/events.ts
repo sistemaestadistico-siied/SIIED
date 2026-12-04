@@ -102,7 +102,7 @@ function riverCrossingTiles(): Set<number> {
   const tiles = new Set<number>();
   for (let z = 0; z < VALLEY_MAP.river.length; z += 1) {
     const riverX = VALLEY_MAP.river[z].x;
-    for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
       const x = Math.round(riverX) + dx;
       if (x >= 0 && x < MAP_WIDTH) tiles.add(tileIndex(x, z));
     }

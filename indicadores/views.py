@@ -282,7 +282,7 @@ def home(request):
     # Evidencia del portal para el héroe: contadores reales, sin texto
     # de marketing — el producto se demuestra, no se describe.
     stats_portal = {
-        'indicadores': Indicador.objects.count(),
+        'indicadores': conteo_indicadores_con_datos(),
         'conjuntos': ConjuntoDatos.objects.count(),
         'dominios': MenuDominio.objects.filter(activo=True).count(),
     }
@@ -294,6 +294,13 @@ def home(request):
         'stats_portal': stats_portal,
     })
 
+
+
+
+def conteo_indicadores_con_datos():
+    """Indicadores con al menos un dato cargado — la cifra pública real:
+    no todos los indicadores creados tienen series de datos."""
+    return Indicador.objects.filter(datos__isnull=False).distinct().count()
 
 def visor_comparativo(request):
     # Usar el template standalone como visor principal
@@ -7191,12 +7198,21 @@ def presentacion(request):
     """
     stats = {
         'modelos': len(list(apps.get_app_config('indicadores').get_models())),
-        'indicadores': Indicador.objects.filter(activo=True).count(),
+        'indicadores': conteo_indicadores_con_datos(),
+        'datos': Dato.objects.count(),
+        # miles con punto (es-CO) listos para la plantilla
+        'indicadores_fmt': f"{conteo_indicadores_con_datos():,}".replace(',', '.'),
+        'datos_fmt': f"{Dato.objects.count():,}".replace(',', '.'),
         'conjuntos': ConjuntoDatos.objects.filter(activo=True).count() if hasattr(ConjuntoDatos, 'activo') else ConjuntoDatos.objects.count(),
         'dominios': MenuDominio.objects.filter(activo=True).count(),
         'organismos': Organismo.objects.filter(activo=True).count() if hasattr(Organismo, 'activo') else Organismo.objects.count(),
     }
     return render(request, 'indicadores/presentacion.html', {'stats': stats})
+
+
+def vr_hub(request):
+    """Portal /vr — lanzador de todas las experiencias 3D/VR del sistema."""
+    return render(request, 'indicadores/vr_hub.html')
 
 
 def presentacion_slides(request):
@@ -7212,7 +7228,11 @@ def presentacion_slides(request):
     """
     stats = {
         'modelos': len(list(apps.get_app_config('indicadores').get_models())),
-        'indicadores': Indicador.objects.filter(activo=True).count(),
+        'indicadores': conteo_indicadores_con_datos(),
+        'datos': Dato.objects.count(),
+        # miles con punto (es-CO) listos para la plantilla
+        'indicadores_fmt': f"{conteo_indicadores_con_datos():,}".replace(',', '.'),
+        'datos_fmt': f"{Dato.objects.count():,}".replace(',', '.'),
         'conjuntos': ConjuntoDatos.objects.filter(activo=True).count() if hasattr(ConjuntoDatos, 'activo') else ConjuntoDatos.objects.count(),
         'dominios': MenuDominio.objects.filter(activo=True).count(),
         'organismos': Organismo.objects.filter(activo=True).count() if hasattr(Organismo, 'activo') else Organismo.objects.count(),

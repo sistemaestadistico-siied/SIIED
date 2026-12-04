@@ -57,8 +57,9 @@ export function createInitialState(): GameState {
   };
 
   // Corredor a Buenaventura (oeste), puente sobre el río y troncal paralela al río.
-  for (let x = 2; x <= 60; x += 1) state.roads.push(tileIndex(x, 28));
-  for (let z = 2; z <= 53; z += 1) state.roads.push(tileIndex(38, z));
+  // Anclado al paso occidental escalado (z42) — el río corre cerca de x66.
+  for (let x = 2; x <= 90; x += 1) state.roads.push(tileIndex(x, 42));
+  for (let z = 3; z <= 79; z += 1) state.roads.push(tileIndex(57, z));
   state.roads = [...new Set(state.roads)];
 
   // Plan POT inicial: el casco heredado llega ya clasificado y legal.
@@ -72,17 +73,17 @@ export function createInitialState(): GameState {
     }
   };
   // Corredor comercial a lo largo de la vía (terminal, mercado, gobierno).
-  seed(2, 24, 17, 31, 'comercial');
-  // Casco residencial: cubre las cuatro casas (x22-35, z29-30).
-  seed(18, 24, 36, 31, 'residencial');
+  seed(2, 38, 17, 45, 'comercial');
+  // Casco residencial: cubre las cuatro casas (x22-35, z43-44).
+  seed(18, 38, 36, 45, 'residencial');
   // Patio industrial: alrededor del depósito de transporte y hacia el
   // oriente — debe quedar espacio libre contiguo para el primer ingenio,
-  // o el tutorial se rompe antes de empezar (x24-33, z24-27).
-  seed(24, 24, 35, 27, 'industrial');
-  seed(4, 32, 20, 44, 'rural');
-  seed(21, 32, 37, 44, 'rural');
-  seed(4, 33, 9, 42, 'verde');
-  seed(10, 33, 16, 40, 'verde');
+  // o el tutorial se rompe antes de empezar (x24-33, z38-41).
+  seed(24, 38, 35, 41, 'industrial');
+  seed(4, 46, 20, 58, 'rural');
+  seed(21, 46, 37, 58, 'rural');
+  seed(4, 47, 9, 56, 'verde');
+  seed(10, 47, 16, 54, 'verde');
   for (let zz = 0; zz < MAP_HEIGHT; zz += 1) {
     const rx = VALLEY_MAP.river[zz].x;
     // El cauce es fraccional: se itera la columna entera equivalente a
@@ -94,27 +95,27 @@ export function createInitialState(): GameState {
     }
   }
 
-  const terminal = createBuilding(state, 'roadTerminal', 3, 26, true);
-  createBuilding(state, 'market', 12, 26, true).inputs.maize = 24;
-  createBuilding(state, 'admin', 16, 26, true);
-  createBuilding(state, 'constructionOffice', 22, 26, true);
-  createBuilding(state, 'transportDepot', 26, 26, true);
-  createBuilding(state, 'house', 22, 29, true);
-  createBuilding(state, 'house', 26, 29, true);
-  createBuilding(state, 'house', 30, 29, true);
-  createBuilding(state, 'house', 34, 29, true);
+  const terminal = createBuilding(state, 'roadTerminal', 3, 40, true);
+  createBuilding(state, 'market', 12, 40, true).inputs.maize = 24;
+  createBuilding(state, 'admin', 16, 40, true);
+  createBuilding(state, 'constructionOffice', 22, 40, true);
+  createBuilding(state, 'transportDepot', 26, 40, true);
+  createBuilding(state, 'house', 22, 43, true);
+  createBuilding(state, 'house', 26, 43, true);
+  createBuilding(state, 'house', 30, 43, true);
+  createBuilding(state, 'house', 34, 43, true);
 
   refreshAccess(state.buildings, state.roads);
   for (const vehicle of state.vehicles) {
     const depot = state.buildings.find((building) => building.id === vehicle.depotId);
-    vehicle.location = depot?.access ?? tileIndex(40, 24);
+    vehicle.location = depot?.access ?? tileIndex(40, 38);
     vehicle.route.path = [vehicle.location];
   }
 
   for (let index = 0; index < 32; index += 1) {
     state.citizens.push({
       id: state.nextIds.citizen++, name: `Habitante ${String(index + 1).padStart(2, '0')}`,
-      homeId: null, jobId: null, activity: 'home', location: terminal.access ?? tileIndex(3, 24),
+      homeId: null, jobId: null, activity: 'home', location: terminal.access ?? tileIndex(3, 38),
       destinationId: null, route: { path: [], segment: 0, progress: 0 }, food: 100,
     });
   }

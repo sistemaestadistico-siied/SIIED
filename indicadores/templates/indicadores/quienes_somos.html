@@ -141,6 +141,126 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
 }
 @keyframes trazar { to { stroke-dashoffset: 0; } }
 
+/* ---------- animación ambiental: loops sutiles y perpetuos ----------
+   Solo corren en la diapositiva activa. Cada pieza tiene su propio
+   reloj (duraciones y desfases inline) para evitar latido sincronizado. */
+
+/* trayectoria: el presente respira — anillo que nace del punto 2025 */
+@keyframes halo-presente {
+    0%   { transform: scale(1);   opacity: .55; }
+    70%  { transform: scale(3.4); opacity: 0; }
+    100% { transform: scale(3.4); opacity: 0; }
+}
+.tl.rio::after {
+    content: '';
+    position: absolute; top: -6px; left: 0;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    border: 1.6px solid var(--rio);
+}
+.diapositiva.activa .tl.rio::after {
+    animation: halo-presente 4s ease-out infinite;
+}
+
+/* gobernanza: guión luminoso viajando del organismo al comité */
+@keyframes fluir-al-centro { to { stroke-dashoffset: 300; } }
+.flujo-organismo {
+    stroke: var(--rio); stroke-width: 1.8; fill: none;
+    stroke-linecap: round; opacity: 0;
+}
+.diapositiva.activa .flujo-organismo {
+    opacity: .75;
+    stroke-dasharray: 4 296;
+    animation: fluir-al-centro var(--dur-flujo, 7s) linear infinite;
+    animation-delay: var(--demora-flujo, 0s);
+}
+
+/* inventario: vaivén de las flechas de sincronía */
+@keyframes vaiven-flecha {
+    0%, 100% { transform: translateX(0); }
+    50%      { transform: translateX(var(--vaiven, 3px)); }
+}
+.diapositiva.activa .punta-flujo {
+    animation: vaiven-flecha var(--dur-vaiven, 2.5s) ease-in-out infinite;
+}
+
+/* agujas de instrumentos: oscilación en reposo (ICED medallón y gauge) */
+@keyframes oscilar-aguja {
+    0%, 100% { transform: rotate(-7deg); }
+    50%      { transform: rotate(7deg); }
+}
+.diapositiva.activa .aguja-iced, .diapositiva.activa .aguja-gauge {
+    transform-box: view-box;
+    animation: oscilar-aguja var(--dur-aguja, 7s) ease-in-out infinite;
+}
+
+/* maquila: el dato crudo avanza sobre la banda */
+@keyframes avance-banda {
+    0%, 100% { transform: translateX(0); }
+    50%      { transform: translateX(3px); }
+}
+.diapositiva.activa .cubo-crudo { animation: avance-banda 6s ease-in-out infinite; }
+
+/* maquila: destello especular recorriendo la arista del diamante */
+@keyframes destello-arista { to { stroke-dashoffset: -159; } }
+.destello-diamante {
+    stroke: #9fd8ff; stroke-width: 2; fill: none;
+    stroke-linecap: round; opacity: 0;
+}
+.diapositiva.activa .destello-diamante {
+    opacity: .85;
+    stroke-dasharray: 20 139;
+    animation: destello-arista 5s linear infinite;
+}
+
+/* maquila: banderas en brisa leve */
+@keyframes aletear-bandera {
+    0%, 100% { transform: skewX(0deg); }
+    50%      { transform: skewX(2.2deg); }
+}
+.diapositiva.activa .bandera-viva {
+    transform-box: view-box;
+    animation: aletear-bandera var(--dur-bandera, 3s) ease-in-out infinite;
+}
+
+/* consulta: flujo saliente por los radios punteados */
+@keyframes fluir-radio { to { stroke-dashoffset: -6; } }
+.diapositiva.activa .radio-vivo {
+    animation: fluir-radio var(--dur-radio, 2.8s) linear infinite;
+    animation-delay: var(--demora-radio, 0s);
+}
+
+/* consulta: el indicador está "en vivo" */
+@keyframes latir-vivo {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: .25; }
+}
+.diapositiva.activa .punto-vivo { animation: latir-vivo 4s ease-in-out infinite; }
+
+/* consulta: don datico está escribiendo… */
+@keyframes escribiendo {
+    0%, 60%, 100% { opacity: .25; }
+    30%           { opacity: 1; }
+}
+.diapositiva.activa .tecla-chat { animation: escribiendo 1.5s ease-in-out infinite; }
+
+/* instrumentos: cubos del ecosistema en suspensión */
+@keyframes flotar-cubo {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-3px); }
+}
+.diapositiva.activa .cubo-flota {
+    animation: flotar-cubo var(--dur-cubo, 5s) ease-in-out infinite;
+    animation-delay: var(--demora-cubo, 0s);
+}
+
+/* accesibilidad: reduced-motion apaga TODA animación de las ilustraciones */
+@media (prefers-reduced-motion: reduce) {
+    .tinta-svg *, .hitos svg *, .diapositiva.activa .tl.rio::after {
+        animation: none !important;
+    }
+}
+
 /* ---------- portada ---------- */
 .portada video {
     width: min(74vw, 880px);
@@ -458,7 +578,7 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
 <!-- ============================================================
      3 · LA GOBERNANZA — el sistema empieza con el comité
      ============================================================ -->
-<section class="diapositiva" data-notas="Antes de los datos está la gobernanza. El sistema empieza con el Comité Técnico de Gestión de la Información Estadística Distrital, el equipo técnico y las operaciones estadísticas del Distrito. El comité es un espacio de información: articula el intercambio de datos entre organismos bajo un marco seguro, responsable y ético — la información como activo público para la planificación territorial.">
+<section class="diapositiva" data-notas="Antes de los datos está la gobernanza. El sistema empieza con el Comité Técnico de Gestión de la Información Estadística, el equipo técnico y las operaciones estadísticas del Distrito. El comité es el espacio donde los organismos armonizan la producción estadística bajo un marco seguro, responsable y ético — la estadística como insumo para la planificación territorial.">
     <p class="kicker"><b>01</b> Gobernanza</p>
     <h2>Antes del dato,<br>la gobernanza</h2>
 
@@ -467,10 +587,13 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         <!-- círculo central -->
         <circle class="trazo trazo-animado" style="--largo:200" cx="430" cy="150" r="34"/>
         <circle class="trazo trazo-fino" cx="430" cy="150" r="27"/>
-        <text x="430" y="154" text-anchor="middle" class="rotulo">CTGIE</text>
-
-        <!-- anillo de organismos: nodos conectados al centro -->
+                <!-- anillo de organismos: nodos conectados al centro -->
         <g id="red-organismos"></g>
+
+        <!-- CTGIE al final del orden de pintado: las líneas radiales del
+             grupo quedan debajo; el halo de papel lo despeja del trazo -->
+        <text x="430" y="154" text-anchor="middle" class="rotulo rotulo-centro"
+              style="paint-order:stroke;stroke:var(--papel,#f7f1e5);stroke-width:5px;stroke-linejoin:round;font-weight:700">CTGIE</text>
 
         <!-- marco ético: arco exterior -->
         <path class="trazo trazo-rio trazo-animado" style="--largo:700"
@@ -479,16 +602,15 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
     </svg>
 
     <p class="frase">El sistema empieza con el <strong>Comité Técnico de Gestión de la Información
-    Estadística Distrital</strong>: un espacio donde los organismos intercambian datos
-    como <em>activo público</em> de la planificación territorial.</p>
+    Estadística</strong>: un espacio donde los organismos <strong>armonizan la producción estadística</strong> como <em>insumo para la planificación territorial</em>.</p>
 </section>
 
 <!-- ============================================================
      3 · INVENTARIO Y BODEGA — operaciones y conjuntos
      ============================================================ -->
-<section class="diapositiva" data-notas="Tercera diapositiva: el inventario de operaciones estadísticas sincronizado con el Archivo Distrital de Datos — procesos formalizados ante el DANE que levantan información por censos o registros administrativos. Y por aparte, los conjuntos de datos: se almacenan, se consultan y se documentan las variables con metadata. De las operaciones y de los organismos surgen las fuentes: registros administrativos y censos.">
+<section class="diapositiva" data-notas="Tercera diapositiva: la sincronización entre tres piezas: el inventario de operaciones estadísticas, el ADDA y el ICED. El inventario cataloga TODAS las operaciones del Distrito — formalizadas ante el DANE son muy pocas, no afirmar lo contrario —; el cotejo con el ADDA las mantiene al día y esa sincronía alimenta el ICED, la evaluación de capacidad estadística. Y por aparte, los conjuntos de datos: se almacenan, se consultan y se documentan las variables con metadata. De las operaciones y de los organismos surgen las fuentes: registros administrativos y censos.">
     <p class="kicker"><b>02</b> Inventario y bodega</p>
-    <h2>El inventario se sincroniza<br>con el archivo distrital</h2>
+    <h2>Tres piezas en sincronía:<br>inventario, ADDA e ICED</h2>
 
     <svg class="tinta-svg" viewBox="0 0 860 300" aria-hidden="true">
         <!-- libro de inventario -->
@@ -502,16 +624,27 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
             <line class="trazo trazo-fino" x1="78" y1="206" x2="140" y2="206"/>
             <text x="125" y="101" text-anchor="middle" class="rotulo" font-size="10">INVENTARIO</text>
             <text x="125" y="256" text-anchor="middle">operaciones estadísticas</text>
-            <text x="125" y="274" text-anchor="middle" font-size="9">formalizadas ante el DANE</text>
+            <text x="125" y="274" text-anchor="middle" font-size="9">catalogadas en el Distrito</text>
         </g>
 
         <!-- sincronización con el archivo -->
         <g>
             <path class="trazo trazo-rio trazo-animado" style="--largo:120" d="M 200 145 L 268 145"/>
-            <path class="trazo trazo-rio" d="M 258 138 L 268 145 L 258 152"/>
+            <path class="trazo trazo-rio punta-flujo" style="--vaiven:3px;--dur-vaiven:2.5s" d="M 258 138 L 268 145 L 258 152"/>
             <path class="trazo trazo-rio trazo-animado" style="--largo:120" d="M 268 178 L 200 178"/>
-            <path class="trazo trazo-rio" d="M 210 171 L 200 178 L 210 185"/>
+            <path class="trazo trazo-rio punta-flujo" style="--vaiven:-3px;--dur-vaiven:2.9s" d="M 210 171 L 200 178 L 210 185"/>
             <text x="234" y="130" text-anchor="middle" font-size="9">sincroniza</text>
+            <!-- ICED: la tercera pieza de la sincronía — evalúa la capacidad
+                 estadística del Distrito a partir del inventario cotejado -->
+            <circle class="trazo trazo-animado" style="--largo:140" cx="234" cy="48" r="22"/>
+            <circle class="trazo trazo-fino" cx="234" cy="48" r="16"/>
+            <line x1="234" y1="48" x2="234" y2="36" class="aguja-iced"
+                  style="transform-origin:234px 48px;--dur-aguja:7s"
+                  stroke="var(--rio)" stroke-width="2" stroke-linecap="round"/>
+            <text x="234" y="52" text-anchor="middle" class="rotulo" font-size="9">ICED</text>
+            <path class="trazo trazo-fino" d="M 216 63 L 172 84"/>
+            <path class="trazo trazo-fino" d="M 252 63 L 298 98"/>
+            <text x="234" y="16" text-anchor="middle" font-size="9">evalúa la capacidad estadística</text>
         </g>
 
         <!-- archivo distrital: cajón documental -->
@@ -565,15 +698,13 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         </g>
     </svg>
 
-    <p class="frase">Las operaciones se inventarían y sincronizan con el <strong>Archivo Distrital
-    de Datos</strong>; de ellas y de los organismos nacen los conjuntos —
-    <em>almacenados, consultables y documentados</em> variable por variable.</p>
+    <p class="frase">El inventario cataloga las operaciones del Distrito y se coteja con el <strong>ADDA</strong>; esa sincronía alimenta el <strong>ICED</strong> — la medición de la capacidad estadística. De las operaciones y los organismos nacen los conjuntos — <em>almacenados, consultables y documentados</em> variable por variable.</p>
 </section>
 
 <!-- ============================================================
      4 · LA MAQUILA — indicadores con puntos de control
      ============================================================ -->
-<section class="diapositiva" data-notas="Cuarta diapositiva: la capacidad de extraer indicadores de los conjuntos de datos — y también de cargar indicadores sin tener el conjunto de donde se extrae. Es la parte más compleja y la que más valor da: vuelve la plataforma una maquila de datos formalizada, con todos los puntos de control — recolección, delegado del organismo, validación, administrador. La diapositiva da elementos de apoyo; el detalle lo cuenta quien presenta, que ya ha operado el ciclo.">
+<section class="diapositiva" data-notas="Cuarta diapositiva: la capacidad de extraer indicadores de los conjuntos de datos — y también de cargar indicadores sin tener el conjunto de donde se extrae. Es la parte más compleja y la que más valor da: vuelve la plataforma una maquila de datos formalizada, con todos los puntos de control — recolección, cargue, validación, administración. La diapositiva da elementos de apoyo; el detalle lo cuenta quien presenta, que ya ha operado el ciclo.">
     <p class="kicker"><b>03</b> La maquila</p>
     <h2>Una maquila de datos<br>con puntos de control</h2>
 
@@ -586,10 +717,12 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
 
         <!-- entrada: cubo de datos crudos -->
         <g>
-            <path class="trazo trazo-animado" style="--largo:200"
-                  d="M 110 150 L 140 136 L 170 150 L 170 182 L 140 196 L 110 182 Z"/>
-            <path class="trazo trazo-fino" d="M 110 150 L 140 164 L 170 150"/>
-            <line class="trazo trazo-fino" x1="140" y1="164" x2="140" y2="196"/>
+            <g class="cubo-crudo">
+                <path class="trazo trazo-animado" style="--largo:200"
+                      d="M 110 150 L 140 136 L 170 150 L 170 182 L 140 196 L 110 182 Z"/>
+                <path class="trazo trazo-fino" d="M 110 150 L 140 164 L 170 150"/>
+                <line class="trazo trazo-fino" x1="140" y1="164" x2="140" y2="196"/>
+            </g>
             <text x="140" y="222" text-anchor="middle">dato crudo</text>
         </g>
 
@@ -600,6 +733,7 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         <g>
             <path class="trazo trazo-rio trazo-animado" style="--largo:200"
                   d="M 712 158 L 742 132 L 772 158 L 742 190 Z"/>
+            <path class="destello-diamante" d="M 712 158 L 742 132 L 772 158 L 742 190 Z"/>
             <path class="trazo trazo-rio trazo-fino" d="M 712 158 L 742 168 L 772 158" opacity=".8"/>
             <line class="trazo trazo-rio trazo-fino" x1="742" y1="132" x2="742" y2="168" opacity=".8"/>
             <text x="742" y="222" text-anchor="middle" fill="#2B8FE0">el indicador</text>
@@ -614,7 +748,7 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
 
     <p class="frase">De cada conjunto se extraen indicadores — o el organismo los carga
     directamente. Formalizada con <strong>todos los puntos de control</strong>:
-    <em>recolección, delegado, validación, administración</em>.</p>
+    <em>recolección, cargue, validación, administración</em>.</p>
 </section>
 
 <!-- ============================================================
@@ -629,7 +763,7 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         <g>
             <rect class="trazo trazo-animado" style="--largo:420" x="365" y="105" width="130" height="110" rx="4"/>
             <path class="trazo trazo-rio" d="M 380 190 L 396 172 L 408 180 L 424 158 L 440 166 L 458 140"/>
-            <circle class="relleno-rio" cx="458" cy="140" r="2.6"/>
+            <circle class="relleno-rio punto-vivo" cx="458" cy="140" r="2.6"/>
             <line class="trazo trazo-fino" x1="380" y1="124" x2="440" y2="124"/>
             <line class="trazo trazo-fino" x1="380" y1="133" x2="420" y2="133"/>
             <text x="430" y="238" text-anchor="middle" class="rotulo">el indicador</text>
@@ -668,9 +802,9 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         <g>
             <rect class="trazo trazo-fino" x="656" y="56" width="84" height="54" rx="12"/>
             <path class="trazo trazo-fino" d="M 674 110 L 668 124 L 686 110"/>
-            <circle class="relleno-rio" cx="688" cy="83" r="2.2"/>
-            <circle class="relleno-rio" cx="700" cy="83" r="2.2"/>
-            <circle class="relleno-rio" cx="712" cy="83" r="2.2"/>
+            <circle class="relleno-rio tecla-chat" cx="688" cy="83" r="2.2" style="animation-delay:0.00s"/>
+            <circle class="relleno-rio tecla-chat" cx="700" cy="83" r="2.2" style="animation-delay:0.18s"/>
+            <circle class="relleno-rio tecla-chat" cx="712" cy="83" r="2.2" style="animation-delay:0.36s"/>
             <text x="698" y="136" text-anchor="middle" font-size="9.5">Don Datico</text>
         </g>
 
@@ -700,7 +834,7 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
 <!-- ============================================================
      6 · INSTRUMENTOS Y CIERRE — capacidad, gamificación, 3D
      ============================================================ -->
-<section class="diapositiva" data-notas="Sexta y última: los instrumentos que ya no miden indicadores sino la capacidad estadística del Distrito — el FICED, el taller de gestión de datos institucionales, la hoja de vida de los organismos; es la última etapa de desarrollo y está en proceso, se menciona así. Y el cierre: la gamificación de la plataforma para nuevos y diferentes públicos, coronada por el ecosistema de datos en 3D de todo el Distrito. La presentación muere mostrando ese ecosistema.">
+<section class="diapositiva" data-notas="Sexta y última: los instrumentos que ya no miden indicadores sino la capacidad estadística del Distrito — el ICED (índice que nace del formulario FICED), el taller de gestión de datos institucionales, la hoja de vida de los organismos; es la última etapa de desarrollo y está en proceso, se menciona así. Y el cierre: la gamificación de la plataforma para nuevos y diferentes públicos, coronada por el ecosistema de datos en 3D de todo el Distrito. La presentación muere mostrando ese ecosistema.">
     <p class="kicker"><b>05</b> Instrumentos y nuevos públicos</p>
     <h2>Medir la capacidad misma.<br>Jugar con el dato.</h2>
 
@@ -708,14 +842,14 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         <div class="hito">
             <svg viewBox="0 0 80 80" aria-hidden="true">
                 <circle class="trazo" cx="40" cy="40" r="26" fill="none" stroke-width="1.6" stroke="var(--tinta)"/>
-                <path d="M 40 40 L 54 26" stroke="var(--rio)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                <path d="M 40 40 L 54 26" stroke="var(--rio)" stroke-width="2.2" fill="none" stroke-linecap="round" class="aguja-gauge" style="transform-origin:40px 40px;--dur-aguja:6s"/>
                 <path d="M 22 40 A 18 18 0 0 1 58 40" fill="none" stroke="var(--tinta)" stroke-width="1" opacity=".55"/>
                 <circle cx="40" cy="40" r="3" fill="var(--tinta)"/>
                 <line x1="40" y1="14" x2="40" y2="19" stroke="var(--tinta)" stroke-width="1"/>
                 <line x1="22" y1="24" x2="26" y2="28" stroke="var(--tinta)" stroke-width="1"/>
                 <line x1="58" y1="24" x2="54" y2="28" stroke="var(--tinta)" stroke-width="1"/>
             </svg>
-            <p class="hito-nombre">FICED</p>
+            <p class="hito-nombre">ICED</p>
             <p class="hito-desc">El índice que mide la capacidad estadística del Distrito</p>
         </div>
         <div class="hito">
@@ -733,13 +867,19 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         <div class="hito">
             <svg viewBox="0 0 80 80" aria-hidden="true">
                 <!-- ciudad isométrica -->
-                <path d="M 20 58 L 30 52 L 40 58 L 30 64 Z" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
-                <path d="M 30 52 L 30 38 L 40 44 L 40 58" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
-                <path d="M 20 58 L 20 44 L 30 38" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
-                <path d="M 42 62 L 52 56 L 62 62 L 52 68 Z" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
-                <path d="M 52 56 L 52 32 L 62 38 L 62 62" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
-                <path d="M 42 62 L 42 38 L 52 32" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
-                <path d="M 47 28 L 57 22 L 67 28 L 57 34 Z" fill="none" stroke="var(--rio)" stroke-width="1.8"/>
+                <g class="cubo-flota" style="--dur-cubo:5.2s;--demora-cubo:0s">
+                    <path d="M 20 58 L 30 52 L 40 58 L 30 64 Z" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                    <path d="M 30 52 L 30 38 L 40 44 L 40 58" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                    <path d="M 20 58 L 20 44 L 30 38" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                </g>
+                <g class="cubo-flota" style="--dur-cubo:6.1s;--demora-cubo:-2.1s">
+                    <path d="M 42 62 L 52 56 L 62 62 L 52 68 Z" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                    <path d="M 52 56 L 52 32 L 62 38 L 62 62" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                    <path d="M 42 62 L 42 38 L 52 32" fill="none" stroke="var(--tinta)" stroke-width="1.4"/>
+                </g>
+                <g class="cubo-flota" style="--dur-cubo:4.4s;--demora-cubo:-1.3s">
+                    <path d="M 47 28 L 57 22 L 67 28 L 57 34 Z" fill="none" stroke="var(--rio)" stroke-width="1.8"/>
+                </g>
             </svg>
             <p class="hito-nombre">Ecosistema 3D</p>
             <p class="hito-desc">La gamificación de la plataforma para nuevos públicos</p>
@@ -765,11 +905,11 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
     <div class="creditos-lista">
         <div class="cred-fila"><span class="cred-rol">Dirección · Departamento Administrativo de Planeación</span><span class="cred-nom">Vanessa Fernanda López Rojas</span></div>
         <div class="cred-fila"><span class="cred-rol">Subdirección de Desarrollo Integral</span><span class="cred-nom">Alejandra María Mejía Rua</span></div>
-        <div class="cred-fila"><span class="cred-rol">Dirección del equipo técnico y diseño del sistema</span><span class="cred-nom">Carlos Andrés Torres Ricaurte</span></div>
+        <div class="cred-fila"><span class="cred-rol">Coordinación del equipo técnico · diseño del sistema</span><span class="cred-nom">Carlos Andrés Torres Ricaurte</span></div>
         <div class="cred-fila"><span class="cred-rol">Diseño y evaluación de experiencia de usuario · gestión de recursos</span><span class="cred-nom">María Eugenia Peláez Caporali</span></div>
-        <div class="cred-fila"><span class="cred-rol">FICED · modelo de datos · testing</span><span class="cred-nom">Jenifer Gallego Gonzales</span></div>
-        <div class="cred-fila"><span class="cred-rol">Línea editorial · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Lady Maritza Otálora Sevilla</span></div>
-        <div class="cred-fila"><span class="cred-rol">Módulo de satisfacción · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Diana Marcela Bahos Mendoza</span></div>
+        <div class="cred-fila"><span class="cred-rol">Planeación estadística · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Lady Maritza Otálora Sevilla</span></div>
+        <div class="cred-fila"><span class="cred-rol">FICED · modelo de datos · testing</span><span class="cred-nom">Jennifer Gallego González</span></div>
+        <div class="cred-fila"><span class="cred-rol">Medición de satisfacción · diseño y evaluación de experiencia de usuario</span><span class="cred-nom">Diana Marcela Bahos Mendoza</span></div>
         <div class="cred-fila"><span class="cred-rol">Operación · gestión administrativa · testing</span><span class="cred-nom">Sebastián Castro Santana</span></div>
         <div class="cred-fila"><span class="cred-rol">Diseño, desarrollo y programación</span><span class="cred-nom">Andrés Felipe Miranda Gómez</span></div>
         <div class="cred-fila cred-apoyo"><span class="cred-rol">Agradecimientos especiales · Taller de gestión de datos institucionales — apoyo del DADII</span><span class="cred-nom">Francisco Millan</span></div>
@@ -819,6 +959,15 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
             li.setAttribute('x2', x); li.setAttribute('y2', y);
             li.setAttribute('class', 'trazo trazo-fino');
             red.appendChild(li);
+            // guión luminoso que viaja del organismo al comité — capa
+            // ambiental sobre la línea sólida, reloj propio por línea
+            const fl = document.createElementNS(NS, 'line');
+            fl.setAttribute('x1', cx); fl.setAttribute('y1', cy);
+            fl.setAttribute('x2', x); fl.setAttribute('y2', y);
+            fl.setAttribute('class', 'flujo-organismo');
+            fl.style.setProperty('--dur-flujo', (6 + Math.random() * 3).toFixed(2) + 's');
+            fl.style.setProperty('--demora-flujo', (-Math.random() * 8).toFixed(2) + 's');
+            red.appendChild(fl);
             // nodo: cuadrado rotado (organismo) o círculo pequeño
             if (i % 3 === 0) {
                 const sq = document.createElementNS(NS, 'rect');
@@ -851,7 +1000,7 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
         const NS = 'http://www.w3.org/2000/svg';
         const pasos = [
             { x: 280, n: '1', nombre: 'recolección' },
-            { x: 400, n: '2', nombre: 'delegado' },
+            { x: 400, n: '2', nombre: 'cargue' },
             { x: 520, n: '3', nombre: 'validación' },
             { x: 630, n: '4', nombre: 'administración' },
         ];
@@ -866,7 +1015,9 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
             // banderín
             const band = document.createElementNS(NS, 'path');
             band.setAttribute('d', `M ${p.x} 132 L ${p.x + 26} 138 L ${p.x} 144 Z`);
-            band.setAttribute('class', 'relleno-tinta');
+            band.setAttribute('class', 'relleno-tinta bandera-viva');
+            band.style.setProperty('transform-origin', `${p.x}px 138px`);
+            band.style.setProperty('--dur-bandera', (2.6 + i * 0.45).toFixed(2) + 's');
             comp.appendChild(band);
             // número y nombre
             const num = document.createElementNS(NS, 'text');
@@ -906,8 +1057,10 @@ h1 { font-size: clamp(40px, 6vw, 76px); }
             const li = document.createElementNS(NS, 'line');
             li.setAttribute('x1', x1); li.setAttribute('y1', y1);
             li.setAttribute('x2', x2); li.setAttribute('y2', y2);
-            li.setAttribute('class', 'trazo trazo-fino');
+            li.setAttribute('class', 'trazo trazo-fino radio-vivo');
             li.setAttribute('stroke-dasharray', '2 4');
+            li.style.setProperty('--dur-radio', (2.4 + Math.random() * 1.2).toFixed(2) + 's');
+            li.style.setProperty('--demora-radio', (-Math.random() * 3).toFixed(2) + 's');
             radios.appendChild(li);
             const ci = document.createElementNS(NS, 'circle');
             ci.setAttribute('cx', x2); ci.setAttribute('cy', y2);

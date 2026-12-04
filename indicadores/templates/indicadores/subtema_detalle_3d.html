@@ -2932,12 +2932,14 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
     const xrCtrl1 = renderer.xr.getController(1);
     camRig.add(xrCtrl0, xrCtrl1);
 
-    // Rayo láser diestro: línea fina cian + punta de impacto
-    const laserGeo = new THREE.BufferGeometry().setFromPoints(
-        [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
-    const laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({
-        color: 0x66e0ff, transparent: true, opacity: .55 }));
-    laser.scale.z = 30;
+    // Rayo láser diestro: cilindro fino cian + punta de impacto
+    // (una THREE.Line sería 1px de pantalla sin importar la distancia —
+    // parpadea y no fusiona bien en estéreo)
+    const laserGeo = new THREE.CylinderGeometry(.004, .004, 30, 6, 1, true);
+    laserGeo.rotateX(-Math.PI / 2);      // eje Y → -Z (frente del mando)
+    laserGeo.translate(0, 0, -15);       // origen en la empuñadura
+    const laser = new THREE.Mesh(laserGeo, new THREE.MeshBasicMaterial({
+        color: 0x66e0ff, transparent: true, opacity: .55, depthWrite: false }));
     laser.visible = false;
     const laserPunta = new THREE.Mesh(
         new THREE.SphereGeometry(.12, 10, 10),
@@ -3055,19 +3057,28 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
         xrState.barraHoverXR = null;
     });
 
-    /* Polling de los inputSources: thumbsticks → teclas virtuales.
+    /* Polling de los inputSources: thumbsticks → input ANALÓGICO.
+       El vuelo digital (teclas virtuales todo-o-nada) arrancaba a velocidad
+       plena instantáneamente y por frame — en el visor a 72-90Hz giraba 50%
+       más rápido que en pantalla: los "saltos de ángulo" reportados.
        Gatillo diestro → fija/suelta la ficha de datos. */
     const _xrBotonesPrev = [false, false];
+    // deadzone + reescalado: respuesta continua 0→1 tras el umbral —
+    // media deflexión del stick = media velocidad de vuelo/giro
+    const _dzr = v => {
+        const a = Math.abs(v);
+        if (a < .18) return 0;
+        return Math.sign(v) * Math.min(1, (a - .18) / .82);
+    };
+    xrState.stLX = 0; xrState.stLY = 0; xrState.stRY = 0;
     function pollXR() {
-        if (!renderer.xr.isPresenting) return;
+        if (!renderer.xr.isPresenting) {
+            xrState.stLX = xrState.stLY = xrState.stRY = 0;
+            return;
+        }
         const session = renderer.xr.getSession?.();
         if (!session) return;
-        const dz = v => Math.abs(v) < .3 ? 0 : v;
-        // Apagar teclas del frame anterior (los sticks vuelven a
-        // centro solos — no hay keyup en thumbstick)
-        gameState.teclas['w'] = gameState.teclas['s'] = false;
-        gameState.teclas['a'] = gameState.teclas['d'] = false;
-        gameState.teclas[' '] = gameState.teclas['shift'] = false;
+        xrState.stLX = xrState.stLY = xrState.stRY = 0;   // se recalculan por frame
         let ci = 0;
         for (const src of session.inputSources) {
             const gp = src.gamepad;
@@ -3076,25 +3087,30 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             const ax = i => gp.axes[i] || 0;
             const bx = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
             // Thumbstick XR estándar en axes[2],[3], fallback [0],[1]
-            const sx = dz(ax(2) || ax(0)), sy = dz(ax(3) || ax(1));
+            const sx = ax(2) || ax(0), sy = ax(3) || ax(1);
             if (src.handedness === 'left') {
                 xrState.ctrlIzq = ctrl;
                 if (hudSprite.parent !== ctrl) ctrl.add(hudSprite);
-                gameState.teclas['w'] = sy < 0;
-                gameState.teclas['s'] = sy > 0;
-                gameState.teclas['a'] = sx < 0;
-                gameState.teclas['d'] = sx > 0;
+                xrState.stLX = _dzr(sx);   // giro: izquierda negativo
+                xrState.stLY = _dzr(sy);   // avance: empujar negativo
             } else if (src.handedness === 'right') {
                 xrState.ctrlDer = ctrl;
                 if (laser.parent !== ctrl) ctrl.add(laser);
-                gameState.teclas[' '] = sy < 0;       // empujar: subir
-                gameState.teclas['shift'] = sy > 0;   // halar: bajar
+                xrState.stRY = _dzr(sy);   // vertical: empujar negativo = subir
                 // Gatillo: borde de subida → fijar/soltar ficha
                 const fuego = bx(0);
                 if (fuego && !_xrBotonesPrev[ci] && xrState.barraHoverXR) {
                     xrState.fijada = !xrState.fijada;
                 }
                 _xrBotonesPrev[ci] = fuego;
+                // A: borde de subida → baile de salsa (la tecla B no
+                // existe en el mando — la fiesta quedaba fuera del VR)
+                const bailar = bx(4);
+                if (bailar && !xrState._prevBaile) {
+                    daticoAnim.baileManual = !daticoAnim.baileManual;
+                    daticoAnim.bailando = daticoAnim.baileManual;
+                }
+                xrState._prevBaile = bailar;
             }
             ci++;
         }
@@ -4047,43 +4063,59 @@ function iniciarExperiencia3D(container, containerId, grafico, esMobil) {
             let moviendose = false;
             let velGiro = 0, velVertical = 0;   // alimentan el banking/pitch
             
-            // A/D: Rotar el loro (girar izquierda/derecha)
-            if (gameState.teclas['a']) {
-                donDatico.rotation.y += gameState.velocidadRotacion;
-                velGiro = gameState.velocidadRotacion;   // banking hacia el giro
+            // Input unificado: digital en pantalla, analógico en VR.
+            // Las velocidades están en unidades/frame@60fps — el factor
+            // paso las convierte a por-segundo (antes el giro era por
+            // frame crudo: en el visor a 90Hz giraba 1.5× más rápido
+            // que en desktop, de ahí los "saltos de ángulo").
+            const enXR = renderer.xr.isPresenting;
+            const paso = 60 * dt;
+            let giro = 0, avance = 0, vertical = 0;
+            if (enXR) {
+                giro = -(xrState.stLX || 0);        // stick izq X: +izquierda
+                avance = -(xrState.stLY || 0);      // empujar = adelante
+                vertical = -(xrState.stRY || 0);    // empujar = subir
+            } else {
+                giro = (gameState.teclas['a'] ? 1 : 0)
+                     - (gameState.teclas['d'] ? 1 : 0);
+                avance = (gameState.teclas['w'] ? 1 : 0)
+                       - (gameState.teclas['s'] ? 1 : 0);
+                vertical = (gameState.teclas[' '] ? 1 : 0)
+                         - (gameState.teclas['shift'] ? 1 : 0);
             }
-            if (gameState.teclas['d']) {
-                donDatico.rotation.y -= gameState.velocidadRotacion;
-                velGiro = -gameState.velocidadRotacion;
+
+            // Giro proporcional: media deflexión = medio ritmo de giro
+            if (giro) {
+                const dg = giro * gameState.velocidadRotacion * paso;
+                donDatico.rotation.y += dg;
+                velGiro = dg;   // banking hacia el giro
             }
-            
-            // W/S: Mover adelante/atrás en la dirección que mira el loro
-            if (gameState.teclas['w']) {
-                // Avanzar hacia adelante (dirección que mira el loro)
-                const direccion = new THREE.Vector3(0, 0, 1); // Adelante en espacio local
-                direccion.applyQuaternion(donDatico.quaternion); // Rotar según orientación del loro
-                donDatico.position.x += direccion.x * gameState.velocidad;
-                donDatico.position.z += direccion.z * gameState.velocidad;
+
+            // Avance/retroceso proporcional. EN VR adelante es donde
+            // mira el USUARIO (yaw de la cabeza en el mundo), no el
+            // ave: al mirar de lado y empujar el stick, volar hacia el
+            // morro del ave se sentía como "sentido invertido".
+            if (avance) {
+                const direccion = new THREE.Vector3(0, 0, 1);
+                if (enXR) {
+                    camera.getWorldDirection(direccion);
+                    direccion.y = 0;   // planar: no volar al suelo al mirar abajo
+                    if (direccion.lengthSq() > 1e-6) direccion.normalize();
+                    else direccion.set(0, 0, 1);
+                } else {
+                    direccion.applyQuaternion(donDatico.quaternion);
+                }
+                const dv = gameState.velocidad * avance * paso;
+                donDatico.position.x += direccion.x * dv;
+                donDatico.position.z += direccion.z * dv;
                 moviendose = true;
             }
-            if (gameState.teclas['s']) {
-                // Retroceder (dirección opuesta)
-                const direccion = new THREE.Vector3(0, 0, -1); // Atrás en espacio local
-                direccion.applyQuaternion(donDatico.quaternion);
-                donDatico.position.x += direccion.x * gameState.velocidad;
-                donDatico.position.z += direccion.z * gameState.velocidad;
-                moviendose = true;
-            }
-            
-            // Espacio/Shift: Subir/Bajar
-            if (gameState.teclas[' ']) { // Espacio para subir
-                donDatico.position.y += gameState.velocidad * 0.5;
-                velVertical = gameState.velocidad * 0.5;
-                moviendose = true;
-            }
-            if (gameState.teclas['shift']) { // Shift para bajar
-                donDatico.position.y -= gameState.velocidad * 0.5;
-                velVertical = -gameState.velocidad * 0.5;
+
+            // Subir/bajar proporcional
+            if (vertical) {
+                const dy = vertical * gameState.velocidad * 0.5 * paso;
+                donDatico.position.y += dy;
+                velVertical = dy;
                 moviendose = true;
             }
 

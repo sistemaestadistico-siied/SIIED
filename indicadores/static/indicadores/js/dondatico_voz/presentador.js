@@ -84,6 +84,44 @@ function _init(container, glbUrl, opciones = {}) {
       });
     }
 
+    // Push-to-talk en el mando VR: el gatillo alterna la escucha de voz
+    // (el endpointer de voz.js cierra el turno tras la pausa y envía la
+    // consulta — no hace falta segunda pulsación). Pulso háptico al
+    // empezar a escuchar como confirmación física.
+    P._xrCtrls = [];
+    function _setupXRInput() {
+        for (let i = 0; i < 2; i++) {
+            const ctrl = P.renderer.xr.getController(i);
+            ctrl.addEventListener('selectstart', (ev) => {
+                if (!window.DDVoz) return;
+                window.DDVoz.toggle();
+                try {
+                    const gp = ev.data && ev.data.gamepad;
+                    const act = gp && gp.hapticActuators && gp.hapticActuators[0];
+                    if (act && act.pulse) act.pulse(0.5, 120);
+                } catch (x) { /* sin hápticos */ }
+            });
+            // Al rig, no a la escena: el rig lleva el desplazamiento
+            // de butaca (+3.3m) — en la raíz las manos quedaban 3.3m
+            // corridas de su posición real
+            P.camRig.add(ctrl);
+            // Orbe en la muñeca: presencia de mano mínima + feedback
+            // de escucha (pulso rojo cuando el micrófono está abierto)
+            const orbe = new THREE.Mesh(
+                new THREE.SphereGeometry(0.016, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0x4fd1c5, transparent: true, opacity: 0.85 }));
+            orbe.position.set(0, 0.01, 0.02);
+            ctrl.add(orbe);
+            ctrl.userData.orbe = orbe;
+            P._xrCtrls.push(ctrl);
+        }
+    }
+    P.renderer.xr.addEventListener('sessionstart', _setupXRInput);
+    P.renderer.xr.addEventListener('sessionend', () => {
+        P._xrCtrls.forEach((c) => { if (c.parent) c.parent.remove(c); });
+        P._xrCtrls = [];
+    });
+
     // Luces: key cálida + fill fría + contraluz suave (de día);
     // de noche la key es la luna (fría, tenue) y el fill lo dan los
     // bombillos ámbar de la Calle del Sabor.
@@ -1099,14 +1137,41 @@ function _tick() {
     // usuario (componer el pitch del lookAt hacía mirar al suelo con
     // la cabeza nivelada). Solo XZ + yaw pasan al rig.
     if (P.renderer.xr.isPresenting) {
-        if (!P._eulTmp) P._eulTmp = new THREE.Euler();
-        P._eulTmp.setFromQuaternion(P.camera.quaternion, 'YXZ');
-        P.camRig.position.set(
-            P.camera.position.x, 0, P.camera.position.z);
-        P.camRig.quaternion.setFromEuler(
-            P._eulTmp.set(0, P._eulTmp.y, 0, 'YXZ'));
+        // ESPECTADOR FIJO: en VR el usuario NO sigue al director. Los
+        // planos cinematográficos son close-ups de la cara de Don Datico
+        // pensados para pantalla — arrastrar la cabeza del usuario a esas
+        // posiciones lo planta dentro del rostro del personaje (el bug
+        // reportado: "cámara a la altura de la cabeza del presentador") y
+        // el movimiento impuesto de cámara es la primera causa de mareo
+        // en VR. Butaca estable a 3.3m del escenario, altura real del HMD
+        // (local-floor), mirada 100% libre del usuario.
+        P.camRig.position.set(0, 0, 3.3);
+        P.camRig.quaternion.identity();
         P.camera.position.set(0, 0, 0);
         P.camera.quaternion.identity();
+        P._xrEstaba = true;
+        // Feedback de escucha en la muñeca: teal en reposo, rojo
+        // pulsante cuando el micrófono está abierto — sin dom-overlay
+        // no hay otra señal visible dentro del visor
+        const escuchando = window.DDVoz && window.DDVoz.estaEscuchando
+            && window.DDVoz.estaEscuchando();
+        for (const c of P._xrCtrls) {
+            const orbe = c.userData.orbe;
+            if (!orbe) continue;
+            if (escuchando) {
+                const pulso = 0.7 + Math.sin(t * 9) * 0.3;
+                orbe.material.color.setRGB(1, 0.25 * pulso, 0.2 * pulso);
+                orbe.scale.setScalar(1 + Math.sin(t * 9) * 0.25);
+            } else {
+                orbe.material.color.setHex(0x4fd1c5);
+                orbe.scale.setScalar(1);
+            }
+        }
+    } else if (P._xrEstaba) {
+        // Al salir de VR el rig vuelve a identidad para el modo plano
+        P.camRig.position.set(0, 0, 0);
+        P.camRig.quaternion.identity();
+        P._xrEstaba = false;
     }
 
     if (P.fx) P.fx.render(dt);         // composer; en XR render directo

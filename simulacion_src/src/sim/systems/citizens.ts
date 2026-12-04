@@ -117,10 +117,12 @@ export function updateCitizens(state: GameState): void {
     }
 
     if (citizen.activity === 'toWork' || citizen.activity === 'toHome') {
-      // 4 losetas/tick: el traslado abstrae transporte (bus, bici, moto),
-      // no solo caminata. A 2 losetas/tick la orilla oriental era
-      // inhabitable — el obrero jamás llegaba antes del regreso forzoso.
-      const result = advanceRoute(citizen.location, citizen.route, 4);
+      // 6 losetas/tick: el traslado abstrae transporte (bus, bici, moto),
+      // no solo caminata. La velocidad escala con el valle: al ampliar el
+      // mapa ×1.5 la orilla oriental volvió a quedar inhabitable a 4/tick
+      // (ida y vuelta imposible dentro de la jornada) — mismo criterio que
+      // la corrección original de 2→4.
+      const result = advanceRoute(citizen.location, citizen.route, 6);
       citizen.location = result.location;
       if (result.arrived) {
         if (citizen.activity === 'toWork') {

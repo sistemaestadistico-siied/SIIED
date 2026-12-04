@@ -164,6 +164,20 @@
         iniciarEscucha();
     });
 
+    // API pública para el push-to-talk del mando VR (y cualquier otro
+    // disparador no-DOM): un solo gesto basta — el endpointer cierra el
+    // turno solo tras la pausa y dispara el envío.
+    window.DDVoz = {
+        iniciarEscucha: iniciarEscucha,
+        detenerEscucha: detenerEscucha,
+        toggle: function () {
+            if (escuchando) detenerEscucha();
+            else iniciarEscucha();
+        },
+        estaEscuchando: function () { return escuchando; },
+        soportaSTT: soportaSTT,
+    };
+
     // Pantalla completa del escenario
     const btnFs = $('dvz-fs');
     if (btnFs) btnFs.addEventListener('click', () => {

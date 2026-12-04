@@ -8,7 +8,7 @@ import { amount } from '../src/sim/goods';
     const state = createInitialState();
     state.citizens = [];
     state.vehicles = [];
-    const mill = createBuilding(state, 'sugarMill', 34, 25, true);
+    const mill = createBuilding(state, 'sugarMill', 34, 39, true);
     mill.inputs.sugarcane = 20;
     const simulation = new Simulation(state);
 
@@ -22,11 +22,11 @@ import { amount } from '../src/sim/goods';
     const simulation = new Simulation();
     // Mecánica pura: los desastres aleatorios se prueban aparte
     simulation.state.disastersEnabled = false;
-    expect(simulation.placeBuilding('sugarcaneFarm', 47, 25).ok).toBe(true);
-    expect(simulation.placeBuilding('sugarcaneFarm', 50, 25).ok).toBe(true);
-    expect(simulation.placeBuilding('sugarcaneFarm', 53, 25).ok).toBe(true);
-    // Coordenada verificada dentro del patio industrial (x24-35, z24-27)
-    expect(simulation.placeBuilding('sugarMill', 30, 25).ok).toBe(true);
+    expect(simulation.placeBuilding('sugarcaneFarm', 47, 39).ok).toBe(true);
+    expect(simulation.placeBuilding('sugarcaneFarm', 50, 39).ok).toBe(true);
+    expect(simulation.placeBuilding('sugarcaneFarm', 53, 39).ok).toBe(true);
+    // Coordenada verificada dentro del patio industrial (x24-35, z38-41)
+    expect(simulation.placeBuilding('sugarMill', 30, 39).ok).toBe(true);
     expect(simulation.acceptContract().ok).toBe(true);
 
     const limit = simulation.state.contract.deadline;
@@ -47,7 +47,7 @@ import { amount } from '../src/sim/goods';
 
   it('mantiene el determinismo al guardar y restaurar', () => {
     const simulation = new Simulation();
-    simulation.placeBuilding('maizeFarm', 47, 25);
+    simulation.placeBuilding('maizeFarm', 47, 39);
     simulation.runTicks(80);
     const restored = new Simulation(JSON.parse(simulation.save()));
 

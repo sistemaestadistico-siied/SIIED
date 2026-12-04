@@ -27,7 +27,7 @@ describe('tránsito y almanaque', () => {
     expect(summary.buildings.jobsFilled).toBe(14);
     expect(summary.buildings.jobsTotal).toBe(14);
     expect(summary.fleet.total).toBe(2);
-    expect(summary.fleet.roadTiles).toBe(110);
+    expect(summary.fleet.roadTiles).toBe(165);
     expect(new Set(state.roads).size).toBe(state.roads.length);
   });
 });

@@ -388,7 +388,14 @@ export class Engine extends Emitter {
         // "Enter VR": auto-deshabilitado cuando no hay WebXR.
         if (navigator.xr && navigator.xr.isSessionSupported) {
       navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
-        if (ok) document.body.appendChild(VRButton.createButton(this.renderer));
+        if (!ok) return;
+        // dom-overlay: el HUD (DOM) se proyecta como capa dentro del
+        // visor y la mano actúa de puntero (Quest Browser). Es feature
+        // OPCIONAL: visores sin soporte entran igual, solo sin overlay.
+        document.body.appendChild(VRButton.createButton(this.renderer, {
+            optionalFeatures: ['dom-overlay'],
+            domOverlay: { root: document.body },
+        }));
       });
     }
 
@@ -758,12 +765,29 @@ export class Engine extends Emitter {
         }
     }
 
+    /* Pulso háptico si el mando lo soporta — silencioso si no. */
+    _hapticPulso(src, intensidad, ms) {
+        const actuador = src?.gamepad?.hapticActuators?.[0];
+        if (!actuador?.pulse) return;
+        try { actuador.pulse(intensidad, ms); } catch (x) { /* sin hápticos */ }
+    }
+
     /* Mandos XR (Quest/Pico): stick izq mueve, stick der snap-turn,
        gatillo escáner, squeeze aim, A/B salto/agacharse, X recarga. */
     _pollXR(dt) {
         const session = this.renderer.xr.getSession?.();
-        if (!session || !this.renderer.xr.isPresenting) return;
+        if (!session || !this.renderer.xr.isPresenting) {
+            this._xrStrafe = 0; this._xrForward = 0;
+            return;
+        }
         const dz = v => Math.abs(v) < .17 ? 0 : v;
+        // deadzone + reescalado: respuesta 0→1 continua tras el umbral —
+        // la deflexión del stick se traduce en velocidad proporcional
+        const dzr = v => {
+            const a = Math.abs(v);
+            if (a < .17) return 0;
+            return Math.sign(v) * Math.min(1, (a - .17) / (1 - .17));
+        };
         for (const src of session.inputSources) {
             const gp = src.gamepad;
             if (!gp) continue;
@@ -772,13 +796,17 @@ export class Engine extends Emitter {
             // Thumbstick estándar XR en axes[2],[3] (fallback [0],[1])
             const sx = dz(ax(2) || ax(0)), sy = dz(ax(3) || ax(1));
             if (src.handedness === 'left') {
-                this._teclaVirtual('KeyW', sy < -.3);
-                this._teclaVirtual('KeyS', sy > .3);
-                this._teclaVirtual('KeyA', sx < -.3);
-                this._teclaVirtual('KeyD', sx > .3);
+                // Locomoción analógica real: el mando XR no se degrada a
+                // teclas todo-o-nada (ese era el movimiento a saltos) —
+                // la física escala la velocidad con la deflexión del stick
+                this._xrStrafe = dzr(sx);
+                this._xrForward = dzr(-sy);
                 this._teclaVirtual('ShiftLeft', bx(3));
                 this._teclaVirtual('KeyR', bx(4));        // X: recargar
+                this._teclaVirtual('Digit1', bx(5));      // Y: decisión 1 de campaña
+                this._teclaVirtual('Digit2', bx(1));      // grip izq: decisión 2
             } else if (src.handedness === 'right') {
+                this._srcDer = src;   // referencia para pulsos fuera de este loop
                 // Snap turn 30° con borde (confort, sin giro continuo)
                 if (Math.abs(sx) > .6 && this._snapListo !== false) {
                     this.jugador.yaw -= Math.sign(sx) * (Math.PI / 6);
@@ -787,11 +815,24 @@ export class Engine extends Emitter {
                 const fuego = bx(0), aim = bx(1);
                 if (fuego !== this.mouseDown) {
                     this.mouseDown = fuego;
-                    if (fuego && this.activo && this.jugador.vivo) this.sfx.scan();
+                    if (fuego && this.activo && this.jugador.vivo) {
+                        this.sfx.scan();
+                        // confirmación física del disparo: golpe seco y corto
+                        this._hapticPulso(src, 0.7, 90);
+                    }
+                }
+                // rumor continuo del haz mientras el escáner está activo
+                if (fuego && this.activo && this.jugador.vivo) {
+                    this._hapticT = (this._hapticT ?? 0) - dt;
+                    if (this._hapticT <= 0) {
+                        this._hapticPulso(src, 0.22, 55);
+                        this._hapticT = 0.16;
+                    }
                 }
                 if (aim !== this.mouseDer) this.mouseDer = aim;
                 this._teclaVirtual('Space', bx(4));       // A: saltar
                 this._teclaVirtual('KeyC', bx(5));        // B: agacharse
+                this._teclaVirtual('KeyE', bx(3));        // click stick der: interactuar
             }
         }
     }
@@ -966,10 +1007,16 @@ export class Engine extends Emitter {
         if (j.vivo) {
             if (k.KeyW) mv.add(f); if (k.KeyS) mv.sub(f);
             if (k.KeyD) mv.add(r); if (k.KeyA) mv.sub(r);
+            // entrada analógica XR: magnitud proporcional a la deflexión
+            if (this._xrForward || this._xrStrafe) {
+                mv.addScaledVector(f, this._xrForward || 0);
+                mv.addScaledVector(r, this._xrStrafe || 0);
+            }
         }
-        const hayInput = mv.lengthSq() > 0;
+        const magInput = Math.min(mv.length(), 1);
+        const hayInput = magInput > 0;
         if (hayInput) mv.normalize();
-        const corriendo = j.vivo && (k.ShiftLeft || k.ShiftRight) && k.KeyW && !k.KeyS && !j.agachado &&
+        const corriendo = j.vivo && (k.ShiftLeft || k.ShiftRight) && (k.KeyW || (this._xrForward || 0) > .5) && !k.KeyS && !j.agachado &&
             !j.aim && !this.mouseDown && this.t - j.ultEscaneo > .25;
         const vmax = j.agachado ? CROUCH : j.aim ? ADS : corriendo ? SPRINT : WALK;
         // Aceleración + fricción en suelo; control aéreo reducido
@@ -979,7 +1026,7 @@ export class Engine extends Emitter {
             if (sp > 0) vh.multiplyScalar(Math.max(0, sp - sp * FRICCION * dt) / sp);
         }
         if (hayInput) {
-            const add = Math.min((j.grounded ? ACC_SUELO : ACC_AIRE) * dt, vmax - vh.dot(mv));
+            const add = Math.min((j.grounded ? ACC_SUELO : ACC_AIRE) * dt, vmax * magInput - vh.dot(mv));
             if (add > 0) vh.addScaledVector(mv, add);
         }
         const latVel = vh.x * r.x + vh.z * r.z;
@@ -1125,6 +1172,8 @@ export class Engine extends Emitter {
             // Estallido de normalización: estela de partículas y sacudida breve.
             this.particulas.emit(fin, obj.cfg.inofensivo ? 0x46d98b : 0xbfefff, 30, 5, .7, 1.8, 1.6);
             this.sacudir(.07);
+            // estallido háptico: la normalización se siente en la mano
+            this._hapticPulso(this._srcDer, 1.0, 170);
             this.scan.bot = null; this.scan.prog = 0;
             this.haz.ocultar(); vm.escaneoFX(false, 0);
             this.audio.scanHum(false);

@@ -22,7 +22,7 @@ const CATEGORY_NAMES = {
   infraestructura: 'Infraestructura', poblacion: 'Población', produccion: 'Producción', comercio: 'Comercio', turismo: 'Turismo',
 };
 
-function BuildButton({ game, type }: { game: GameController; type: BuildingType }) {
+function BuildButton({ game, type, alElegir }: { game: GameController; type: BuildingType; alElegir?: () => void }) {
   const definition = BUILDINGS[type];
   const uniqueExists = definition.unique && game.simulation.state.buildings.some((building) => building.type === type);
   const selected = game.tool?.kind === 'building' && game.tool.type === type;
@@ -36,7 +36,7 @@ function BuildButton({ game, type }: { game: GameController; type: BuildingType 
     <button
       class={`build-button ${selected ? 'selected' : ''}`}
       disabled={Boolean(uniqueExists)}
-      onClick={() => game.chooseBuilding(type)}
+      onClick={() => { game.chooseBuilding(type); alElegir?.(); }}
       title={tooltip}
     >
       <span class="build-icon" style={{ background: `#${definition.color.toString(16).padStart(6, '0')}` }}><i class={`fa-solid ${BUILDING_ICONS[type]}`} /></span>
@@ -50,6 +50,12 @@ export function App({ game }: { game: GameController }) {
   const [showPopulation, setShowPopulation] = useState(false);
   const [showAlmanac, setShowAlmanac] = useState(false);
   const [muted, setMuted] = useState(false);
+  // Un solo panel desplegado a la vez — estilo Tropico: botones grandes
+  // en el riel, paneles bajo demanda. El mapa manda; los paneles asisten.
+  const [panelAbierto, setPanelAbierto] = useState<'construir' | 'capas' | 'pot' | null>(null);
+  const [categoriaAbierta, setCategoriaAbierta] = useState<string>('produccion');
+  const alternarPanel = (panel: 'construir' | 'capas' | 'pot') =>
+    setPanelAbierto(panelAbierto === panel ? null : panel);
   const state = game.simulation.state;
   const selected = state.buildings.find((building) => building.id === game.selectedId);
   const selectedVehicle = game.selectedVehicleId === null ? undefined
@@ -109,7 +115,7 @@ export function App({ game }: { game: GameController }) {
       <header class="top-hud">
         <div class="brand">
           <span class="brand-mark">C</span>
-          <div><strong>CALI VIVO</strong><small>{cityTier(state.citizens.length).name} · evolución económica</small></div>
+          <div><strong>SIMULADOR DE DESARROLLO ECONÓMICO Y PLANIFICACIÓN URBANA</strong><small>{cityTier(state.citizens.length).name} · evolución económica</small></div>
         </div>
         {(state.effects ?? []).length > 0 && (
           <div class="top-stat effects-stat" title="Eventos de ciudad activos">
@@ -122,73 +128,127 @@ export function App({ game }: { game: GameController }) {
           </div>
         )}
         <a class="brand-back" href="/dominios-3d/" title="Volver al libro 3D del SIIED">‹ SIIED</a>
-        <div class="top-stat money-stat"><span>Tesorería</span><strong class={state.money < 0 ? 'danger-text' : ''}>{money(state.money)}</strong><small>{money(state.stats.lastDailyBalance)} / día base</small></div>
-        <button class="top-stat population-button" onClick={() => setShowPopulation(true)}>
-          <span>Población</span><strong>{state.citizens.length} ciudadanos</strong><small>{unemployed} desempleados · ver registro</small>
-        </button>
-        <button class="top-stat almanac-button" onClick={() => setShowAlmanac(true)}>
-          <span>Almanaque</span><strong>Estadísticas</strong><small>Población · economía · flota</small>
-        </button>
-        <div class="top-stat food-stat"><span>Alimentación</span><strong class={state.stats.foodSatisfaction < 70 ? 'danger-text' : ''}>{state.stats.foodSatisfaction} %</strong><small>cobertura del último día</small></div>
-        {(state.tourism?.visitors ?? 0) > 0 && (
-          <div class="top-stat tourism-stat"><span>Visitantes</span><strong>{state.tourism?.visitors}</strong><small>pernoctando en el Distrito</small></div>
-        )}
         <div class="time-controls">
           <div class="date-display"><strong>{formatDate(state.tick)}</strong><small>1 hora por ciclo</small></div>
           <div class="speed-buttons">
             <button class={state.speed === 0 ? 'active' : ''} onClick={() => game.setSpeed(0)} title="Pausa (Espacio)">Ⅱ</button>
-            {([1, 2, 4] as const).map((speed) => <button class={state.speed === speed ? 'active' : ''} onClick={() => game.setSpeed(speed)}>×{speed}</button>)}
+            {([0.25, 0.5, 1, 2, 4] as const).map((speed) => <button class={state.speed === speed ? 'active' : ''} onClick={() => game.setSpeed(speed)} title={speed < 1 ? `Ritmo pausado — un día dura ${Math.round(12 / speed)} segundos` : undefined}>×{speed}</button>)}
           </div>
-        </div>
-        <div class="save-controls">
-          <button onClick={() => game.saveGame()} title="Guardar partida">Guardar</button>
-          <button onClick={() => game.loadGame()} title="Cargar partida">Cargar</button>
-          <button onClick={() => { const next = !muted; setMuted(next); audio.setMuted(next); }} title={muted ? 'Activar sonido' : 'Silenciar'}>
-            <i class={`fa-solid ${muted ? 'fa-volume-xmark' : 'fa-volume-high'}`} />
-          </button>
         </div>
       </header>
 
-      <aside class="build-panel panel">
-        <div class="panel-heading"><div><span class="section-eyebrow">Ordenanzas</span><h2>Construir</h2></div>{game.tool?.kind === 'building' && <button class="text-button rotate-hint" onClick={() => game.rotateTool()}>Girar ⟳ {game.rotation * 90}°</button>}
-        {game.tool && <button class="text-button" onClick={() => game.setTool(null)}>Cancelar</button>}</div>
-        <button class={`road-button ${game.tool?.kind === 'road' ? 'selected' : ''}`} onClick={() => game.setTool({ kind: 'road' })}>
-          <span class="road-symbol"><i class="fa-solid fa-road" /></span><span><strong>Carretera</strong><small>Arrastre para construir · {money(ROAD_COST)} / tramo</small></span>
+      {/* Riel de herramientas: botones grandes, un panel a la vez */}
+      <nav class="tool-rail">
+        <button class={`rail-button ${panelAbierto === 'construir' ? 'active' : ''}`}
+          onClick={() => alternarPanel('construir')} title="Construir — ordenanzas del Distrito">
+          <i class="fa-solid fa-hammer" /><span>Construir</span>
         </button>
-        <div class="build-list">
-          {(['infraestructura', 'poblacion', 'produccion', 'turismo', 'comercio'] as const).map((category) => (
-            <section class="build-category" key={category}>
-              <h3>{CATEGORY_NAMES[category]}</h3>
-              {BUILD_ORDER.filter((type) => BUILDINGS[type].category === category).map((type) => <BuildButton game={game} type={type} key={type} />)}
-            </section>
-          ))}
-        </div>
-        <div class="overlay-control">
-          <label>Capa del mapa</label>
-          <div class="segmented-control">
+        <button class={`rail-button ${game.tool?.kind === 'road' ? 'active' : ''}`}
+          onClick={() => game.setTool(game.tool?.kind === 'road' ? null : { kind: 'road' })}
+          title={`Carretera — arrastre para construir · ${money(ROAD_COST)} / tramo`}>
+          <i class="fa-solid fa-road" /><span>Vías</span>
+        </button>
+        <button class={`rail-button ${panelAbierto === 'capas' ? 'active' : ''}`}
+          onClick={() => alternarPanel('capas')} title="Capas de lectura del territorio">
+          <i class="fa-solid fa-layer-group" /><span>Capas</span>
+        </button>
+        <button class={`rail-button ${panelAbierto === 'pot' ? 'active' : ''}`}
+          onClick={() => alternarPanel('pot')} title="POT — uso del suelo">
+          <i class="fa-solid fa-map" /><span>POT</span>
+        </button>
+        {game.tool && (
+          <button class="rail-button rail-cancel" onClick={() => game.setTool(null)} title="Cancelar herramienta activa">
+            <i class="fa-solid fa-xmark" /><span>Cancelar</span>
+          </button>
+        )}
+      </nav>
+
+      {panelAbierto === 'construir' && (
+        <aside class="flyout panel build-flyout">
+          <div class="panel-heading"><div><span class="section-eyebrow">Ordenanzas</span><h2>Construir</h2></div>
+            {game.tool?.kind === 'building' && <button class="text-button rotate-hint" onClick={() => game.rotateTool()}>Girar ⟳ {game.rotation * 90}°</button>}
+            <button class="text-button" onClick={() => setPanelAbierto(null)}>Cerrar ×</button>
+          </div>
+          <div class="build-list">
+            {(['infraestructura', 'poblacion', 'produccion', 'turismo', 'comercio'] as const).map((category) => (
+              <section class="build-category" key={category}>
+                <button class={`category-toggle ${categoriaAbierta === category ? 'open' : ''}`}
+                  onClick={() => setCategoriaAbierta(categoriaAbierta === category ? '' : category)}>
+                  <span>{CATEGORY_NAMES[category]}</span>
+                  <i class={`fa-solid fa-chevron-${categoriaAbierta === category ? 'up' : 'down'}`} />
+                </button>
+                {categoriaAbierta === category &&
+                  BUILD_ORDER.filter((type) => BUILDINGS[type].category === category)
+                    .map((type) => <BuildButton game={game} type={type} key={type} alElegir={() => setPanelAbierto(null)} />)}
+              </section>
+            ))}
+          </div>
+        </aside>
+      )}
+
+      {panelAbierto === 'capas' && (
+        <aside class="flyout panel">
+          <div class="panel-heading"><div><span class="section-eyebrow">Lectura territorial</span><h2>Capas del mapa</h2></div>
+            <button class="text-button" onClick={() => setPanelAbierto(null)}>Cerrar ×</button>
+          </div>
+          <div class="flyout-options">
             {([['terrain', 'Terreno', 'fa-mountain'], ['fertility', 'Fertilidad', 'fa-seedling'],
               ['elevation', 'Relieve', 'fa-mountain-sun'], ['logistics', 'Rutas', 'fa-route'],
               ['zoning', 'POT', 'fa-map'], ['empleo', 'Empleo', 'fa-users'],
               ['trafico', 'Tráfico', 'fa-truck-moving']] as Array<[MapOverlay, string, string]>).map(([overlay, label, icon]) => (
-              <button class={game.overlay === overlay ? 'active' : ''} onClick={() => game.setOverlay(overlay)}>
-                <i class={`fa-solid ${icon}`} /> {label}
+              <button class={`flyout-option ${game.overlay === overlay ? 'active' : ''}`} onClick={() => game.setOverlay(overlay)}>
+                <i class={`fa-solid ${icon}`} /><span>{label}</span>
               </button>
             ))}
           </div>
-        </div>
-        <div class="overlay-control pot-control">
-          <label>POT · uso del suelo</label>
-          <div class="segmented-control">
+        </aside>
+      )}
+
+      {panelAbierto === 'pot' && (
+        <aside class="flyout panel">
+          <div class="panel-heading"><div><span class="section-eyebrow">Plan de ordenamiento</span><h2>Uso del suelo</h2></div>
+            <button class="text-button" onClick={() => setPanelAbierto(null)}>Cerrar ×</button>
+          </div>
+          <div class="flyout-options">
             {(['residencial', 'comercial', 'industrial', 'rural', 'verde'] as Zone[]).map((zone) => (
-              <button key={zone} class={game.tool?.kind === 'zone' && game.tool.zone === zone ? 'active' : ''}
-                title={zone} onClick={() => game.setTool({ kind: 'zone', zone })}>
-                <i class={`fa-solid ${ZONE_ICONS[zone]}`} /></button>
+              <button key={zone} class={`flyout-option ${game.tool?.kind === 'zone' && game.tool.zone === zone ? 'active' : ''}`}
+                onClick={() => { game.setTool({ kind: 'zone', zone }); setPanelAbierto(null); }}>
+                <i class={`fa-solid ${ZONE_ICONS[zone]}`} /><span>{zone}</span>
+              </button>
             ))}
-            <button class={game.tool?.kind === 'zone' && game.tool.zone === null ? 'active' : ''}
-              title="Retirar uso" onClick={() => game.setTool({ kind: 'zone', zone: null })}><i class="fa-solid fa-xmark" /></button>
+            <button class={`flyout-option ${game.tool?.kind === 'zone' && game.tool.zone === null ? 'active' : ''}`}
+              onClick={() => { game.setTool({ kind: 'zone', zone: null }); setPanelAbierto(null); }}>
+              <i class="fa-solid fa-xmark" /><span>retirar uso</span>
+            </button>
           </div>
           <small class="pot-counts">Viv {zoneCounts(state.zoning ?? {}).residencial} · Com {zoneCounts(state.zoning ?? {}).comercial} · Ind {zoneCounts(state.zoning ?? {}).industrial} · Agr {zoneCounts(state.zoning ?? {}).rural} · Ver {zoneCounts(state.zoning ?? {}).verde}</small>
           <small class="pot-rule">Ind ≤ 2×Ver · Viv ≤ 2×(Com+Ver) · río = solo verde</small>
+        </aside>
+      )}
+
+      <aside class="kpi-strip panel">
+        <div class="kpi" title={`Balance del último día: ${money(state.stats.lastDailyBalance)}`}>
+          <span>Tesorería</span>
+          <strong class={state.money < 0 ? 'danger-text' : ''}>{money(state.money)}</strong>
+        </div>
+        <button class="kpi kpi-button" onClick={() => setShowPopulation(true)} title="Abrir registro de ciudadanos">
+          <span>Población</span>
+          <strong>{state.citizens.length}{unemployed > 0 ? <small class="kpi-alert">{unemployed} sin empleo</small> : null}</strong>
+        </button>
+        <div class="kpi" title="Cobertura de alimentación del último día">
+          <span>Alimento</span>
+          <strong class={state.stats.foodSatisfaction < 70 ? 'danger-text' : ''}>{state.stats.foodSatisfaction} %</strong>
+        </div>
+        {(state.tourism?.visitors ?? 0) > 0 && (
+          <div class="kpi"><span>Visitantes</span><strong>{state.tourism?.visitors}</strong></div>
+        )}
+        <div class="kpi-actions">
+          <button onClick={() => setShowAlmanac(true)} title="Almanaque — estadísticas de la ciudad"><i class="fa-solid fa-chart-column" /></button>
+          <button onClick={() => game.saveGame()} title="Guardar partida"><i class="fa-solid fa-floppy-disk" /></button>
+          <button onClick={() => game.loadGame()} title="Cargar partida"><i class="fa-solid fa-folder-open" /></button>
+          <button onClick={() => { const next = !muted; setMuted(next); audio.setMuted(next); }} title={muted ? 'Activar sonido' : 'Silenciar'}>
+            <i class={`fa-solid ${muted ? 'fa-volume-xmark' : 'fa-volume-high'}`} />
+          </button>
         </div>
       </aside>
 

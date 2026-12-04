@@ -47,6 +47,7 @@ urlpatterns = [
     path('dominio/', views.dominios, name='dominios'),
     path('modelo/', views.modelo_datos, name='modelo_datos'),
     path('presentacion/', views.presentacion, name='presentacion'),
+    path('vr/', views.vr_hub, name='vr_hub'),
     path('quienes-somos/', views.quienes_somos, name='quienes_somos'),
     path('presentacion-diapositivas/', views.presentacion_slides, name='presentacion_slides'),
     path('documentacion/', views.documentacion, name='documentacion'),

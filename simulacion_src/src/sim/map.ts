@@ -1,7 +1,17 @@
 import type { MapTile, ValleyMap } from './types';
 
-export const MAP_WIDTH = 96;
-export const MAP_HEIGHT = 56;
+export const MAP_WIDTH = 144;
+export const MAP_HEIGHT = 84;
+
+// La geografía se evalúa en coordenadas normalizadas al valle original
+// (96×56): la forma del valle escala con el mapa — las cordilleras
+// conservan su altura, el río su proporción y el paso occidental su
+// posición relativa. Los edificios NO escalan (1 loseta = 1 loseta),
+// así que el resultado es más tierra construible alrededor del casco.
+const GEO_W = 96;
+const GEO_H = 56;
+const geoX = (x: number): number => (x * GEO_W) / MAP_WIDTH;
+const geoZ = (z: number): number => (z * GEO_H) / MAP_HEIGHT;
 
 export function tileIndex(x: number, z: number): number {
   return z * MAP_WIDTH + x;
@@ -15,8 +25,12 @@ export function inBounds(x: number, z: number): boolean {
   return x >= 0 && z >= 0 && x < MAP_WIDTH && z < MAP_HEIGHT;
 }
 
+function riverNX(nz: number): number {
+  return 44 + Math.sin(nz * 0.16) * 1.7 + Math.sin(nz * 0.05) * 0.6;
+}
+
 export function riverX(z: number): number {
-  return 44 + Math.sin(z * 0.16) * 1.7 + Math.sin(z * 0.05) * 0.6;
+  return (riverNX(geoZ(z)) * MAP_WIDTH) / GEO_W;
 }
 
 export function isEastOfRiver(x: number, z: number): boolean {
@@ -29,17 +43,20 @@ function passRelief(z: number): number {
 
 function makeTile(x: number, z: number): MapTile {
   const index = tileIndex(x, z);
+  const nx = geoX(x);
+  const nz = geoZ(z);
 
-  const westernWall = Math.max(0, 12 - x) * 0.8 * passRelief(z);
-  const easternFoothills = Math.max(0, x - 48) * 0.16;
-  const easternCordillera = Math.max(0, x - 88) * 0.8;
-  const northernRise = Math.max(0, 5 - z) * 0.26;
-  const southernRise = Math.max(0, z - 51) * 0.28;
-  const undulation = Math.sin(x * 0.26 + z * 0.13) * 0.1 + Math.cos(z * 0.4) * 0.08;
+  const westernWall = Math.max(0, 12 - nx) * 0.8 * passRelief(nz);
+  const easternFoothills = Math.max(0, nx - 48) * 0.16;
+  const easternCordillera = Math.max(0, nx - 88) * 0.8;
+  const northernRise = Math.max(0, 5 - nz) * 0.26;
+  const southernRise = Math.max(0, nz - 51) * 0.28;
+  const undulation = Math.sin(nx * 0.26 + nz * 0.13) * 0.1 + Math.cos(nz * 0.4) * 0.08;
 
   const rawHeight = Math.max(0.08, 0.3 + westernWall + easternFoothills + easternCordillera + northernRise + southernRise + undulation);
-  const riverDistance = Math.abs(x - riverX(z));
-  // El Cauca es un río ancho: ~4 columnas de cauce con ribera hundida.
+  const riverDistance = Math.abs(nx - riverNX(nz));
+  // El Cauca es un río ancho: ~4 columnas de cauce con ribera hundida
+  // (en coordenadas normalizadas — escala con el mapa).
   const isRiver = riverDistance <= 1.75 && z > 1 && z < MAP_HEIGHT - 2;
   const height = isRiver
     ? 0.06
@@ -47,12 +64,12 @@ function makeTile(x: number, z: number): MapTile {
       ? Math.max(0.1, rawHeight * Math.min(1, riverDistance / 3))
       : rawHeight;
 
-  const valleyCluster = x >= 12 && x < 48 && Math.sin(x * 0.9 + z * 1.05) > 0.6;
+  const valleyCluster = nx >= 12 && nx < 48 && Math.sin(nx * 0.9 + nz * 1.05) > 0.6;
   const terrain = isRiver
     ? 'water'
     : rawHeight > 2.9
       ? 'mountain'
-      : x < 12 || x >= 48 || valleyCluster
+      : nx < 12 || nx >= 48 || valleyCluster
         ? 'forest'
         : 'meadow';
 
@@ -77,9 +94,9 @@ export function createValleyMap(): ValleyMap {
     height: MAP_HEIGHT,
     tiles,
     river: Array.from({ length: MAP_HEIGHT }, (_, z) => ({ x: riverX(z), z })),
-    gateway: { x: 1, z: 28 },
-    north: { x: 38, z: 2 },
-    south: { x: 38, z: 53 },
+    gateway: { x: 1, z: 42 },
+    north: { x: 57, z: 3 },
+    south: { x: 57, z: 79 },
   };
 }
 

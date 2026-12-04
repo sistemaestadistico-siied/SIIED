@@ -1,4 +1,4 @@
-/* Audio de Cali Vivo — todo procedural con WebAudio, sin assets.
+/* Audio del simulador — todo procedural con WebAudio, sin assets.
    El valle suena a lo que es: viento suave entre las cordilleras,
    pájaros de vez en cuando, y claro cuando el jugador construye,
    exporta o recibe un golpe. Nada de música en bucle: el ambiente

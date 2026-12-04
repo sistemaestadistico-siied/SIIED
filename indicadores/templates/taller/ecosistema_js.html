@@ -1,3 +1,4 @@
+{% load static %}
 // ============================================================
 // Ecosistema de Datos 3D — Three.js
 // ============================================================
@@ -26,6 +27,10 @@ var COLORES_ARISTA = {
 };
 
 var scene, camera, camera3D, camera2D, renderer, controls;
+var mundo = null;                 // grupo raíz del mundo: se escala al entrar a VR
+var vrControladores = [], vrHoverNodo = null, vrUltimoBlip = 0;
+var vrEscalaPlano = 1;            // escala del mundo fuera de VR
+var vrPrevT = 0;
 var nodoMeshes = [], aristaLines = [], labelSprites = [], orbitasSubMeshes = [];
 var nodoData = {}, aristaData = [];
 var raycaster, mouse;
@@ -52,14 +57,212 @@ function disposeObj(obj) {
 }
 
 function limpiarEscena() {
-    nodoMeshes.forEach(function(m) { scene.remove(m); disposeObj(m); });
-    aristaLines.forEach(function(l) { scene.remove(l); disposeObj(l); });
-    labelSprites.forEach(function(s) { scene.remove(s); disposeObj(s); });
-    orbitasSubMeshes.forEach(function(o) { scene.remove(o); disposeObj(o); });
+    nodoMeshes.forEach(function(m) { if (m.parent) m.parent.remove(m); disposeObj(m); });
+    aristaLines.forEach(function(l) { if (l.parent) l.parent.remove(l); disposeObj(l); });
+    labelSprites.forEach(function(s) { if (s.parent) s.parent.remove(s); disposeObj(s); });
+    orbitasSubMeshes.forEach(function(o) { if (o.parent) o.parent.remove(o); disposeObj(o); });
     nodoMeshes = []; aristaLines = []; labelSprites = []; orbitasSubMeshes = [];
     nodoData = {}; aristaData = [];
 }
 
+// ============================================================
+// Audio procedural del ecosistema — sin assets, todo WebAudio.
+// En VR es la mitad de la experiencia: drone espacial ambiental,
+// blip al rozar nodos con el rayo y acorde al seleccionar.
+// ============================================================
+var ecoAudio = {
+    ctx: null, master: null, ambientOn: false,
+    iniciar: function() {
+        if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.5;
+            this.master.connect(this.ctx.destination);
+        } catch (e) { this.ctx = null; }
+    },
+    // drone grave de estación espacial: dos senos desafinados + LFO lento
+    ambient: function() {
+        if (!this.ctx || this.ambientOn) return;
+        this.ambientOn = true;
+        var c = this.ctx, t = c.currentTime;
+        var g = c.createGain(); g.gain.value = 0;
+        g.gain.linearRampToValueAtTime(0.055, t + 4);
+        g.connect(this.master);
+        [55, 55.7, 110.3].forEach(function(f, i) {
+            var o = c.createOscillator();
+            o.type = i === 2 ? 'triangle' : 'sine';
+            o.frequency.value = f;
+            var og = c.createGain();
+            og.gain.value = i === 2 ? 0.25 : 0.5;
+            o.connect(og); og.connect(g);
+            o.start();
+        });
+        var lfo = c.createOscillator(); lfo.frequency.value = 0.07;
+        var lg = c.createGain(); lg.gain.value = 0.02;
+        lfo.connect(lg); lg.connect(g.gain); lfo.start();
+    },
+    _tono: function(freq, freqFin, dur, vol, tipo) {
+        if (!this.ctx) return;
+        var c = this.ctx, t = c.currentTime;
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = tipo || 'sine';
+        o.frequency.setValueAtTime(freq, t);
+        if (freqFin) o.frequency.exponentialRampToValueAtTime(freqFin, t + dur);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + dur + 0.02);
+    },
+    // rozar un nodo con el rayo: chispa breve ascendente
+    blip: function() { this._tono(660, 1180, 0.07, 0.05); },
+    // seleccionar nodo: acorde de confirmación de dos notas
+    confirmar: function() {
+        this._tono(523.25, null, 0.22, 0.12);
+        this._tono(784, null, 0.3, 0.09);
+    },
+};
+
+// ============================================================
+// VR — sesión WebXR sobre el three.js legacy.
+// El usuario queda de pie en el centro de la constelación: el mundo
+// se encoge a escala de habitación (radio ~6m), el stick derecho la
+// gira, el stick izquierdo la acerca/aleja, el rayo del mando roza
+// nodos (blip + vibración leve) y el gatillo los selecciona (acorde
+// + vibración fuerte + panel de info vía dom-overlay si hay soporte).
+// ============================================================
+var vrSesion = null;
+
+function configurarVR() {
+    if (!('xr' in navigator) || !navigator.xr.isSessionSupported) return;
+    navigator.xr.isSessionSupported('immersive-vr').then(function(ok) {
+        if (!ok) return;
+        var btn = document.createElement('button');
+        btn.id = 'eco-btn-vr';
+        btn.textContent = '\u26BD  Entrar VR';
+        btn.style.cssText = 'position:fixed;bottom:22px;right:22px;z-index:900;' +
+            'padding:14px 26px;border-radius:12px;border:1px solid #4fd1c5;' +
+            'background:rgba(10,22,40,.85);color:#4fd1c5;font-size:17px;' +
+            'font-weight:700;cursor:pointer;letter-spacing:.03em;';
+        btn.addEventListener('click', function() {
+            ecoAudio.iniciar();
+            if (vrSesion) { vrSesion.end(); return; }
+            renderer.xr.setReferenceSpaceType('local-floor');
+            navigator.xr.requestSession('immersive-vr', {
+                optionalFeatures: ['local-floor', 'bounded-floor', 'dom-overlay'],
+                domOverlay: { root: document.body },
+            }).then(function(sesion) {
+                renderer.xr.setSession(sesion);
+            }).catch(function(e) { console.warn('sin sesión VR', e); });
+        });
+        document.body.appendChild(btn);
+
+        renderer.xr.addEventListener('sessionstart', function() {
+            vrSesion = renderer.xr.getSession();
+            btn.textContent = 'Salir de VR';
+            // la constelación abraza al usuario: escala habitación
+            mundo.scale.setScalar(0.02);
+            // gl_PointSize no se escala con mundo.scale: compensar a mano
+            // o las partículas quedan 50× más grandes de lo que deben
+            mundo.traverse(function(o) {
+                if (o.isPoints && o.material && o.material.size) {
+                    if (o.userData._sizeOrig === undefined) o.userData._sizeOrig = o.material.size;
+                    o.material.size = o.userData._sizeOrig * 0.02;
+                }
+            });
+            // near 0.1 real = 5 unidades de mundo: los nodos se recortaban
+            // al acercar la cara. 0.02 real ≈ 1 unidad de mundo
+            camera3D.near = 0.02;
+            camera3D.updateProjectionMatrix();
+            // el grid de referencia son líneas de 1px (moiré en estéreo) y
+            // en VR la referencia de piso es el piso real de la habitación
+            if (gridHelper) gridHelper.visible = false;
+            controls.enabled = false;
+            ecoAudio.iniciar();
+            ecoAudio.ambient();
+            prepararControladoresVR();
+        });
+        renderer.xr.addEventListener('sessionend', function() {
+            vrSesion = null;
+            btn.textContent = '\u26BD  Entrar VR';
+            mundo.scale.setScalar(1);
+            mundo.traverse(function(o) {
+                if (o.isPoints && o.material && o.userData._sizeOrig !== undefined) {
+                    o.material.size = o.userData._sizeOrig;
+                }
+            });
+            camera3D.near = 0.1;
+            camera3D.updateProjectionMatrix();
+            if (gridHelper) gridHelper.visible = true;
+            mundo.rotation.set(0, 0, 0);
+            mundo.position.set(0, 0, 0);
+            controls.enabled = true;
+            vrControladores.forEach(function(c) {
+                if (c.parent) c.parent.remove(c);
+            });
+            vrControladores = [];
+        });
+    }).catch(function() { /* sin xr usable */ });
+}
+
+function prepararControladoresVR() {
+    vrControladores = [];
+    for (var i = 0; i < 2; i++) {
+        (function(idx) {
+            var ctrl = renderer.xr.getController(idx);
+            // rayo láser del mando: cilindro fino hacia adelante
+            // (una línea sería 1px sin paralaje correcto en estéreo)
+            var geo = new THREE.CylinderGeometry(0.002, 0.002, 6, 6, 1, true);
+            geo.rotateX(-Math.PI / 2); // eje Y → eje Z, luego apunta al frente
+            geo.translate(0, 0, -3);
+            var laser = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+                color: 0x4fd1c5, transparent: true, opacity: 0.55, depthWrite: false,
+            }));
+            ctrl.add(laser);
+            ctrl.addEventListener('connected', function(ev) {
+                if (ev.data && ev.data.handedness)
+                    ctrl.userData.handedness = ev.data.handedness;
+            });
+            ctrl.addEventListener('selectstart', function(ev) {
+                vrDisparoSelect(ctrl, ev.data);
+            });
+            scene.add(ctrl);
+            vrControladores.push(ctrl);
+        })(i);
+    }
+}
+
+// pulso háptico sobre un gamepad XR — silencioso si no hay actuador
+function vrHapticGp(gp, intensidad, ms) {
+    try {
+        var act = gp && gp.hapticActuators && gp.hapticActuators[0];
+        if (act && act.pulse) act.pulse(intensidad, ms);
+    } catch (x) { /* sin hápticos */ }
+}
+
+// rayo desde el controlador hacia la constelación
+function vrRayoDesdeMando(ctrl) {
+    var dir = new THREE.Vector3(0, 0, -1);
+    dir.applyQuaternion(ctrl.getWorldQuaternion(new THREE.Quaternion()));
+    var origen = ctrl.getWorldPosition(new THREE.Vector3());
+    raycaster.set(origen, dir);
+    var farPrev = raycaster.far;
+    raycaster.far = 12;   // mundo escala habitación: nada más allá de 12m
+    var hits = raycaster.intersectObjects(nodoMeshes.filter(function(m) {
+        return m.visible;
+    }));
+    raycaster.far = farPrev;   // restaurar: el raycaster se comparte con el modo plano
+    return hits.length ? hits[0] : null;
+}
+
+function vrDisparoSelect(ctrl, inputSource) {
+    var hit = vrRayoDesdeMando(ctrl);
+    if (!hit) return;
+    mostrarInfo(hit.object.userData);
+    ecoAudio.confirmar();
+    if (inputSource) vrHapticGp(inputSource.gamepad, 0.8, 120);
+}
 // --- Inicialización ---
 function init() {
     scene = new THREE.Scene();
@@ -84,6 +287,14 @@ function init() {
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
+    renderer.xr.enabled = true;
+    // El mundo entero cuelga de este grupo: en modo plano pesa 1× y
+    // al entrar a VR se encoge a escala de habitación con el usuario
+    // de pie en el centro de la constelación.
+    mundo = new THREE.Group();
+    scene.add(mundo);
+    configurarVR();
+
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -103,7 +314,7 @@ function init() {
     gridHelper = new THREE.GridHelper(800, 40, 0x1a3050, 0x1a3050);
     gridHelper.position.y = -50;
     gridHelper.userData.size = 800;
-    scene.add(gridHelper);
+    mundo.add(gridHelper);
 
     // Estrellas de fondo (también se re-escalan con la escena)
     var starGeo = new THREE.BufferGeometry();
@@ -113,9 +324,26 @@ function init() {
         starPos[i] = (Math.random() - 0.5) * 1000;
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    var starMat = new THREE.PointsMaterial({ color: 0x4a6fa5, size: 0.8, transparent: true, opacity: 0.4 });
+    var starMat = new THREE.PointsMaterial({ color: 0x4a6fa5, size: 0.8,
+        map: window._texParticulaEco || null, alphaTest: 0.01,
+        transparent: true, opacity: 0.4, depthWrite: false });
     starPoints = new THREE.Points(starGeo, starMat);
-    scene.add(starPoints);
+    mundo.add(starPoints);
+
+    // Sprite circular difuso para las partículas: PointsMaterial sin
+    // textura rasteriza CUADRADOS sólidos alineados a pantalla — en
+    // estéreo se ven como asteroides planos de cartón flotando en el aire
+    var cvP = document.createElement('canvas');
+    cvP.width = cvP.height = 64;
+    var gP = cvP.getContext('2d');
+    var grad = gP.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.4, 'rgba(255,255,255,.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    gP.fillStyle = grad;
+    gP.fillRect(0, 0, 64, 64);
+    var texParticula = new THREE.CanvasTexture(cvP);
+    window._texParticulaEco = texParticula;
 
     raycaster = new THREE.Raycaster();
     mouse = new THREE.Vector2();
@@ -315,13 +543,13 @@ function actualizarEscenaIncremental(nodos, aristas) {
         var idsEliminados = {};
         eliminados.forEach(function(m) {
             idsEliminados[m.userData.id] = true;
-            scene.remove(m); disposeObj(m);
+            if (m.parent) m.parent.remove(m); disposeObj(m);
             delete nodoData[m.userData.id];
         });
         nodoMeshes = nodoMeshes.filter(function(m) { return !idsEliminados[m.userData.id]; });
         labelSprites = labelSprites.filter(function(s) {
             if (s.userData.nodoId && idsEliminados[s.userData.nodoId]) {
-                scene.remove(s); disposeObj(s);
+                if (s.parent) s.parent.remove(s); disposeObj(s);
                 return false;
             }
             return true;
@@ -330,7 +558,7 @@ function actualizarEscenaIncremental(nodos, aristas) {
         aristaLines = aristaLines.filter(function(l) {
             var a = l.userData;
             if (idsEliminados[a.origen] || idsEliminados[a.destino]) {
-                scene.remove(l); disposeObj(l);
+                if (l.parent) l.parent.remove(l); disposeObj(l);
                 return false;
             }
             return true;
@@ -343,7 +571,7 @@ function actualizarEscenaIncremental(nodos, aristas) {
     aristas.forEach(function(a) { clavesVivas[claveArista(a)] = true; });
     aristaLines = aristaLines.filter(function(l) {
         if (!clavesVivas[claveArista(l.userData)]) {
-            scene.remove(l); disposeObj(l);
+            if (l.parent) l.parent.remove(l); disposeObj(l);
             return false;
         }
         return true;
@@ -542,7 +770,7 @@ function crearNodo(n, pos) {
     mesh.userData._targetScale = 1;
     mesh.userData._scaleAnim = true;
 
-    scene.add(mesh);
+    mundo.add(mesh);
     nodoMeshes.push(mesh);
     nodoData[n.id] = n;
 
@@ -585,7 +813,7 @@ function crearNodo(n, pos) {
     label.userData.nodoId = n.id;
     label.userData.tipo = n.tipo;   // etiquetado progresivo por zoom
     label.userData.mesh = mesh;     // ref directa: visible solo si el nodo lo está
-    scene.add(label);
+    mundo.add(label);
     labelSprites.push(label);
 }
 
@@ -607,14 +835,21 @@ function crearArista(a, posiciones) {
         opacity = 0.45;
     }
 
-    var points = [posO, posD];
-    var geo = new THREE.BufferGeometry().setFromPoints(points);
-    var mat = new THREE.LineBasicMaterial({
-        color: color, transparent: true, opacity: opacity,
+    // Cable con grosor geométrico real: una línea WebGL sería 1px de
+    // pantalla sin importar la escala — ilegible y parpadeante en VR.
+    var dir = new THREE.Vector3().subVectors(posD, posO);
+    var len = dir.length();
+    if (len < 0.001) { return; }
+    var geo = new THREE.CylinderGeometry(0.1, 0.1, len, 5, 1, true);
+    geo.translate(0, len / 2, 0); // origen en la base para posicionar en posO
+    var mat = new THREE.MeshBasicMaterial({
+        color: color, transparent: true, opacity: opacity, depthWrite: false,
     });
-    var line = new THREE.Line(geo, mat);
+    var line = new THREE.Mesh(geo, mat);
+    line.position.copy(posO);
+    line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     line.userData = a;
-    scene.add(line);
+    mundo.add(line);
     aristaLines.push(line);
     aristaData.push(a);
 }
@@ -647,26 +882,24 @@ function radioOrbita(parentRadio, childSpace, n, gap) {
 
 // --- Helper: crear anillo de órbita visible ---
 function crearAnilloOrbita(centro, radio, color, opacidad) {
-    var segments = 64;
-    var geometry = new THREE.BufferGeometry();
-    var positions = new Float32Array(segments * 3);
-    for (var i = 0; i < segments; i++) {
-        var angle = (i / segments) * Math.PI * 2;
-        positions[i * 3] = centro.x + Math.cos(angle) * radio;
-        positions[i * 3 + 1] = centro.y;
-        positions[i * 3 + 2] = centro.z + Math.sin(angle) * radio;
-    }
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    var material = new THREE.LineBasicMaterial({
-        color: color, transparent: true, opacity: opacidad || 0.15
+    // Anillo plano con grosor geométrico real. THREE.Line renderiza siempre
+    // a 1px de pantalla: no escala con el mundo y en estéreo VR produce
+    // moiré y parpadeo — por eso aquí se usa geometría de verdad.
+    var halfW = Math.max(radio * 0.006, 0.12);
+    var geometry = new THREE.RingGeometry(radio - halfW, radio + halfW, 96);
+    geometry.rotateX(-Math.PI / 2); // RingGeometry nace en XY → pasar al plano XZ orbital
+    var material = new THREE.MeshBasicMaterial({
+        color: color, transparent: true, opacity: opacidad || 0.15,
+        side: THREE.DoubleSide, depthWrite: false,
     });
-    var ring = new THREE.LineLoop(geometry, material);
-    scene.add(ring);
+    var ring = new THREE.Mesh(geometry, material);
+    ring.position.copy(centro);
+    mundo.add(ring);
     orbitasSubMeshes.push(ring);
     return ring;
 }
 
-var primeraCargaHecha = false;
+var primeraCargaHecha = false;var primeraCargaHecha = false;
 var VISTA_HERO = { pos: [0, 250, 340], target: [0, 0, 0] };
 
 // --- Construcción de la escena ---
@@ -990,13 +1223,16 @@ function construirEscena(nodos, aristas) {
         pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
         pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
         var pMat = new THREE.PointsMaterial({
-            size: 1.2, transparent: true, opacity: 0.5,
+            size: 1.2 * (renderer.xr && renderer.xr.isPresenting ? 0.02 : 1),
+            transparent: true, opacity: 0.5,
+            map: window._texParticulaEco || null, alphaTest: 0.01,
             vertexColors: true, blending: THREE.AdditiveBlending,
             depthWrite: false,
         });
         var plasmaCloud = new THREE.Points(pGeo, pMat);
-        plasmaCloud.userData = { radio: orb.r, velocidad: 0.0003 + Math.random() * 0.0002 };
-        scene.add(plasmaCloud);
+        plasmaCloud.userData._sizeOrig = 1.2;
+        plasmaCloud.userData = Object.assign(plasmaCloud.userData, { radio: orb.r, velocidad: 0.0003 + Math.random() * 0.0002 });
+        mundo.add(plasmaCloud);
         // orbitasSubMeshes los retira limpiarEscena al reconstruir
         orbitasSubMeshes.push(plasmaCloud);
     });
@@ -1034,11 +1270,11 @@ function construirEscena(nodos, aristas) {
     var gridSize = Math.ceil(ext * 2 / 25) * 25;
     var gridDivs = Math.max(20, Math.round(gridSize / 25));
     if (!gridHelper || !gridHelper.userData.size || Math.abs(gridHelper.userData.size - gridSize) > 50) {
-        if (gridHelper) { scene.remove(gridHelper); gridHelper.geometry.dispose(); gridHelper.material.dispose(); }
+        if (gridHelper) { if (gridHelper.parent) gridHelper.parent.remove(gridHelper); gridHelper.geometry.dispose(); gridHelper.material.dispose(); }
         gridHelper = new THREE.GridHelper(gridSize, gridDivs, 0x1a3050, 0x1a3050);
         gridHelper.position.y = -50;
         gridHelper.userData.size = gridSize;
-        scene.add(gridHelper);
+        mundo.add(gridHelper);
     }
     // Las estrellas envuelven la escena completa
     if (starPoints) {
@@ -1047,7 +1283,7 @@ function construirEscena(nodos, aristas) {
     }
 
     actualizarConteo();
-    if (!animando) { animando = true; animate(); }
+    if (!animando) { animando = true; renderer.setAnimationLoop(animate); }
 
     // Entrada cinematográfica: del cenit a la vista hero. La órbita
     // institucional se muestra antes de pedir interacción.
@@ -1457,8 +1693,54 @@ function toggleAutoRotar() {
 
 // --- Animación ---
 function animate() {
-    requestAnimationFrame(animate);
+    var ahora = performance.now();
+    var dt = Math.min((ahora - vrPrevT) / 1000, 0.1);
+    vrPrevT = ahora;
     controls.update();
+
+    // ---- lógica VR por frame ----
+    if (vrSesion && renderer.xr.isPresenting) {
+        // stick derecho gira la constelación; stick izquierdo la acerca/aleja
+        vrSesion.inputSources.forEach(function(srcIn) {
+            var gp = srcIn.gamepad;
+            if (!gp || !gp.axes) return;
+            var ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
+            if (srcIn.handedness === 'right' && Math.abs(ax) > 0.15) {
+                mundo.rotation.y -= ax * dt * 1.6;
+            }
+            if (srcIn.handedness === 'left' && Math.abs(ay) > 0.15) {
+                var s = mundo.scale.x * (1 - ay * dt * 0.9);   // empujar = acercar
+                mundo.scale.setScalar(Math.min(0.09, Math.max(0.006, s)));
+            }
+        });
+        // hover por rayo del mando: blip sonoro + vibración leve al rozar
+        // el mando diestro se resuelve por handedness real (el índice
+        // de getController es orden de conexión, no mano)
+        var ctrlDer = null;
+        for (var ci = 0; ci < vrControladores.length; ci++) {
+            var h = vrControladores[ci].userData.handedness;
+            if (h === 'right') { ctrlDer = vrControladores[ci]; break; }
+            if (!ctrlDer) ctrlDer = vrControladores[ci];   // fallback cualquiera
+        }
+        if (ctrlDer) {
+            var hit = vrRayoDesdeMando(ctrlDer);
+            var nodo = hit ? hit.object : null;
+            if (nodo && nodo !== vrHoverNodo) {
+                vrHoverNodo = nodo;
+                hoveredNodo = nodo;   // fuerza su etiqueta en el loop de labels
+                if (ahora - vrUltimoBlip > 90) {
+                    ecoAudio.blip();
+                    vrUltimoBlip = ahora;
+                }
+                vrSesion.inputSources.forEach(function(srcIn) {
+                    if (srcIn.handedness === 'right') vrHapticGp(srcIn.gamepad, 0.18, 30);
+                });
+            } else if (!nodo) {
+                vrHoverNodo = null;
+                hoveredNodo = null;
+            }
+        }
+    }
 
     // Etiquetado progresivo: gold/catálogo/organismos siempre; el resto
     // aparece al acercarse; hover fuerza la etiqueta del nodo apuntado.
@@ -1504,7 +1786,10 @@ function animate() {
         }
     });
 
-    if (ecoFx) {
+    // En XR el pipeline de render target rompe el estéreo (XR exige
+    // render directo por ojo al framebuffer del visor): se desactiva
+    // el grading dentro de la sesión y vuelve al salir.
+    if (ecoFx && !(renderer.xr && renderer.xr.isPresenting)) {
         ecoFx.uniforms.tiempo.value += 0.016;
         renderer.setRenderTarget(ecoFx.rt);
         renderer.render(scene, camera);

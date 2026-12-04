@@ -8,7 +8,7 @@ import { updateLogistics } from '../src/sim/systems/logistics';
  describe('casos límite de la simulación', () => {
   it('no consume insumos mientras el personal asignado está ausente', () => {
     const state = createInitialState();
-    const mill = createBuilding(state, 'sugarMill', 34, 25, true);
+    const mill = createBuilding(state, 'sugarMill', 34, 39, true);
     mill.inputs.sugarcane = 20;
     const simulation = new Simulation(state);
     simulation.step();
@@ -20,8 +20,8 @@ import { updateLogistics } from '../src/sim/systems/logistics';
 
   it('restaura carga y reservas si el acceso de destino desaparece durante la recogida', () => {
     const state = createInitialState();
-    const source = createBuilding(state, 'warehouse', 40, 26, true);
-    const destination = createBuilding(state, 'sugarMill', 30, 25, true);
+    const source = createBuilding(state, 'warehouse', 40, 40, true);
+    const destination = createBuilding(state, 'sugarMill', 30, 39, true);
     refreshAccess(state.buildings, state.roads);
     const simulation = new Simulation(state);
     source.outputs.sugarcane = 8;
@@ -63,7 +63,7 @@ import { updateLogistics } from '../src/sim/systems/logistics';
 
   it('permite que un almacén vacíe un remanente parcial hacia la terminal', () => {
     const state = createInitialState();
-    const warehouse = createBuilding(state, 'warehouse', 40, 26, true);
+    const warehouse = createBuilding(state, 'warehouse', 40, 40, true);
     warehouse.outputs.sugar = 2;
     const simulation = new Simulation(state);
     simulation.runTicks(10);
@@ -73,8 +73,8 @@ import { updateLogistics } from '../src/sim/systems/logistics';
 
   it('una oficina desactivada deja de aportar trabajo a la obra', () => {
     const simulation = new Simulation();
-    // Coordenada verificada dentro del patio industrial (x24-35, z24-27)
-    expect(simulation.placeBuilding('sugarMill', 30, 25).ok).toBe(true);
+    // Coordenada verificada dentro del patio industrial (x24-35, z38-41)
+    expect(simulation.placeBuilding('sugarMill', 30, 39).ok).toBe(true);
     simulation.runTicks(12);
     const office = simulation.state.buildings.find((building) => building.type === 'constructionOffice');
     const site = simulation.state.buildings.find((building) => building.type === 'sugarMill');

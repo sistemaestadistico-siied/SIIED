@@ -52,7 +52,7 @@ export type VehicleActivity = 'idle' | 'toPickup' | 'loading' | 'toDelivery' | '
 
 /** POT — usos del suelo clasificables por el jugador. */
 export type Zone = 'residencial' | 'comercial' | 'industrial' | 'rural' | 'verde';
-export type GameSpeed = 0 | 1 | 2 | 4;
+export type GameSpeed = 0 | 0.25 | 0.5 | 1 | 2 | 4;
 
 export interface MapTile {
   index: number;
