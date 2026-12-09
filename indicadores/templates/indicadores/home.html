@@ -16,25 +16,6 @@
     details > summary::-webkit-details-marker { display: none; }
     details > summary::marker { content: none; }
 
-    /* ---------- Plegable del home: herramientas + catálogo ---------- */
-    .home-fold { border-top: 1px solid var(--siied-border); }
-    .home-fold .fold-bar { list-style: none; cursor: pointer; }
-    .home-fold .fold-cue {
-        display: inline-flex; align-items: center; gap: .5rem;
-        padding: .55rem 1.15rem; border-radius: 999px;
-        border: 1px solid var(--siied-border); color: var(--siied-blue);
-        font-size: .8rem; font-weight: 650; white-space: nowrap;
-        transition: background .18s ease, border-color .18s ease;
-    }
-    .home-fold .fold-cue i { transition: transform .18s ease; }
-    .home-fold .fold-bar:hover .fold-cue {
-        background: var(--siied-blue-soft); border-color: var(--siied-blue);
-    }
-    .home-fold[open] .fold-cue i { transform: rotate(180deg); }
-    .home-fold .w-close { display: none; }
-    .home-fold[open] .w-close { display: inline; }
-    .home-fold[open] .w-open { display: none; }
-
     /* ---------- Swiper: bullets con texto (indicadores + noticias) ---------- */
     .indicadores-pagination .swiper-pagination-bullet,
     .noticias-pagination .swiper-pagination-bullet {
@@ -124,26 +105,502 @@
         to   { opacity: 1; transform: translateY(0); }
     }
     .home-canvas { background: var(--siied-paper, #f7f6f2); }
+
+    /* ========== EL DESCENSO — no scrolleás una página, te internás en la ciudad ==========
+       La escena del héroe queda pineada mientras el gesto del visitante conduce
+       la zambullida: la foto se acerca, la niebla deriva, los logos receden
+       y el papel del mundo de datos disuelve la foto al final.
+       Sin JS o con reduced-motion: escena estática de 100vh, todo visible —
+       la pista de scroll la activa solo JS (clase .scrub-on). */
+    .hero-dive { height: 100vh; position: relative; }
+    .hero-dive.scrub-on { height: 210vh; }
+    @media (max-width: 767px) { .hero-dive.scrub-on { height: 170vh; } }
+    .hero-scene {
+        position: sticky; top: 0; height: 100vh;
+        overflow: hidden; isolation: isolate;
+    }
+    .hero-foto {
+        position: absolute; inset: 0; z-index: 0;
+        transform-origin: center 62%;
+        will-change: transform;
+        isolation: isolate;
+    }
+    .hero-foto img {
+        width: 100%; height: 100%; object-fit: cover; display: block;
+        /* los bordes se disuelven en el relleno ambiental — sin costura */
+        -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+        mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+    }
+    /* Relleno ambiental: la misma fotografía, difuminada y ampliada, continúa
+       el cielo y la ciudad detrás del panorama — las bandas no existen */
+    .hero-foto::before {
+        content: ''; position: absolute; inset: -5%; z-index: -1;
+        background: url("{% static 'indicadores/images/slider1.jpg' %}") center/100% auto no-repeat;
+        filter: blur(34px) saturate(1.08) brightness(1.12);
+        transform: scale(1.55);
+    }
+    /* En pantallas anchas el cover devora el panorama (ratio foto 2.36 vs
+       viewport ~1.6): se muestra la vista completa y el relleno la envuelve */
+    @media (min-width: 768px) {
+        .hero-foto img { object-fit: contain; }
+    }
+
+    /* Niebla viva: dos capas de nubes bajas que cruzan la ciudad en deriva
+       continua — la escena respira aunque el visitante no se mueva */
+    .niebla {
+        position: absolute; inset: -15% -35%; z-index: 1;
+        pointer-events: none; will-change: transform;
+    }
+    .niebla-a {
+        background:
+            radial-gradient(ellipse 42% 26% at 28% 62%, rgba(247,246,242,.34), transparent 70%),
+            radial-gradient(ellipse 30% 20% at 72% 48%, rgba(210,224,236,.28), transparent 70%);
+        animation: nieblaDriftA 24s ease-in-out infinite alternate;
+    }
+    .niebla-b {
+        background:
+            radial-gradient(ellipse 36% 22% at 64% 72%, rgba(247,246,242,.26), transparent 70%),
+            radial-gradient(ellipse 26% 18% at 20% 38%, rgba(190,208,224,.22), transparent 70%);
+        animation: nieblaDriftB 31s ease-in-out infinite alternate;
+    }
+    @keyframes nieblaDriftA {
+        from { transform: translateX(-4%) translateY(0); }
+        to   { transform: translateX(5%) translateY(-2%); }
+    }
+    @keyframes nieblaDriftB {
+        from { transform: translateX(5%) translateY(1%); }
+        to   { transform: translateX(-5%) translateY(-1.5%); }
+    }
+
+    /* Masthead institucional: los logos son los protagonistas de la entrada —
+       grandes sobre el cielo, con entrada coreografiada; el scroll los recoge */
+    .hero-masthead {
+        position: absolute; inset: 0; z-index: 3;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        padding-bottom: 10vh;
+        pointer-events: none;
+        will-change: transform, opacity;
+    }
+    /* El sol se abre entre las nubes detrás de las marcas: la luz cálida
+       hace legible la tipografía oscura del lockup sobre el cielo tormentoso */
+    .hero-masthead::before {
+        content: ''; position: absolute; z-index: -1;
+        left: 50%; top: 42%; transform: translate(-50%, -50%);
+        width: min(92vw, 58rem); height: min(92vh, 46rem);
+        background: radial-gradient(ellipse 46% 50% at 50% 50%,
+            rgba(255,240,200,.9) 0%, rgba(253,244,222,.62) 42%,
+            rgba(247,246,242,.22) 64%, rgba(247,246,242,0) 80%);
+    }
+    /* Viñeta de cine: los bordes se oscurecen y la mirada cae en el centro de luz */
+    .hero-scene::after {
+        content: ''; position: absolute; inset: 0; z-index: 2;
+        pointer-events: none;
+        background: radial-gradient(ellipse 74% 62% at 50% 46%,
+            rgba(6,16,30,0) 52%, rgba(6,16,30,.38) 100%);
+    }
+    .hero-masthead .mast-siied {
+        height: clamp(8rem, 25vh, 14rem); width: auto;
+        filter: drop-shadow(0 6px 30px rgba(6,20,36,.55)) drop-shadow(0 1px 6px rgba(255,255,255,.25));
+    }
+    .hero-masthead .mast-dap {
+        width: clamp(14rem, 26vw, 19rem); height: auto; margin-top: .8vh;
+        filter: drop-shadow(0 3px 14px rgba(6,20,36,.45)) drop-shadow(0 1px 5px rgba(255,255,255,.4));
+    }
+    .hero-masthead .mast-lema {
+        margin-top: 1.4vh; font-size: .74rem; letter-spacing: .28em;
+        text-transform: uppercase; font-weight: 700;
+        color: rgba(255,255,255,.95);
+        text-shadow: 0 1px 4px rgba(6,20,36,.85), 0 2px 14px rgba(6,20,36,.6);
+    }
+    /* El velo de niebla y el viñeteado no deben tapar el hint ni la píldora */
+    .hero-hint { z-index: 6; }
+    @media (prefers-reduced-motion: no-preference) {
+        .hero-masthead .mast-siied { animation: mastIn 1.1s cubic-bezier(.23,1,.32,1) .25s both; }
+        .hero-masthead .mast-dap   { animation: mastIn 1.1s cubic-bezier(.23,1,.32,1) .5s both; }
+        .hero-masthead .mast-lema  { animation: mastIn 1.1s cubic-bezier(.23,1,.32,1) .7s both; }
+    }
+    @keyframes mastIn {
+        from { opacity: 0; transform: translateY(26px) scale(.94); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    /* Velo de papel: la disolución del cielo al mundo de datos (la maneja el scrub) */
+    .hero-veil {
+        position: absolute; inset: 0; z-index: 4;
+        background: linear-gradient(180deg,
+            rgba(247,246,242,.22) 0%, rgba(240,244,247,.72) 42%,
+            #e9edf1 78%);
+        opacity: 0; pointer-events: none; will-change: opacity;
+    }
+
+    /* Invitación al descenso */
+    .hero-hint {
+        position: absolute; left: 50%; bottom: 4.5vh; z-index: 5;
+        transform: translateX(-50%);
+        display: flex; flex-direction: column; align-items: center; gap: .4rem;
+        color: rgba(255,255,255,.85); font-size: .68rem; font-weight: 700;
+        letter-spacing: .22em; text-transform: uppercase;
+        text-shadow: 0 1px 8px rgba(6,20,36,.8);
+        will-change: opacity;
+    }
+    .hero-hint i { animation: hintBob 1.8s ease-in-out infinite; font-size: .9rem; }
+    @keyframes hintBob {
+        0%, 100% { transform: translateY(0); opacity: .65; }
+        50%      { transform: translateY(7px); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .niebla, .hero-hint i { animation: none; }
+    }
+    /* La píldora de stats vive en la escena y se apaga al empezar el descenso */
+    .hero-pill { will-change: opacity; }
+
+    /* ---------- La ciudad bajo el papel: el hilo del descenso ----------
+       La silueta acompaña TODO el recorrido fija al fondo del viewport.
+       El scroll la acerca: opacidad, escala y ascenso crecen con el progreso —
+       bajar por la página es descender del cielo a la ciudad. */
+    .ciudad-parallax {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 0;
+        pointer-events: none;
+        opacity: var(--ciudad-op, .05);
+        transform: translateY(var(--ciudad-shift, 60px)) scale(var(--ciudad-scale, .97));
+        transform-origin: bottom center;
+        will-change: transform, opacity;
+    }
+    .ciudad-parallax img { width: 100%; display: block; }
+    .home-canvas > section, .home-canvas > .acto-cierre { position: relative; z-index: 1; }
+    @media (prefers-reduced-motion: reduce) {
+        .ciudad-parallax { transform: none; }
+    }
+
+    /* ---------- Brillo de lectura: UNA pasada y muere, no loop ---------- */
+    .sect-title { position: relative; display: inline-block; overflow: hidden; }
+    /* El h2 es inline-block (para el brillo) y no rompe línea: forzar que
+       el eyebrow ocupe su propia línea encima del título */
+    .home-canvas .eyebrow { display: block; width: fit-content; }
+    .home-canvas .text-center .eyebrow { margin-inline: auto; }
+    .sect-title::after {
+        content: ''; position: absolute; top: 0; bottom: 0; left: -90px; width: 90px;
+        background: linear-gradient(90deg, transparent, rgba(26,91,158,.16), transparent);
+        opacity: 0; pointer-events: none;
+    }
+    .sect-title.leido::after { animation: brilloLectura 2.4s ease-in-out .35s 1 forwards; }
+    @keyframes brilloLectura {
+        0%   { left: -90px; opacity: 0; }
+        12%  { opacity: .9; }
+        85%  { opacity: .9; }
+        100% { left: 100%; opacity: 0; }
+    }
+
+    /* ---------- Herramientas: tarjeta editorial destacada ---------- */
+    .hcard-feature {
+        display: flex; flex-direction: row; align-items: center;
+        gap: 1.25rem; text-align: left;
+    }
+    .hcard-feature .hcard-img { width: 8rem; height: 8rem; object-fit: contain; margin-bottom: 0 !important; flex-shrink: 0; }
+    @media (min-width: 1024px) {
+        .hcard-feature { grid-column: span 2; }
+        .hcard-feature .hcard-img { width: 9.5rem; height: 9.5rem; }
+    }
+    @media (max-width: 480px) {
+        .hcard-feature { flex-direction: column; align-items: flex-start; }
+    }
+
+    /* ---------- Acto infraestructura: tinte frío que entra y sale sin costura ---------- */
+    .acto-infra {
+        background: linear-gradient(180deg,
+            transparent 0%, rgba(26,91,158,.045) 120px,
+            rgba(26,91,158,.03) calc(100% - 140px), transparent 100%);
+    }
+
+    /* ---------- Cierre: silueta de la ciudad ---------- */
+    .acto-cierre { position: relative; margin-top: 2rem; z-index: 1; }
+    .acto-cierre .ciudad-franja { width: 100%; display: block; }
+
+    /* ---------- Fila de credenciales MCP ---------- */
+    .mcp-row img { height: 26px; width: auto; opacity: .75; transition: opacity .2s ease; }
+    .mcp-row img:hover { opacity: 1; }
+
+    /* ========== CINE: gradiente vivo sobre el héroe ========== */
+    .hero-mesh {
+        position: absolute; inset: 0; z-index: 1;
+        background:
+            radial-gradient(ellipse 80% 60% at 10% 50%, rgba(26,91,158,.5), transparent 70%),
+            radial-gradient(ellipse 60% 80% at 90% 25%, rgba(14,116,144,.35), transparent 70%),
+            radial-gradient(ellipse 50% 50% at 50% 95%, rgba(23,35,46,.35), transparent 55%);
+        animation: meshDrift 22s ease-in-out infinite alternate;
+        pointer-events: none;
+    }
+    @keyframes meshDrift {
+        0%   { opacity: .55; transform: scale(1); }
+        50%  { opacity: .7; transform: scale(1.06) translate(-1%, 2%); }
+        100% { opacity: .6; transform: scale(1.03) translate(1%, -1%); }
+    }
+    @media (prefers-reduced-motion: reduce) { .hero-mesh { animation: none; opacity: .6; } }
+
+    /* ========== CINE: tipografía héroe ========== */
+    .hero-titulo {
+        font-size: clamp(2rem, 5vw, 3.8rem) !important;
+        line-height: 1.08 !important;
+        letter-spacing: -.02em;
+    }
+
+    /* ========== Tarjeta héroe: fondo opaco para evitar que el gradiente de la foto sangre ========== */
+    .hero-card {
+        background: #fff !important;
+    }
+
+    /* ========== CINE: hover 3D en tarjetas ========== */
+    .home-canvas .hcard {
+        transition: transform .45s cubic-bezier(.23,1,.32,1),
+                    box-shadow .45s cubic-bezier(.23,1,.32,1);
+    }
+    .home-canvas .hcard:hover {
+        transform: translateY(-10px) scale(1.02);
+        box-shadow: 0 25px 50px -12px rgba(26,91,158,.18),
+                    0 8px 24px -8px rgba(0,0,0,.08);
+    }
+
+    /* ========== CINE: Don Datico flota ========== */
+    @keyframes flotar {
+        0%, 100% { transform: translateY(0) rotate(-1deg); }
+        50%      { transform: translateY(-10px) rotate(1deg); }
+    }
+    .hcard-feature .hcard-img { animation: flotar 4.5s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .hcard-feature .hcard-img { animation: none; } }
+
+    /* ========== CORREDOR CONTINUO: sin muros, la página es una sola superficie ==========
+       Las secciones no se apilan como tarjetas: fluyen sobre el mismo papel.
+       La atmósfera cambia por gradientes largos — entrar a una "habitación"
+       es atravesar un tramo de transición, no chocar con una pared. */
+
+    /* Pasaje nocturno — el papel se oscurece gradualmente, se cruza el túnel
+       de datos y se sale de vuelta a la luz. Sin bordes duros. */
+    .acto-noche {
+        background: linear-gradient(180deg,
+            var(--siied-paper, #f7f6f2) 0%,
+            #b9c6d2 55px,
+            #5c7186 105px,
+            #15202e 170px,
+            #0d1620 calc(100% - 210px),
+            #5c7186 calc(100% - 125px),
+            #b9c6d2 calc(100% - 65px),
+            var(--siied-paper, #f7f6f2) 100%) !important;
+        padding-top: calc(170px + 2.5rem) !important;
+        padding-bottom: calc(210px + 2.5rem) !important;
+    }
+    @media (max-width: 767px) {
+        .acto-noche {
+            background: linear-gradient(180deg,
+                var(--siied-paper, #f7f6f2) 0%,
+                #b9c6d2 35px,
+                #5c7186 65px,
+                #15202e 100px,
+                #0d1620 calc(100% - 135px),
+                #5c7186 calc(100% - 80px),
+                #b9c6d2 calc(100% - 42px),
+                var(--siied-paper, #f7f6f2) 100%) !important;
+            padding-top: calc(100px + 1.5rem) !important;
+            padding-bottom: calc(135px + 1.5rem) !important;
+        }
+    }
+    .acto-noche .eyebrow {
+        color: rgba(14,165,233,.7) !important;
+        border-color: rgba(14,165,233,.2) !important;
+        background: rgba(14,165,233,.08) !important;
+    }
+    .acto-noche .sect-title { color: #fff !important; }
+    .acto-noche .sect-title::after {
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,.12), transparent) !important;
+    }
+    .acto-noche > .container > :first-child > .text-slate-500,
+    .acto-noche > .container > :first-child > p,
+    .acto-noche > .container > .text-center > .text-slate-500,
+    .acto-noche > .container > .text-center > p.text-slate-500 {
+        color: rgba(255,255,255,.55) !important;
+    }
+    .acto-noche .border-slate-200 { border-color: rgba(255,255,255,.08) !important; }
+    .acto-noche .shadow-sm { box-shadow: 0 8px 30px rgba(0,0,0,.3) !important; }
+    .acto-noche .swiper-button-next,
+    .acto-noche .swiper-button-prev { color: rgba(255,255,255,.5) !important; }
+    .acto-noche .indicadores-pagination .swiper-pagination-bullet {
+        background: rgba(255,255,255,.08) !important;
+        border-color: rgba(255,255,255,.15) !important;
+        color: rgba(255,255,255,.5) !important;
+    }
+    .acto-noche .indicadores-pagination .swiper-pagination-bullet-active {
+        background: rgba(14,165,233,.2) !important;
+        border-color: rgba(14,165,233,.5) !important;
+        color: #fff !important;
+    }
+
+    /* Variantes de temperatura: entran y salen del papel sin costura */
+    .acto-frio  { background: linear-gradient(180deg,
+        var(--siied-paper, #f7f6f2) 0%, #eef3f9 130px,
+        #e6eef6 calc(100% - 150px), var(--siied-paper, #f7f6f2) 100%) !important; }
+    .acto-calido { background: linear-gradient(180deg,
+        var(--siied-paper, #f7f6f2) 0%, #faf8f3 130px,
+        #f5f0e8 calc(100% - 150px), var(--siied-paper, #f7f6f2) 100%) !important; }
+
+
+    /* ========== CINE: Stats entrada dramática en héroe ========== */
+    @keyframes statPulse {
+        0%   { opacity: 0; transform: scale(.6) translateY(20px); }
+        60%  { opacity: 1; transform: scale(1.08) translateY(-3px); }
+        100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .hero-stat { opacity: 0; }
+    .hero-stat.animar { animation: statPulse .7s cubic-bezier(.23,1,.32,1) forwards; }
+    .hero-stat:nth-child(1).animar { animation-delay: .4s; }
+    .hero-stat:nth-child(2).animar { animation-delay: .6s; }
+    .hero-stat:nth-child(3).animar { animation-delay: .8s; }
+
+    /* ========== Revelado con profundidad: el contenido emerge hacia ti ========== */
+    @media (prefers-reduced-motion: no-preference) {
+        .revelar {
+            opacity: 0; transform: translateY(46px) scale(.93);
+            transition: opacity .9s cubic-bezier(0.23,1,0.32,1),
+                        transform .9s cubic-bezier(0.23,1,0.32,1);
+            transition-delay: var(--retraso, 0s);
+        }
+        .revelar.visible { opacity: 1; transform: none; }
+        /* Decoración: solo fade, sin movimiento (pills, labels) */
+        .revelar.rv-fade { transform: none; }
+        .revelar.rv-fade.visible { transform: none; }
+        /* Motor scrub: el JS escribe opacity/transform por frame;
+           la transición CSS pelearía con el scroll */
+        .revelar.scrub { transition: none; }
+    }
+
+    /* ========== Cielo vivo: el ambiente es UNO, continuo ==========
+       Una atmósfera fija detrás de todo el contenido: el sol cruza el
+       viewport, la luz cambia de fase (amanecer → noche → frío → cálido
+       → regreso del cielo al cierre) y las estrellas llegan con la noche.
+       Solo existe bajo .cine-on (el motor la enciende): con reduced-motion
+       o sin JS la página conserva su look clásico. */
+    .cine-cielo { display: none; }
+    html.cine-on .cine-cielo {
+        display: block; position: fixed; inset: 0; z-index: 0;
+        pointer-events: none;
+        background: linear-gradient(180deg, #e8eef3 0%, #f7f6f2 100%);
+    }
+    .cine-sol {
+        position: absolute; left: 0; top: 0;
+        width: 38vmin; height: 38vmin; margin: -19vmin 0 0 -19vmin;
+        border-radius: 50%; will-change: transform;
+        background: radial-gradient(circle,
+            rgba(255,205,140,.95) 0%, rgba(255,196,120,.5) 38%,
+            rgba(255,196,120,0) 68%);
+    }
+    .cine-estrellas {
+        position: absolute; inset: 0; opacity: 0; will-change: opacity;
+        background:
+            radial-gradient(1.6px 1.6px at 8% 22%, rgba(255,255,255,.9), transparent),
+            radial-gradient(2px 2px at 18% 8%, rgba(255,255,255,.7), transparent),
+            radial-gradient(1.4px 1.4px at 30% 15%, rgba(255,255,255,.85), transparent),
+            radial-gradient(1.8px 1.8px at 42% 6%, rgba(255,255,255,.75), transparent),
+            radial-gradient(1.4px 1.4px at 55% 20%, rgba(255,255,255,.9), transparent),
+            radial-gradient(2.2px 2.2px at 64% 10%, rgba(255,255,255,.8), transparent),
+            radial-gradient(1.5px 1.5px at 74% 26%, rgba(255,255,255,.85), transparent),
+            radial-gradient(1.8px 1.8px at 85% 12%, rgba(255,255,255,.75), transparent),
+            radial-gradient(1.4px 1.4px at 93% 30%, rgba(255,255,255,.8), transparent),
+            radial-gradient(1.6px 1.6px at 25% 34%, rgba(255,255,255,.65), transparent),
+            radial-gradient(1.3px 1.3px at 68% 38%, rgba(255,255,255,.6), transparent),
+            radial-gradient(1.5px 1.5px at 48% 30%, rgba(255,255,255,.7), transparent);
+    }
+    /* Lavado de luz ambiental sobre el contenido: la temperatura del aire
+       toca hasta las tarjetas — alfa mínimo, nunca estorba la lectura */
+    .cine-luz { display: none; }
+    html.cine-on .cine-luz {
+        display: block; position: fixed; inset: 0; z-index: 3;
+        pointer-events: none; will-change: background;
+    }
+    /* Con el cielo vivo los actos se transparentan: el ambiente detrás
+       respira continuo — no hay parches de color por sección */
+    html.cine-on .acto-noche, html.cine-on .acto-frio,
+    html.cine-on .acto-calido, html.cine-on .acto-infra {
+        background: none !important;
+    }
+
+    /* Tarjetas de tarea: el acabado de tarjeta que antes venía de .hero-card
+       (borde + sombra), sin su animación de carga */
+    .tarea-card {
+        border: 1px solid var(--siied-border, #e6e1d5);
+        box-shadow: var(--siied-shadow-card);
+    }
+
+    /* ========== Bookend: el cielo regresa — el lockup flota sobre
+       el cielo de la silueta de la ciudad (cierre espejo del héroe) ========== */
+    .acto-cierre { position: relative; margin-top: 2rem; z-index: 1; }
+    .cierre-lockup {
+        display: flex; flex-direction: column; align-items: center;
+        padding: 8vh 1rem 5vh;
+        will-change: transform, opacity;
+    }
+    .cierre-lockup .cierre-siied {
+        height: clamp(4rem, 12vh, 7rem); width: auto;
+        filter: drop-shadow(0 4px 22px rgba(6,20,36,.45));
+    }
+    .cierre-lockup .cierre-dap {
+        width: clamp(11rem, 18vw, 14rem); height: auto; margin-top: 1.2vh;
+        filter: drop-shadow(0 2px 10px rgba(6,20,36,.4));
+    }
+    .cierre-lockup .cierre-lema {
+        margin-top: 1.2vh; font-size: .7rem; letter-spacing: .26em;
+        text-transform: uppercase; font-weight: 700;
+        color: rgba(30,48,66,.85);
+        text-shadow: 0 1px 8px rgba(255,255,255,.6);
+    }
+
 </style>
 
 <!-- Fondo continuo de toda la pagina: sin cortes entre secciones -->
 <div class="home-canvas">
 
+<!-- Cielo vivo: atmósfera única — el sol, la luz y las estrellas
+     atraviesan todo el recorrido conducidos por el scroll -->
+<div class="cine-cielo" id="cine-cielo" aria-hidden="true">
+    <div class="cine-estrellas" id="cine-estrellas"></div>
+    <div class="cine-sol" id="cine-sol"></div>
+</div>
+<div class="cine-luz" id="cine-luz" aria-hidden="true"></div>
+
+<!-- La ciudad bajo el papel: silueta fija que acompaña el recorrido -->
+<div class="ciudad-parallax" aria-hidden="true">
+    <img src="{% static 'indicadores/images/ciudad.png' %}" alt="" loading="lazy">
+</div>
+
 <!-- ============================================================
      HERO — periodico de datos: foto real de Cali + tarjeta editorial
      ============================================================ -->
 <section>
-    <!-- Banda fotografica real: la avenida con el MIO, desde el puente -->
-    <div class="relative h-[38vh] min-h-[240px] lg:h-[44vh] overflow-hidden">
-        <img src="{% static 'indicadores/images/slider1.jpg' %}"
-             alt="Avenida de Santiago de Cali con un bus del MIO, palmeras y taxis"
-             class="absolute inset-0 w-full h-full object-cover">
-        <div class="absolute inset-0"
-             style="background:linear-gradient(180deg, rgba(23,35,46,.35) 0%, rgba(23,35,46,0) 45%, var(--siied-paper,#f7f6f2) 98%)"></div>
-        <!-- Evidencia real en el espacio muerto de la foto: el producto
-             se demuestra, no se describe. Solo desktop. -->
+    <!-- El descenso: la escena queda pineada y el scroll te zambulle en la ciudad.
+         Sin JS queda como banda estática de 100vh — la pista la activa el scrub. -->
+    <div class="hero-dive" id="hero-dive">
+      <div class="hero-scene">
+        <div class="hero-foto" id="hero-foto">
+            <img src="{% static 'indicadores/images/slider1.jpg' %}"
+                 alt="Avenida de Santiago de Cali con un bus del MIO, palmeras y taxis">
+        </div>
+        <div class="absolute inset-0" style="z-index:1; background:linear-gradient(180deg, rgba(23,35,46,.45) 0%, rgba(23,35,46,0) 38%)"></div>
+        <div class="hero-mesh" aria-hidden="true"></div>
+        <div class="niebla niebla-a" aria-hidden="true"></div>
+        <div class="niebla niebla-b" aria-hidden="true"></div>
+
+        <!-- Masthead institucional: las dos marcas abren la experiencia -->
+        <div class="hero-masthead" id="hero-masthead">
+            <img src="{% static 'indicadores/images/siied-logo.png' %}"
+                 alt="SIIED — Sistema Integrado de Información Estadística Distrital"
+                 class="mast-siied">
+            <img src="{% static 'indicadores/images/planeación.png' %}"
+                 alt="Alcaldía de Santiago de Cali — Departamento Administrativo de Planeación"
+                 class="mast-dap">
+            <div class="mast-lema">Los datos oficiales de Cali</div>
+        </div>
+
+        <!-- Evidencia real: el producto se demuestra, no se describe. Solo desktop. -->
         {% if stats_portal %}
-        <div class="hidden lg:flex absolute top-6 right-8 items-center gap-4 bg-white/90 backdrop-blur rounded-full px-5 py-2.5 shadow-sm border border-white/60 text-sm">
+        <div class="hero-pill hidden lg:flex absolute top-6 right-8 items-center gap-4 bg-white/90 backdrop-blur rounded-full px-5 py-2.5 shadow-sm border border-white/60 text-sm" style="z-index:6" id="hero-pill">
             <span class="font-bold" style="color:var(--siied-ink)">{{ stats_portal.indicadores }}</span>
             <span class="text-xs" style="color:var(--siied-text-soft)">indicadores</span>
             <span class="w-px h-4 bg-slate-300"></span>
@@ -154,19 +611,25 @@
             <span class="text-xs" style="color:var(--siied-text-soft)">dominios</span>
         </div>
         {% endif %}
+
+        <div class="hero-hint" id="hero-hint" aria-hidden="true">
+            <span>Desliza para descender</span>
+            <i class="fas fa-chevron-down"></i>
+        </div>
+        <div class="hero-veil" id="hero-veil" aria-hidden="true"></div>
+      </div>
     </div>
 
     <div class="relative container mx-auto px-4 pb-4">
         <div class="max-w-3xl mx-auto -mt-28 lg:-mt-36">
             <div class="hero-card bg-white rounded-2xl p-7 md:p-9 text-center">
-                <!-- Logo oficial SIIED con protagonismo: el lockup institucional
-                     lleva el nombre en la tipografía vieja. El escudo de la
-                     Alcaldía ya está en el header, por eso la marca vive aquí. -->
+                <!-- La marca gran formato vive en el masthead del descenso;
+                     aquí el lockup pequeño orienta la llegada al papel. -->
                 <img src="{% static 'indicadores/images/siied-logo.png' %}"
                      alt="SIIED — Sistema Integrado de Información Estadística Distrital"
-                     class="h-32 md:h-44 w-auto mb-6 mx-auto">
+                     class="h-20 md:h-24 w-auto mb-5 mx-auto">
                 <span class="eyebrow inline-block">Estadística distrital abierta</span>
-                <h1 class="ptitle mt-1 text-3xl md:text-4xl">Los datos oficiales de Cali, en un solo lugar</h1>
+                <h1 class="ptitle mt-1 hero-titulo">Los datos oficiales de Cali, en un solo lugar</h1>
                 <p class="mt-4 text-lg" style="color:var(--siied-text-soft)">
                     Cifras de la ciudad verificadas y publicadas por la Alcaldía de
                     Santiago de Cali: consulta, compara y descarga.
@@ -176,15 +639,15 @@
                     <a href="{% url 'indicadores:chat' %}" class="sbtn sbtn-outline sbtn-lg">Preguntar a Don Datico</a>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-7 pt-6" style="border-top:1px solid var(--siied-border,#e6e1d5)">
-                    <div>
+                    <div class="hero-stat">
                         <div class="stat-num" style="color:var(--siied-ink)">2,285,099</div>
                         <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Población · DANE 2025</div>
                     </div>
-                    <div>
+                    <div class="hero-stat">
                         <div class="stat-num" style="color:var(--siied-ink)">89.29%</div>
                         <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Cobertura escolar · MEN 2023</div>
                     </div>
-                    <div>
+                    <div class="hero-stat">
                         <div class="stat-num" style="color:var(--siied-ink)">23.6%</div>
                         <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Pobreza monetaria · DANE 2023</div>
                     </div>
@@ -204,22 +667,22 @@
             <!-- Caminos por tarea: lo que el usuario viene a hacer,
                  centrados bajo la tarjeta del héroe. -->
             <div class="w-full max-w-4xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <a href="{% url 'indicadores:dominios' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                <a href="{% url 'indicadores:dominios' %}" class="rv tarea-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow" data-retraso="0s">
                     <i class="fas fa-chart-line text-lg" style="color:var(--siied-blue)"></i>
                     <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Consultar</div>
                     <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Un indicador o tema de la ciudad</div>
                 </a>
-                <a href="{% url 'indicadores:visor_comparativo' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                <a href="{% url 'indicadores:visor_comparativo' %}" class="rv tarea-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow" data-retraso="0.07s">
                     <i class="fas fa-chart-column text-lg" style="color:var(--siied-blue)"></i>
                     <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Comparar</div>
                     <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Indicadores lado a lado en tabla y gráfico</div>
                 </a>
-                <a href="{% url 'indicadores:conjuntos_datos_explorer' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                <a href="{% url 'indicadores:conjuntos_datos_explorer' %}" class="rv tarea-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow" data-retraso="0.14s">
                     <i class="fas fa-download text-lg" style="color:var(--siied-blue)"></i>
                     <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Descargar</div>
                     <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Datos para tu propio análisis</div>
                 </a>
-                <a href="{% url 'indicadores:laboratorio_home' %}" class="hero-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow">
+                <a href="{% url 'indicadores:laboratorio_home' %}" class="rv tarea-card bg-white rounded-2xl p-4 text-left hover:shadow-md transition-shadow" data-retraso="0.19s">
                     <i class="fas fa-table-columns text-lg" style="color:var(--siied-blue)"></i>
                     <div class="font-bold text-sm mt-2" style="color:var(--siied-ink)">Tableros</div>
                     <div class="text-xs mt-0.5" style="color:var(--siied-text-soft)">Genera tableros con IA sobre los datos</div>
@@ -227,8 +690,8 @@
             </div>
 
             <!-- Quiénes somos — desplegable sutil -->
-            <div class="w-full max-w-3xl mt-8 text-left">
-                <details class="group bg-white/80 rounded-2xl border border-cyan-100 overflow-hidden open:shadow-md transition-shadow duration-300">
+            <div class="w-full max-w-3xl mt-8 text-left rv" data-retraso="0.26s">
+                <details class="quienes group bg-white/80 rounded-2xl border border-cyan-100 overflow-hidden open:shadow-md transition-shadow duration-300">
                     <summary class="flex items-center justify-between cursor-pointer list-none px-5 py-3.5 hover:bg-cyan-50/60 transition-colors duration-200">
                         <span class="flex items-center gap-3">
                             <span class="w-9 h-9 bg-cyan-100 rounded-full flex items-center justify-center group-open:bg-cyan-200 transition-colors duration-300">
@@ -241,7 +704,7 @@
                         </span>
                         <i class="fas fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform duration-300"></i>
                     </summary>
-                    <div class="px-5 pb-5 pt-3 text-slate-600 text-sm leading-relaxed space-y-4 border-t border-cyan-100/70">
+                    <div class="quienes-body px-5 pb-5 pt-3 text-slate-600 text-sm leading-relaxed space-y-4 border-t border-cyan-100/70">
                             <a href="{% url 'indicadores:quienes_somos' %}"
                                class="flex items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-gradient-to-r from-cyan-50 to-white px-4 py-3 group/link hover:border-cyan-400 hover:shadow-sm transition-all duration-200">
                                 <span class="flex items-center gap-3">
@@ -312,8 +775,8 @@
             </div>
 
             <!-- Acceso a otros conjuntos de indicadores (contenido, no tareas) -->
-            <div class="text-xs font-bold uppercase tracking-wider mt-10 mb-1" style="color:var(--siied-text-soft)">Otros conjuntos de indicadores</div>
-            <div class="flex flex-wrap justify-center gap-3 mt-3">
+            <div class="text-xs font-bold uppercase tracking-wider mt-10 mb-1 rv rv-fade" data-retraso="0.32s" style="color:var(--siied-text-soft)">Otros conjuntos de indicadores</div>
+            <div class="flex flex-wrap justify-center gap-3 mt-3 rv rv-fade" data-retraso="0.36s">
                 <a href="{% url 'indicadores:dominio_detalle' 'CEC' %}"
                    class="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-full text-sm font-bold text-slate-700 hover:border-cyan-400 hover:text-cyan-800 transition-colors shadow-sm">
                     <i class="fas fa-city text-cyan-600"></i> Cali en Cifras
@@ -328,252 +791,9 @@
                 </a>
             </div>
 
-            <img src="{% static 'indicadores/images/planeación.png' %}"
-                 alt="Alcaldía de Santiago de Cali — Departamento Administrativo de Planeación Municipal"
-                 class="h-40 lg:h-44 w-auto mt-8 opacity-90" loading="lazy">
         </div>
     </div>
 </section>
-
-<!-- ============================================================
-     HERRAMIENTAS + CATÁLOGO + CONECTIVIDAD + INSTRUMENTOS
-     Bloque plegable: inicia cerrado, se despliega al clic
-     ============================================================ -->
-<details class="home-fold">
-    <summary class="fold-bar">
-        <div class="container mx-auto px-4 py-7 flex items-center justify-between gap-4">
-            <div>
-                <span class="eyebrow">Consulta y análisis</span>
-                <p class="text-slate-600 text-sm md:text-base mt-1">
-                    Herramientas de consulta, conjuntos de indicadores, conectividad
-                    e instrumentos del sistema estadístico.
-                </p>
-            </div>
-            <span class="fold-cue">
-                <i class="fas fa-chevron-down" aria-hidden="true"></i>
-                <span class="w-open hidden sm:inline">Desplegar</span>
-                <span class="w-close hidden sm:inline">Plegar</span>
-            </span>
-        </div>
-    </summary>
-
-<section class="py-14">
-    <div class="container mx-auto px-4">
-        <div class="max-w-2xl mb-10">
-            <span class="eyebrow">Consulta y análisis</span>
-            <h2 class="sect-title">Herramientas de consulta</h2>
-            <p class="text-slate-500 mt-2">El asistente Don Datico, el explorador de conjuntos de datos, el visor comparativo, el generador de tableros, el libro digital 3D y SIIED BI: consulta el SIIED a tu manera.</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <!-- Don Datico -->
-            <a href="{% url 'indicadores:chat' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/don datico.png' %}" alt="Don Datico" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Don Datico · Asistente IA</h3>
-                <p class="text-sm text-slate-500 mt-1">Consulta indicadores en lenguaje natural con el guía del sistema.</p>
-                <span class="hcard-cta">Chatear ahora <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Explorador de conjuntos -->
-            <a href="{% url 'indicadores:conjuntos_datos_explorer' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/gato claro.png' %}" alt="Explorador de conjuntos de datos" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Explorador de Conjuntos de Datos</h3>
-                <p class="text-sm text-slate-500 mt-1">Accede, analiza y descarga datasets con herramientas interactivas.</p>
-                <span class="hcard-cta">Explorar datos <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Visor Comparativo -->
-            <a href="{% url 'indicadores:visor_comparativo' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/logosinfondoclaros.png' %}" alt="Visor Comparativo" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Visor Comparativo</h3>
-                <p class="text-sm text-slate-500 mt-1">Compara múltiples indicadores en series, cortes y cruces interactivos.</p>
-                <span class="hcard-cta">Acceder al Visor <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Consulta y Tableros -->
-            <a href="{% url 'indicadores:laboratorio_home' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/logo_consulta_tableros.png' %}" alt="Consulta y Tableros" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Consulta y Tableros</h3>
-                <p class="text-sm text-slate-500 mt-1">Describe el tablero que necesitas y Don Datico lo construye con fuentes reales.</p>
-                <span class="hcard-cta">Abrir Consulta y Tableros <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- SIIED BI -->
-            <a href="{% url 'indicadores:analitica_superset' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/logo_siied_bi.png' %}" alt="SIIED BI" class="hcard-img mb-3" style="height:7rem;">
-                <h3 class="text-lg font-bold text-slate-800">SIIED BI</h3>
-                <p class="text-sm text-slate-500 mt-1">Tableros estadísticos interactivos conectados a los datos del sistema. Powered by Apache Superset.</p>
-                <span class="hcard-cta">Abrir SIIED BI <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Don Datico BI -->
-            <a href="{% url 'indicadores:analitica_dondatico' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/logo_dondatico_bi.png' %}" alt="Don Datico BI" class="hcard-img mb-3" style="height:7rem;">
-                <h3 class="text-lg font-bold text-slate-800">Don Datico BI</h3>
-                <p class="text-sm text-slate-500 mt-1">Describe el tablero en lenguaje natural y el asistente lo construye por ti. Powered by Apache Superset.</p>
-                <span class="hcard-cta">Crear con IA <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Libro 3D -->
-            <a href="{% url 'indicadores:dominios_3d' %}" class="hcard hcyan group">
-                <img src="{% static 'indicadores/images/logo_libro_3d.png' %}" alt="Libro Digital de Datos 3D" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Libro Digital de Datos 3D</h3>
-                <p class="text-sm text-slate-500 mt-1">Experiencia inmersiva para explorar las historias estadísticas de Cali.</p>
-                <span class="hcard-cta">Explorar capítulos <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-        </div>
-    </div>
-</section>
-
-<!-- ============================================================
-     CONJUNTOS Y DOMINIOS DE INDICADORES — acentos acidos
-     ============================================================ -->
-<section class="py-14">
-    <div class="container mx-auto px-4">
-        <div class="max-w-2xl mb-10">
-            <span class="eyebrow">Catálogo estadístico</span>
-            <h2 class="sect-title">Conjuntos de indicadores</h2>
-            <p class="text-slate-500 mt-2">El histórico Cali en Cifras, el seguimiento distrital a los ODS y el catálogo completo por dominios temáticos.</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <!-- Cali en Cifras -->
-            <a href="{% url 'indicadores:dominio_detalle' 'CEC' %}" class="hcard group">
-                <div class="hcard-ico acc-lime"><i class="fas fa-city"></i></div>
-                <h3 class="text-lg font-bold text-slate-800">Cali en Cifras</h3>
-                <p class="text-sm text-slate-500 mt-1">Conjunto histórico de indicadores del Distrito — series hasta 2023.</p>
-                <span class="hcard-cta">Ver Cali en Cifras <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Indicadores ODS -->
-            <a href="{% url 'indicadores:dominio_detalle' 'ods' %}" class="hcard group">
-                <div class="hcard-ico acc-amber"><i class="fas fa-globe"></i></div>
-                <h3 class="text-lg font-bold text-slate-800">Indicadores ODS</h3>
-                <p class="text-sm text-slate-500 mt-1">Seguimiento distrital a los Objetivos de Desarrollo Sostenible.</p>
-                <span class="hcard-cta">Ver indicadores ODS <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <!-- Todos los dominios -->
-            <a href="{% url 'indicadores:dominios' %}" class="hcard group">
-                <div class="hcard-ico acc-emerald"><i class="fas fa-layer-group"></i></div>
-                <h3 class="text-lg font-bold text-slate-800">Indicadores por dominios temáticos</h3>
-                <p class="text-sm text-slate-500 mt-1">El catálogo principal de la plataforma: todos los conjuntos de indicadores por tema.</p>
-                <span class="hcard-cta">Explorar dominios <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-        </div>
-    </div>
-</section>
-
-<!-- ============================================================
-     CONECTIVIDAD Y ACCESO ABIERTO
-     ============================================================ -->
-<section class="py-14">
-    <div class="container mx-auto px-4">
-        <div class="max-w-2xl mb-10">
-            <span class="eyebrow">Conectividad</span>
-            <h2 class="sect-title">Conectividad y acceso abierto</h2>
-            <p class="text-slate-500 mt-2">API abierta, documentación y código abierto, servidor MCP y skill para tu IA: todos los canales de acceso.</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <a href="{% url 'indicadores:api_documentation' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_api.png' %}" alt="API Abierta" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">API Abierta</h3>
-                <p class="text-sm text-slate-500 mt-1">REST API gratuita con documentación y ejemplos para integrar los datos.</p>
-                <span class="hcard-cta">Ver documentación <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:documentacion' %}" class="hcard group">
-                <div class="hcard-ico acc-emerald"><i class="fas fa-code-branch"></i></div>
-                <h3 class="text-lg font-bold text-slate-800">Documentación y código abierto</h3>
-                <p class="text-sm text-slate-500 mt-1">Manuales, guías y el SIIED como software abierto: réplica, adapta y contribuye.</p>
-                <span class="hcard-cta">Ir a documentación <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:mcp_documentacion' %}" class="hcard group">
-                <div class="hcard-ico acc-cyan"><i class="fas fa-microchip"></i></div>
-                <h3 class="text-lg font-bold text-slate-800">Servidor MCP</h3>
-                <p class="text-sm text-slate-500 mt-1">Conecta cualquier LLM (Claude, Gemini, GPT) a los datos abiertos vía Model Context Protocol.</p>
-                <span class="hcard-cta">Ver cómo conectar <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:skill_instructivo' %}" class="hcard group">
-                <div class="hcard-ico acc-amber"><i class="fas fa-graduation-cap"></i></div>
-                <h3 class="text-lg font-bold text-slate-800">Skill API Abierta</h3>
-                <p class="text-sm text-slate-500 mt-1">Descarga la skill que enseña a tu IA a usar la API abierta del SIIED.</p>
-                <span class="hcard-cta">Ver instructivo <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-        </div>
-    </div>
-</section>
-
-<!-- ============================================================
-     INSTRUMENTOS DEL SISTEMA ESTADISTICO
-     ============================================================ -->
-<section class="py-14">
-    <div class="container mx-auto px-4">
-        <div class="max-w-2xl mb-10">
-            <span class="eyebrow">Ecosistema institucional</span>
-            <h2 class="sect-title">Instrumentos del sistema</h2>
-            <p class="text-slate-500 mt-2">Inventario de operaciones, ICED, hoja de vida estadística, taller de gestión de datos, satisfacción, calendario de difusión y catálogo de variables: la capacidad estadística del Distrito, medida y transparente.</p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <a href="{% url 'indicadores:inventario_operaciones' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_inventario.png' %}" alt="Inventario de Operaciones" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Inventario de Operaciones Estadísticas</h3>
-                <p class="text-sm text-slate-500 mt-1">Catálogo oficial de operaciones: metodologías, periodicidad y responsables.</p>
-                <span class="hcard-cta">Explorar inventario <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:modulo_iced' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_iced.png' %}" alt="ICED" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Índice de Capacidad Estadística (ICED)</h3>
-                <p class="text-sm text-slate-500 mt-1">Evaluación integral de la capacidad estadística de los organismos del Distrito.</p>
-                <span class="hcard-cta">Explorar resultados ICED <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:hall_capacidad_estadistica' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_hoja_vida.png' %}" alt="Hoja de Vida Estadística" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Hoja de Vida Estadística</h3>
-                <p class="text-sm text-slate-500 mt-1">Transparencia sobre recursos, procesos y resultados de cada organismo.</p>
-                <span class="hcard-cta">Explorar módulo <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:taller_ecosistema' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_taller.png' %}" alt="Taller de Gestión de Datos" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Taller de Gestión de Datos</h3>
-                <p class="text-sm text-slate-500 mt-1">Caracteriza el ecosistema de datos de tu organismo: fuentes, retos y seguridad.</p>
-                <span class="hcard-cta">Ver ecosistema <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:satisfaccion_dashboard' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_satisfaccion.png' %}" alt="Medición de Satisfacción" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Medición de Satisfacción</h3>
-                <p class="text-sm text-slate-500 mt-1">Cómo valoran los usuarios las respuestas del sistema estadístico.</p>
-                <span class="hcard-cta">Ver dashboard <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:calendario_difusion' %}" class="hcard group">
-                <img src="{% static 'indicadores/images/logo_calendario.png' %}" alt="Calendario de Difusión" class="hcard-img mb-3">
-                <h3 class="text-lg font-bold text-slate-800">Calendario de Difusión</h3>
-                <p class="text-sm text-slate-500 mt-1">Programación de publicaciones estadísticas por observatorio y organismo.</p>
-                <span class="hcard-cta">Ver calendario <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-
-            <a href="{% url 'indicadores:catalogo_variables_home' %}" class="hcard group">
-                <div class="hcard-img mb-3 flex items-center justify-center text-cyan-600">
-                    <i class="fas fa-list-check text-4xl"></i>
-                </div>
-                <h3 class="text-lg font-bold text-slate-800">Catálogo de Variables</h3>
-                <p class="text-sm text-slate-500 mt-1">Fichas técnicas del antiguo Plan Estadístico: unidades, dominios y reglas de validación.</p>
-                <span class="hcard-cta">Explorar catálogo <i class="fas fa-arrow-right ml-1"></i></span>
-            </a>
-        </div>
-    </div>
-</section>
-</details>
 
 <!-- ============================================================
      INDICADORES DESTACADOS — slider con acentos por tema
@@ -774,6 +994,244 @@
                 <div class="swiper-button-prev !text-slate-500"></div>
                 <div class="indicadores-pagination flex justify-center gap-2 pb-4"></div>
             </div>
+        </div>
+    </div>
+</section>
+
+
+
+<!-- ============================================================
+     HERRAMIENTAS + CATÁLOGO + CONECTIVIDAD + INSTRUMENTOS
+     Bloque plegable: inicia cerrado, se despliega al clic
+     ============================================================ -->
+
+
+<section class="py-14">
+    <div class="container mx-auto px-4">
+        <div class="max-w-2xl mb-10">
+            <span class="eyebrow">Consulta y análisis</span>
+            <h2 class="sect-title">Herramientas de consulta</h2>
+            <p class="text-slate-500 mt-2">El asistente Don Datico, el explorador de conjuntos de datos, el visor comparativo, el generador de tableros, el libro digital 3D y SIIED BI: consulta el SIIED a tu manera.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- Don Datico -->
+            <a href="{% url 'indicadores:chat' %}" class="hcard hcyan group hcard-feature">
+                <img src="{% static 'indicadores/images/don datico.png' %}" alt="Don Datico" class="hcard-img mb-3">
+                <span>
+                    <h3 class="text-lg font-bold text-slate-800">Don Datico · Asistente IA</h3>
+                    <p class="text-sm text-slate-500 mt-1">Consulta indicadores en lenguaje natural con el guía del sistema: pregúntale en voz o texto, te responde con cifras verificadas.</p>
+                    <span class="hcard-cta">Chatear ahora <i class="fas fa-arrow-right ml-1"></i></span>
+                </span>
+            </a>
+
+            <!-- Explorador de conjuntos -->
+            <a href="{% url 'indicadores:conjuntos_datos_explorer' %}" class="hcard hcyan group">
+                <img src="{% static 'indicadores/images/gato claro.png' %}" alt="Explorador de conjuntos de datos" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Explorador de Conjuntos de Datos</h3>
+                <p class="text-sm text-slate-500 mt-1">Accede, analiza y descarga datasets con herramientas interactivas.</p>
+                <span class="hcard-cta">Explorar datos <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- Visor Comparativo -->
+            <a href="{% url 'indicadores:visor_comparativo' %}" class="hcard hcyan group">
+                <img src="{% static 'indicadores/images/logosinfondoclaros.png' %}" alt="Visor Comparativo" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Visor Comparativo</h3>
+                <p class="text-sm text-slate-500 mt-1">Compara múltiples indicadores en series, cortes y cruces interactivos.</p>
+                <span class="hcard-cta">Acceder al Visor <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- Consulta y Tableros -->
+            <a href="{% url 'indicadores:laboratorio_home' %}" class="hcard hcyan group">
+                <img src="{% static 'indicadores/images/logo_consulta_tableros.png' %}" alt="Consulta y Tableros" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Consulta y Tableros</h3>
+                <p class="text-sm text-slate-500 mt-1">Describe el tablero que necesitas y Don Datico lo construye con fuentes reales.</p>
+                <span class="hcard-cta">Abrir Consulta y Tableros <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- SIIED BI -->
+            <a href="{% url 'indicadores:analitica_superset' %}" class="hcard hcyan group">
+                <img src="{% static 'indicadores/images/logo_siied_bi.png' %}" alt="SIIED BI" class="hcard-img mb-3" style="height:7rem;">
+                <h3 class="text-lg font-bold text-slate-800">SIIED BI</h3>
+                <p class="text-sm text-slate-500 mt-1">Tableros estadísticos interactivos conectados a los datos del sistema. Powered by Apache Superset.</p>
+                <span class="hcard-cta">Abrir SIIED BI <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- Don Datico BI -->
+            <a href="{% url 'indicadores:analitica_dondatico' %}" class="hcard hcyan group">
+                <img src="{% static 'indicadores/images/logo_dondatico_bi.png' %}" alt="Don Datico BI" class="hcard-img mb-3" style="height:7rem;">
+                <h3 class="text-lg font-bold text-slate-800">Don Datico BI</h3>
+                <p class="text-sm text-slate-500 mt-1">Describe el tablero en lenguaje natural y el asistente lo construye por ti. Powered by Apache Superset.</p>
+                <span class="hcard-cta">Crear con IA <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- Libro 3D -->
+            <a href="{% url 'indicadores:dominios_3d' %}" class="hcard hcyan group">
+                <img src="{% static 'indicadores/images/logo_libro_3d.png' %}" alt="Libro Digital de Datos 3D" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Libro Digital de Datos 3D</h3>
+                <p class="text-sm text-slate-500 mt-1">Experiencia inmersiva para explorar las historias estadísticas de Cali.</p>
+                <span class="hcard-cta">Explorar capítulos <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     CONJUNTOS Y DOMINIOS DE INDICADORES — acentos acidos
+     ============================================================ -->
+<section class="py-14">
+    <div class="container mx-auto px-4">
+        <div class="max-w-2xl mb-10">
+            <span class="eyebrow">Catálogo estadístico</span>
+            <h2 class="sect-title">Conjuntos de indicadores</h2>
+            <p class="text-slate-500 mt-2">El histórico Cali en Cifras, el seguimiento distrital a los ODS y el catálogo completo por dominios temáticos.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Cali en Cifras -->
+            <a href="{% url 'indicadores:dominio_detalle' 'CEC' %}" class="hcard group">
+                <div class="hcard-ico acc-lime"><i class="fas fa-city"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Cali en Cifras</h3>
+                <p class="text-sm text-slate-500 mt-1">Conjunto histórico de indicadores del Distrito — series hasta 2023.</p>
+                <span class="hcard-cta">Ver Cali en Cifras <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- Indicadores ODS -->
+            <a href="{% url 'indicadores:dominio_detalle' 'ods' %}" class="hcard group">
+                <div class="hcard-ico acc-amber"><i class="fas fa-globe"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Indicadores ODS</h3>
+                <p class="text-sm text-slate-500 mt-1">Seguimiento distrital a los Objetivos de Desarrollo Sostenible.</p>
+                <span class="hcard-cta">Ver indicadores ODS <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <!-- Todos los dominios -->
+            <a href="{% url 'indicadores:dominios' %}" class="hcard group">
+                <div class="hcard-ico acc-emerald"><i class="fas fa-layer-group"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Indicadores por dominios temáticos</h3>
+                <p class="text-sm text-slate-500 mt-1">El catálogo principal de la plataforma: todos los conjuntos de indicadores por tema.</p>
+                <span class="hcard-cta">Explorar dominios <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     CONECTIVIDAD Y ACCESO ABIERTO
+     ============================================================ -->
+<section class="py-14 acto-infra">
+    <div class="container mx-auto px-4">
+        <div class="max-w-2xl mb-10">
+            <span class="eyebrow">Conectividad</span>
+            <h2 class="sect-title">Conectividad y acceso abierto</h2>
+            <p class="text-slate-500 mt-2">API abierta, documentación y código abierto, servidor MCP y skill para tu IA: todos los canales de acceso.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <a href="{% url 'indicadores:api_documentation' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_api.png' %}" alt="API Abierta" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">API Abierta</h3>
+                <p class="text-sm text-slate-500 mt-1">REST API gratuita con documentación y ejemplos para integrar los datos.</p>
+                <span class="hcard-cta">Ver documentación <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:documentacion' %}" class="hcard group">
+                <div class="hcard-ico acc-emerald"><i class="fas fa-code-branch"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Documentación y código abierto</h3>
+                <p class="text-sm text-slate-500 mt-1">Manuales, guías y el SIIED como software abierto: réplica, adapta y contribuye.</p>
+                <span class="hcard-cta">Ir a documentación <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:mcp_documentacion' %}" class="hcard group">
+                <div class="hcard-ico acc-cyan"><i class="fas fa-microchip"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Servidor MCP</h3>
+                <p class="text-sm text-slate-500 mt-1">Conecta cualquier LLM (Claude, Gemini, GPT) a los datos abiertos vía Model Context Protocol.</p>
+                <span class="hcard-cta">Ver cómo conectar <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:skill_instructivo' %}" class="hcard group">
+                <div class="hcard-ico acc-amber"><i class="fas fa-graduation-cap"></i></div>
+                <h3 class="text-lg font-bold text-slate-800">Skill API Abierta</h3>
+                <p class="text-sm text-slate-500 mt-1">Descarga la skill que enseña a tu IA a usar la API abierta del SIIED.</p>
+                <span class="hcard-cta">Ver instructivo <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+        </div>
+
+        <!-- Credenciales MCP: los clientes que ya pueden conectarse -->
+        <div class="mcp-row flex flex-wrap items-center justify-center gap-x-5 gap-y-3 mt-9 pt-6 border-t border-slate-200/70">
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--siied-text-soft)">El servidor MCP conecta con</span>
+            <img src="{% static 'indicadores/images/logo_mcp_claude.svg' %}" alt="Claude" loading="lazy">
+            <img src="{% static 'indicadores/images/logo_mcp_gemini.svg' %}" alt="Gemini" loading="lazy">
+            <img src="{% static 'indicadores/images/logo_mcp_chatgpt.svg' %}" alt="ChatGPT" loading="lazy">
+            <img src="{% static 'indicadores/images/logo_mcp_cursor.svg' %}" alt="Cursor" loading="lazy">
+            <img src="{% static 'indicadores/images/logo_mcp_vscode.svg' %}" alt="VS Code" loading="lazy">
+            <img src="{% static 'indicadores/images/logo_mcp_windsurf.svg' %}" alt="Windsurf" loading="lazy">
+        </div>
+    </div>
+</section>
+
+<!-- ============================================================
+     INSTRUMENTOS DEL SISTEMA ESTADISTICO
+     ============================================================ -->
+<section class="py-14 acto-infra">
+    <div class="container mx-auto px-4">
+        <div class="max-w-2xl mb-10">
+            <span class="eyebrow">Ecosistema institucional</span>
+            <h2 class="sect-title">Instrumentos del sistema</h2>
+            <p class="text-slate-500 mt-2">Inventario de operaciones, ICED, hoja de vida estadística, taller de gestión de datos, satisfacción, calendario de difusión y catálogo de variables: la capacidad estadística del Distrito, medida y transparente.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <a href="{% url 'indicadores:inventario_operaciones' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_inventario.png' %}" alt="Inventario de Operaciones" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Inventario de Operaciones Estadísticas</h3>
+                <p class="text-sm text-slate-500 mt-1">Catálogo oficial de operaciones: metodologías, periodicidad y responsables.</p>
+                <span class="hcard-cta">Explorar inventario <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:modulo_iced' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_iced.png' %}" alt="ICED" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Índice de Capacidad Estadística (ICED)</h3>
+                <p class="text-sm text-slate-500 mt-1">Evaluación integral de la capacidad estadística de los organismos del Distrito.</p>
+                <span class="hcard-cta">Explorar resultados ICED <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:hall_capacidad_estadistica' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_hoja_vida.png' %}" alt="Hoja de Vida Estadística" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Hoja de Vida Estadística</h3>
+                <p class="text-sm text-slate-500 mt-1">Transparencia sobre recursos, procesos y resultados de cada organismo.</p>
+                <span class="hcard-cta">Explorar módulo <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:taller_ecosistema' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_taller.png' %}" alt="Taller de Gestión de Datos" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Taller de Gestión de Datos</h3>
+                <p class="text-sm text-slate-500 mt-1">Caracteriza el ecosistema de datos de tu organismo: fuentes, retos y seguridad.</p>
+                <span class="hcard-cta">Ver ecosistema <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:satisfaccion_dashboard' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_satisfaccion.png' %}" alt="Medición de Satisfacción" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Medición de Satisfacción</h3>
+                <p class="text-sm text-slate-500 mt-1">Cómo valoran los usuarios las respuestas del sistema estadístico.</p>
+                <span class="hcard-cta">Ver dashboard <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:calendario_difusion' %}" class="hcard group">
+                <img src="{% static 'indicadores/images/logo_calendario.png' %}" alt="Calendario de Difusión" class="hcard-img mb-3">
+                <h3 class="text-lg font-bold text-slate-800">Calendario de Difusión</h3>
+                <p class="text-sm text-slate-500 mt-1">Programación de publicaciones estadísticas por observatorio y organismo.</p>
+                <span class="hcard-cta">Ver calendario <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
+
+            <a href="{% url 'indicadores:catalogo_variables_home' %}" class="hcard group">
+                <div class="hcard-img mb-3 flex items-center justify-center text-cyan-600">
+                    <i class="fas fa-list-check text-4xl"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">Catálogo de Variables</h3>
+                <p class="text-sm text-slate-500 mt-1">Fichas técnicas del antiguo Plan Estadístico: unidades, dominios y reglas de validación.</p>
+                <span class="hcard-cta">Explorar catálogo <i class="fas fa-arrow-right ml-1"></i></span>
+            </a>
         </div>
     </div>
 </section>
@@ -985,10 +1443,22 @@
         </div>
     </div>
 
-    <!-- Franja ciudad -->
-    <img src="{% static 'indicadores/images/ciudad.png' %}" alt="Santiago de Cali" class="w-full object-cover mt-10" loading="lazy">
 </section>
 {% endif %}
+
+<!-- Cierre del recorrido: el cielo vuelve — el lockup flota sobre
+     el cielo de la propia ciudad; el plano cierra donde empezó -->
+<div class="acto-cierre" id="acto-cierre">
+    <div class="cierre-lockup" id="cierre-lockup">
+        <img src="{% static 'indicadores/images/siied-logo.png' %}"
+             alt="SIIED" class="cierre-siied">
+        <img src="{% static 'indicadores/images/planeación.png' %}"
+             alt="Alcaldía de Santiago de Cali" class="cierre-dap">
+        <div class="cierre-lema">Los datos oficiales de Cali</div>
+    </div>
+    <img src="{% static 'indicadores/images/ciudad.png' %}" alt="Santiago de Cali"
+         class="ciudad-franja" loading="lazy">
+</div>
 
 </div><!-- /home-canvas -->
 
@@ -1076,6 +1546,285 @@ document.addEventListener('DOMContentLoaded', function() {
             observeParents: true,
         });
     }
+});
+</script>
+
+<script>
+// La ciudad bajo el papel: parallax + revelado coreografiado
+document.addEventListener('DOMContentLoaded', function() {
+    var reduceMotion = window.matchMedia
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // — EL DESCENSO: la escena pineada se conduce con el gesto del scroll —
+    // zoom hacia la ciudad, los logos receden, la píldora y el hint se apagan
+    // y el velo de papel disuelve la foto al final de la zambullida.
+    var dive = document.getElementById('hero-dive');
+    if (dive && !reduceMotion) {
+        var foto = document.getElementById('hero-foto');
+        var mast = document.getElementById('hero-masthead');
+        var veil = document.getElementById('hero-veil');
+        var hint = document.getElementById('hero-hint');
+        var pill = document.getElementById('hero-pill');
+        dive.classList.add('scrub-on');
+        var diveTick = false;
+        var scrub = function() {
+            diveTick = false;
+            var total = dive.offsetHeight - window.innerHeight;
+            if (total <= 0) return;
+            var p = Math.min(1, Math.max(0, -dive.getBoundingClientRect().top / total));
+            // zambullida: acercamiento continuo hacia las calles (centro 62%)
+            foto.style.transform = 'scale(' + (1 + p * 0.85).toFixed(4) + ') translateY(' + (p * 3.5).toFixed(3) + '%)';
+            // las marcas recogen su protagonismo en el primer 55% del pin
+            var m = Math.min(1, p / 0.55);
+            mast.style.opacity = (1 - m).toFixed(3);
+            mast.style.transform = 'translateY(' + (-m * 90).toFixed(1) + 'px) scale(' + (1 - m * 0.22).toFixed(4) + ')';
+            // la evidencia y la invitación se apagan pronto
+            if (pill) pill.style.opacity = Math.max(0, 1 - p / 0.18).toFixed(3);
+            hint.style.opacity = Math.max(0, 1 - p / 0.12).toFixed(3);
+            // el mundo de papel disuelve el cielo en el último 45%
+            veil.style.opacity = Math.max(0, (p - 0.55) / 0.45).toFixed(3);
+        };
+        scrub();
+        window.addEventListener('scroll', function() {
+            if (!diveTick) { diveTick = true; requestAnimationFrame(scrub); }
+        }, { passive: true });
+        window.addEventListener('resize', function() {
+            if (!diveTick) { diveTick = true; requestAnimationFrame(scrub); }
+        }, { passive: true });
+    }
+
+    // — el descenso: la ciudad se acerca con el progreso del scroll —
+    // opacidad, escala y ascenso crecen al bajar; en el tramo final cede
+    // el paso a la silueta real del cierre (la llegada).
+    var capa = document.querySelector('.ciudad-parallax');
+    if (capa && !reduceMotion) {
+        var ticking = false;
+        var actualizar = function() {
+            ticking = false;
+            var max = document.documentElement.scrollHeight - window.innerHeight;
+            var prog = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
+            var op = .05 + prog * .24;
+            // tramo final: la franja fija se retira para no duplicar la llegada
+            if (prog > .88) op *= Math.max(0, 1 - (prog - .88) / .12);
+            capa.style.setProperty('--ciudad-op', op.toFixed(3));
+            capa.style.setProperty('--ciudad-shift', ((1 - prog) * 60) + 'px');
+            capa.style.setProperty('--ciudad-scale', (0.97 + prog * 0.07).toFixed(4));
+        };
+        actualizar();
+        window.addEventListener('scroll', function() {
+            if (!ticking) { ticking = true; requestAnimationFrame(actualizar); }
+        }, { passive: true });
+        window.addEventListener('resize', function() {
+            if (!ticking) { ticking = true; requestAnimationFrame(actualizar); }
+        }, { passive: true });
+    } else if (capa) {
+        capa.style.opacity = '.1';
+    }
+
+    // — revelado: hcards y bloques de sección entran una vez, escalonados —
+    var objetivos = document.querySelectorAll(
+        '.hcard, .home-canvas section .max-w-2xl, .home-canvas section .text-center.mb-10, .rv');
+    objetivos.forEach(function(el) { el.classList.add('revelar', 'scrub'); });
+
+    var titulos = document.querySelectorAll('.sect-title');
+
+    if ('IntersectionObserver' in window) {
+        var ioTitulos = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('leido');
+                    ioTitulos.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.5 });
+        titulos.forEach(function(el) { ioTitulos.observe(el); });
+    } else {
+        objetivos.forEach(function(el) { el.classList.add('visible'); });
+    }
+
+    // Acordeón ¿Quiénes somos?: apertura/cierre con altura animada
+    // (el toggle nativo de <details> es instantáneo; aquí se intercepta)
+    var quienes = document.querySelectorAll('details.quienes');
+    var sinMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    quienes.forEach(function(d) {
+        var cuerpo = d.querySelector('.quienes-body');
+        var resumen = d.querySelector('summary');
+        if (!cuerpo || !resumen) return;
+        d.addEventListener('toggle', function() {
+            if (sinMotion.matches || !d.open) return;
+            var h = cuerpo.scrollHeight;
+            cuerpo.animate(
+                [{ height: '0px', opacity: 0, overflow: 'hidden' },
+                 { height: h + 'px', opacity: 1, overflow: 'hidden' }],
+                { duration: 380, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+        });
+        resumen.addEventListener('click', function(e) {
+            if (sinMotion.matches || !d.open) return;
+            // Cerrar: el UA ocultaría el cuerpo al instante; animar antes
+            e.preventDefault();
+            var h = cuerpo.scrollHeight;
+            var anim = cuerpo.animate(
+                [{ height: h + 'px', opacity: 1, overflow: 'hidden' },
+                 { height: '0px', opacity: 0, overflow: 'hidden' }],
+                { duration: 300, easing: 'cubic-bezier(0.23,1,0.32,1)' });
+            anim.onfinish = function() { d.open = false; };
+        });
+    });
+
+    // — corredor continuo: atmósferas por gradiente, sin muros —
+    var secciones = document.querySelectorAll('.home-canvas > section');
+    var ambientes = ['', 'acto-noche', '', '', 'acto-frio', 'acto-calido', '', ''];
+    secciones.forEach(function(sec, i) {
+        if (ambientes[i]) sec.classList.add(ambientes[i]);
+    });
+
+    // — cielo vivo: UNA atmósfera detrás de todo el recorrido —
+    if (!sinMotion.matches) {
+        document.documentElement.classList.add('cine-on');
+    }
+    var cielo = document.getElementById('cine-cielo');
+    var sol = document.getElementById('cine-sol');
+    var estrellas = document.getElementById('cine-estrellas');
+    var luz = document.getElementById('cine-luz');
+    var fases = {
+        dia:    { t:[232,238,243], b:[247,246,242], sx:.78, sy:.17,
+                  sc:[255,205,140], ss:1.0,  es:0,   lz:[255,244,220,.03] },
+        noche:  { t:[8,18,30],     b:[24,42,60],    sx:.70, sy:.15,
+                  sc:[228,236,246], ss:.62,  es:.95, lz:[8,18,32,.10] },
+        frio:   { t:[206,225,240], b:[238,244,249], sx:.58, sy:.12,
+                  sc:[214,228,242], ss:.78,  es:0,   lz:[170,200,228,.05] },
+        calido: { t:[248,232,196], b:[252,244,226], sx:.20, sy:.44,
+                  sc:[255,186,104], ss:1.3,  es:0,   lz:[255,190,110,.05] },
+        cierre: { t:[216,231,243], b:[252,245,228], sx:.50, sy:.22,
+                  sc:[255,210,145], ss:1.05, es:0,   lz:[255,235,200,.03] }
+    };
+    var capasAmbiente = [];
+    secciones.forEach(function(sec) {
+        var tipo = sec.classList.contains('acto-noche')  ? 'noche'
+                 : sec.classList.contains('acto-frio')   ? 'frio'
+                 : sec.classList.contains('acto-calido') ? 'calido'
+                 : sec.classList.contains('acto-infra')  ? 'frio' : '';
+        if (!tipo) return;
+        capasAmbiente.push({ sec: sec, fase: tipo });
+    });
+
+    var cierre = document.getElementById('acto-cierre');
+    var cierreLock = document.getElementById('cierre-lockup');
+    if (cierre) capasAmbiente.push({ sec: cierre, fase: 'cierre' });
+    var cineTick = false;
+    var clamp01 = function(v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+    var smooth = function(t) { return t * t * (3 - 2 * t); };
+
+    var cinematique = function() {
+        cineTick = false;
+        if (sinMotion.matches) return;  // reduce: cada capa queda en su estado CSS
+        var vh = window.innerHeight;
+
+        // Cielo: la fase dominante se mezcla por presencia — el día cruza
+        // hacia la noche y regresa al amanecer sin un solo corte de color
+        if (cielo) {
+            var wDia = 1, pesos = [];
+            capasAmbiente.forEach(function(o, i) {
+                var r = o.sec.getBoundingClientRect();
+                var w = 0;
+                if (r.bottom > -vh && r.top < vh * 2) {
+                    w = smooth(Math.min(
+                        clamp01((vh * 0.95 - r.top) / (vh * 0.5)),
+                        clamp01(r.bottom / (vh * 0.5))));
+                }
+                pesos[i] = w; wDia -= w;
+            });
+            var T = [0,0,0], B = [0,0,0], SC = [0,0,0], LZ = [0,0,0,0];
+            var sx = 0, sy = 0, ss = 0, es = 0, W = 0;
+            var acum = function(f, w) {
+                if (w <= 0.001) return;
+                for (var k = 0; k < 3; k++) {
+                    T[k] += f.t[k]*w; B[k] += f.b[k]*w;
+                    SC[k] += f.sc[k]*w; LZ[k] += f.lz[k]*w;
+                }
+                LZ[3] += f.lz[3]*w;
+                sx += f.sx*w; sy += f.sy*w; ss += f.ss*w;
+                es += f.es*w; W += w;
+            };
+            acum(fases.dia, Math.max(0, wDia));
+            capasAmbiente.forEach(function(o, i) {
+                acum(fases[o.fase], pesos[i]); });
+            if (W > 0) {
+                var inv = 1 / W;
+                var rr = function(a) {
+                    return Math.round(a[0]*inv) + ',' +
+                           Math.round(a[1]*inv) + ',' + Math.round(a[2]*inv);
+                };
+                cielo.style.background =
+                    'linear-gradient(180deg, rgb(' + rr(T) +
+                    ') 0%, rgb(' + rr(B) + ') 100%)';
+                sol.style.transform =
+                    'translate(' + (sx*inv*window.innerWidth).toFixed(0) +
+                    'px,' + (sy*inv*vh).toFixed(0) +
+                    'px) scale(' + (ss*inv).toFixed(2) + ')';
+                sol.style.background =
+                    'radial-gradient(circle, rgba(' + rr(SC) +
+                    ',.95) 0%, rgba(' + rr(SC) + ',.45) 38%, rgba(' +
+                    rr(SC) + ',0) 68%)';
+                estrellas.style.opacity = (es*inv).toFixed(3);
+                luz.style.background = 'rgba(' + rr(LZ) + ',' +
+                    (LZ[3]*inv).toFixed(3) + ')';
+            }
+        }
+
+        // Revelado + deriva: emergen hacia ti y luego flotan con el scroll
+        objetivos.forEach(function(el) {
+            var r = el.getBoundingClientRect();
+            if (r.top > vh || r.bottom < 0) return;
+            if (el.classList.contains('visible')) {
+                // deriva de profundidad: sigue respirando tras aterrizar
+                var dy = ((r.top + r.height * 0.5) - vh * 0.5) / vh;
+                el.style.transform =
+                    'translateY(' + (dy * -14).toFixed(1) + 'px)';
+                return;
+            }
+            var d = parseFloat(el.dataset.retraso || '0') || 0;
+            var p = clamp01((vh * (0.95 - d * 0.30) - r.top) / (vh * 0.35));
+            var e = 1 - Math.pow(1 - p, 3);
+            if (p >= 1) {
+                // aterrizaje: cede a .visible; la deriva toma el mando
+                el.classList.add('visible');
+                el.style.opacity = '';
+                el.style.transform = '';
+            } else {
+                el.style.opacity = e.toFixed(3);
+                if (!el.classList.contains('rv-fade')) {
+                    el.style.transform =
+                        'translateY(' + ((1 - e) * 46).toFixed(1) +
+                        'px) scale(' + (0.93 + 0.07 * e).toFixed(4) + ')';
+                }
+            }
+        });
+
+        // Bookend: el lockup emerge conforme el cierre entra al viewport
+        if (cierre && cierreLock) {
+            var rc = cierre.getBoundingClientRect();
+            var q = clamp01((vh * 0.92 - rc.top) / (vh * 0.6));
+            var eq = 1 - Math.pow(1 - q, 3);
+            cierreLock.style.opacity = eq.toFixed(3);
+            cierreLock.style.transform =
+                'translateY(' + ((1 - eq) * 42).toFixed(1) + 'px)';
+        }
+    };
+    cinematique();
+    window.addEventListener('scroll', function() {
+        if (!cineTick) { cineTick = true; requestAnimationFrame(cinematique); }
+    }, { passive: true });
+    window.addEventListener('resize', function() {
+        if (!cineTick) { cineTick = true; requestAnimationFrame(cinematique); }
+    }, { passive: true });
+
+    // — hero stats entrada dramática —
+    setTimeout(function() {
+        document.querySelectorAll('.hero-stat').forEach(function(el) {
+            el.classList.add('animar');
+        });
+    }, 400);
 });
 </script>
 

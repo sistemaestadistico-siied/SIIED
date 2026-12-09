@@ -490,8 +490,13 @@ def ventanas(request):
         v.estado = ('abierta' if v.esta_abierta(hoy=hoy)
               else ('programada' if v.activa and v.fecha_apertura > hoy
                     else 'cerrada'))
-        v.prorrogas_vigentes = [p for p in v.prorrogas.all()
+        # Las vencidas no se borran: se muestran aparte como historial
+        todas = sorted(v.prorrogas.all(),
+                       key=lambda p: p.fecha_cierre_extendida, reverse=True)
+        v.prorrogas_vigentes = [p for p in todas
                                 if p.fecha_cierre_extendida >= hoy]
+        v.prorrogas_vencidas = [p for p in todas
+                                if p.fecha_cierre_extendida < hoy]
     return render(request, 'gestion/ficed/ventanas.html', {
         'pestana_activa': 'ficed',
         'ventanas': qs, 'hoy': hoy,

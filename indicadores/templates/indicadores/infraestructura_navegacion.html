@@ -423,13 +423,47 @@
     <main class="content-area">
         {% block infraestructura_content %}
             <div class="content-header">
-                <h1 class="h2 mb-3">
-                    <i class="fas fa-network-wired me-3" style="color:var(--siied-blue)"></i>
-                    Infraestructura de Información
-                </h1>
-                <p class="lead text-muted mb-0">
-                    Documentación técnica, procesos, metodologías y herramientas que conforman la infraestructura de información estadística del Distrito de Santiago de Cali.
-                </p>
+                {% if grupo_documento %}
+                    <h1 class="h2 mb-3">
+                        <i class="{{ grupo_documento.icono|default:'fas fa-folder-open' }} me-3" style="color:var(--siied-blue)"></i>
+                        {{ grupo_documento.nombre }}
+                    </h1>
+                    {% if grupo_documento.descripcion %}
+                        <p class="lead text-muted mb-0">{{ grupo_documento.descripcion }}</p>
+                    {% endif %}
+                {% elif subcategoria %}
+                    <h1 class="h2 mb-3">
+                        <i class="{{ subcategoria.icono|default:'fas fa-file-alt' }} me-3" style="color:var(--siied-blue)"></i>
+                        {{ subcategoria.nombre }}
+                    </h1>
+                    {% if subcategoria.descripcion %}
+                        <p class="lead text-muted mb-0">{{ subcategoria.descripcion }}</p>
+                    {% endif %}
+                {% elif categoria %}
+                    <h1 class="h2 mb-3">
+                        <i class="{{ categoria.icono|default:'fas fa-folder' }} me-3" style="color:var(--siied-blue)"></i>
+                        {{ categoria.nombre }}
+                    </h1>
+                    {% if categoria.descripcion %}
+                        <p class="lead text-muted mb-0">{{ categoria.descripcion }}</p>
+                    {% endif %}
+                {% elif area %}
+                    <h1 class="h2 mb-3">
+                        <i class="{{ area.icono|default:'fas fa-folder' }} me-3" style="color:var(--siied-blue)"></i>
+                        {{ area.nombre }}
+                    </h1>
+                    {% if area.descripcion %}
+                        <p class="lead text-muted mb-0">{{ area.descripcion }}</p>
+                    {% endif %}
+                {% else %}
+                    <h1 class="h2 mb-3">
+                        <i class="fas fa-network-wired me-3" style="color:var(--siied-blue)"></i>
+                        Infraestructura de Información
+                    </h1>
+                    <p class="lead text-muted mb-0">
+                        Documentación técnica, procesos, metodologías y herramientas que conforman la infraestructura de información estadística del Distrito de Santiago de Cali.
+                    </p>
+                {% endif %}
             </div>
             
             <div class="content-body">
@@ -466,6 +500,94 @@
                             {% endif %}
                         </div>
                     {% endfor %}
+                {% elif not categoria %}
+                    <!-- Vista de área - Mostrar sus categorías -->
+                    <h2 class="h5 mb-3">Categorías</h2>
+                    <div class="category-card">
+                        <ul class="subcategory-list">
+                            {% for cat in area.categorias_activas %}
+                                <li class="subcategory-item">
+                                    <a href="{% url 'indicadores:infraestructura_categoria' area.slug cat.slug %}" class="subcategory-link">
+                                        <div class="subcategory-name">
+                                            <i class="{{ cat.icono|default:'fas fa-folder' }} me-2"></i>
+                                            {{ cat.nombre }}
+                                        </div>
+                                        {% if cat.descripcion %}
+                                            <p class="subcategory-description">{{ cat.descripcion }}</p>
+                                        {% endif %}
+                                    </a>
+                                </li>
+                            {% empty %}
+                                <li class="p-4 text-muted">Esta área no tiene categorías activas.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% elif not subcategoria %}
+                    <!-- Vista de categoría - Mostrar sus subcategorías -->
+                    <h2 class="h5 mb-3">Subcategorías</h2>
+                    <div class="category-card">
+                        <ul class="subcategory-list">
+                            {% for subcat in subcategorias %}
+                                <li class="subcategory-item">
+                                    <a href="{% url 'indicadores:infraestructura_subcategoria' area.slug categoria.slug subcat.slug %}" class="subcategory-link">
+                                        <div class="subcategory-name">
+                                            <i class="{{ subcat.icono|default:'fas fa-file-alt' }} me-2"></i>
+                                            {{ subcat.nombre }}
+                                        </div>
+                                        {% if subcat.descripcion %}
+                                            <p class="subcategory-description">{{ subcat.descripcion }}</p>
+                                        {% endif %}
+                                    </a>
+                                </li>
+                            {% empty %}
+                                <li class="p-4 text-muted">Esta categoría no tiene subcategorías activas.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% elif not grupo_documento %}
+                    <!-- Vista de subcategoría - Mostrar sus grupos de documentos -->
+                    <h2 class="h5 mb-3">Grupos de documentos</h2>
+                    <div class="category-card">
+                        <ul class="subcategory-list">
+                            {% for grupo in grupos_documentos %}
+                                <li class="subcategory-item">
+                                    <a href="{% url 'indicadores:infraestructura_grupo' area.slug categoria.slug subcategoria.slug grupo.slug %}" class="subcategory-link">
+                                        <div class="subcategory-name">
+                                            <i class="{{ grupo.icono|default:'fas fa-folder-open' }} me-2"></i>
+                                            {{ grupo.nombre }}
+                                        </div>
+                                        {% if grupo.descripcion %}
+                                            <p class="subcategory-description">{{ grupo.descripcion }}</p>
+                                        {% endif %}
+                                    </a>
+                                </li>
+                            {% empty %}
+                                <li class="p-4 text-muted">Esta subcategoría no tiene grupos activos.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% else %}
+                    <!-- Vista de grupo - Mostrar sus documentos publicados -->
+                    <h2 class="h5 mb-3">Documentos publicados</h2>
+                    <div class="category-card">
+                        <ul class="subcategory-list">
+                            {% for documento in documentos %}
+                                <li class="subcategory-item">
+                                    <a href="{% url 'indicadores:infraestructura_documento' area.slug categoria.slug subcategoria.slug grupo_documento.slug documento.slug %}" class="subcategory-link">
+                                        <div class="subcategory-name">
+                                            <i class="{{ documento.icono|default:'fas fa-file-alt' }} me-2"></i>
+                                            {{ documento.nombre }}
+                                        </div>
+                                        {% if documento.descripcion %}
+                                            <p class="subcategory-description">{{ documento.descripcion }}</p>
+                                        {% endif %}
+                                    </a>
+                                </li>
+                            {% empty %}
+                                <li class="p-4 text-muted">Este grupo no tiene documentos publicados.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
                 {% endif %}
             </div>
         {% endblock %}

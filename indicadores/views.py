@@ -454,6 +454,7 @@ def infraestructura_area(request, area_slug):
     # Agregar categorías activas a cada área para la navegación
     for nav_area in areas:
         nav_area.categorias_activas = nav_area.categorias.filter(activo=True).order_by('orden', 'nombre')
+    area.categorias_activas = area.categorias.filter(activo=True).order_by('orden', 'nombre')
     
     context = {
         'area': area,
