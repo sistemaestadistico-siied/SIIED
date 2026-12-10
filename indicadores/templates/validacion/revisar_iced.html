@@ -62,7 +62,11 @@
                 {% endif %}
                 <div>
                     <dt class="text-xs text-slate-400 font-semibold uppercase tracking-wide">Diligenciado por</dt>
-                    <dd class="text-slate-800 mt-0.5">{{ formulario.usuario_diligencia.get_full_name|default:formulario.usuario_diligencia.username|default:"—" }}</dd>
+                    <dd class="text-slate-800 mt-0.5">
+                        {% if formulario.usuario_diligencia %}
+                            {{ formulario.usuario_diligencia.get_full_name|default:formulario.usuario_diligencia.username }}
+                        {% else %}—{% endif %}
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-xs text-slate-400 font-semibold uppercase tracking-wide">Fecha de envío</dt>
@@ -160,11 +164,10 @@
                               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none"
                               placeholder="Indica qué debe corregir el equipo {{ formulario.equipo }}..."></textarea>
                 </div>
-                <button type="button" onclick="decidir('devolver')"
+                <button type="submit" name="accion" value="devolver"
                         class="w-full bg-amber-500 hover:bg-amber-700 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                     🔄 Devolver a corrección
                 </button>
-                <input type="hidden" name="accion" id="inp-accion" value="">
             </form>
         </div>
         {% endif %}
@@ -184,6 +187,24 @@
                 <p class="text-[11px] text-slate-400 mt-2">
                     Como validador SIIED puedes corregir directamente cualquier respuesta
                     del consolidado, o devolverlo al validador del organismo.
+                </p>
+            </div>
+            {% endif %}
+
+            {% if puede_reconsolidar_personas %}
+            <div class="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3">
+                <form method="post"
+                      action="{% url 'indicadores:validacion_reconsolidar_identidad_iced' formulario.pk %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="w-full text-center bg-indigo-600 hover:bg-indigo-800 text-white font-semibold py-2.5 rounded-lg transition text-sm">
+                        👥 Re-consolidar personas de contacto de todos los subroles
+                    </button>
+                </form>
+                <p class="text-[11px] text-indigo-800 mt-2">
+                    Recupera las identidades que registró cada equipo técnico en el
+                    módulo A y las fusiona sin duplicar. Úsalo si el consolidado
+                    quedó solo con las personas de un subrol.
                 </p>
             </div>
             {% endif %}
@@ -208,16 +229,18 @@
                     Al aprobar, los puntajes del preview se calculan y guardan automáticamente.
                 </p>
                 <div class="space-y-2">
-                    <button type="button" onclick="decidir('aprobar')"
+                    <button type="submit" name="accion" value="aprobar"
                             class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                         Aprobar y Calcular ICED
                     </button>
-                    {% if formulario.estado != 'devuelto' %}
-                    <button type="button" onclick="decidir('devolver')"
+                    <button type="submit" name="accion" value="devolver"
                             class="w-full bg-amber-600 hover:bg-amber-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
+                        {% if formulario.estado == 'devuelto' %}
+                        🔄 Reenviar observaciones al validador del organismo
+                        {% else %}
                         🔄 Devolver al validador del organismo
+                        {% endif %}
                     </button>
-                    {% endif %}
                 </div>
                 {% endif %}
                 {% if puede_prevalidar %}
@@ -226,7 +249,7 @@
                     del equipo SIIED, que realiza la revisión y validación final con puntajes.
                 </p>
                 <div class="space-y-2">
-                    <button type="button" onclick="decidir('prevalidar')"
+                    <button type="submit" name="accion" value="prevalidar"
                             class="w-full bg-slate-600 hover:bg-slate-700 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                         Pre-validar y enviar al facilitador SIIED
                     </button>
@@ -237,7 +260,7 @@
                 <p class="text-[11px] text-slate-400 mb-2">
                     Publicado el {{ formulario.fecha_publicacion|date:"d/m/Y H:i" }} — visible en el módulo ICED público.
                 </p>
-                <button type="button" onclick="decidir('despublicar')"
+                <button type="submit" name="accion" value="despublicar"
                         class="w-full bg-slate-500 hover:bg-slate-700 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                     ⏏ Retirar del módulo público
                 </button>
@@ -245,13 +268,12 @@
                 <p class="text-[11px] text-slate-400 mb-2">
                     Aprobado pero <strong>no publicado</strong>: el organismo no lo ve aún en el módulo público ICED.
                 </p>
-                <button type="button" onclick="decidir('publicar')"
+                <button type="submit" name="accion" value="publicar"
                         class="w-full bg-violet-700 hover:bg-violet-800 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
                     📣 Publicar en el módulo ICED
                 </button>
                 {% endif %}
                 {% endif %}
-                <input type="hidden" name="accion" id="inp-accion" value="">
             </form>
             {% endif %}
 
@@ -419,7 +441,7 @@
                                         <span class="text-xs font-semibold text-slate-700">{{ item.label }}</span>
                                         <span class="text-[10px] text-slate-400 font-mono">{{ item.field_key }}</span>
                                     </div>
-                                    <div class="text-xs text-slate-600 leading-relaxed bg-white border border-slate-200 rounded-lg px-3 py-2 max-h-48 overflow-y-auto">
+                                    <div class="text-xs text-slate-600 leading-relaxed bg-white border border-slate-200 rounded-lg px-3 py-2 break-words">
                                         {{ item|render_iced_respuesta }}
                                     </div>
                                 </div>
@@ -536,23 +558,23 @@ tabs.forEach(function(tab) {
     });
 });
 
-function decidir(accion) {
-    var obs = document.getElementById('txt-obs').value.trim();
-    var mensajes = {
-        'aprobar': '¿Confirmas que apruebas este consolidado? (la publicación es un paso aparte)',
-        'devolver': '¿Confirmas que devuelves el formulario para correcciones?',
-        'publicar': '¿Publicar este ICED en el módulo público? Será visible para todos.',
-        'despublicar': '¿Retirar este ICED del módulo público?'
-    };
-    if (accion === 'devolver' && !obs) {
-        alert('Por favor escribe las observaciones antes de devolver.');
-        document.getElementById('txt-obs').focus();
-        return;
-    }
-    if (confirm(mensajes[accion])) {
-        document.getElementById('inp-accion').value = accion;
-        document.getElementById('form-decision').submit();
-    }
-}
+// Las acciones son botones submit reales (name="accion"), de modo que
+// funcionan aunque el navegador bloquee confirm() o el JavaScript no cargue.
+// Aquí solo se valida, antes de enviar, que una devolución lleve observaciones.
+document.querySelectorAll('form#form-decision').forEach(function(form) {
+    form.addEventListener('submit', function(event) {
+        var boton = event.submitter || document.activeElement;
+        var accion = (boton && boton.name === 'accion') ? boton.value : '';
+        if (accion !== 'devolver') {
+            return;
+        }
+        var obs = form.querySelector('textarea[name="observaciones"]');
+        if (obs && !obs.value.trim()) {
+            event.preventDefault();
+            alert('Por favor escribe las observaciones antes de devolver.');
+            obs.focus();
+        }
+    });
+});
 </script>
 {% endblock %}

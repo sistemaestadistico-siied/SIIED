@@ -472,8 +472,9 @@ def render_iced_respuesta(preg_info, respuestas_dim=None):
             return mark_safe(_render_tabla(parsed, field_key=field_key))
         return mark_safe(_render_lista(parsed, field_key))
 
-    # Texto libre / fallback
+    # Texto libre / fallback: se muestra completo, preservando saltos de línea
+    # y permitiendo cortar palabras/URLs largas dentro del contenedor.
     resp_str = str(resp)
-    if len(resp_str) > 300:
-        resp_str = resp_str[:300] + '…'
-    return mark_safe(f'<span>{escape(resp_str)}</span>')
+    return mark_safe(
+        f'<span class="whitespace-pre-wrap break-words">{escape(resp_str)}</span>'
+    )

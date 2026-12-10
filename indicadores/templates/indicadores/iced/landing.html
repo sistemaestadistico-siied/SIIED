@@ -283,8 +283,25 @@
             </div>
             <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
                 {% if f.estado == 'borrador' or f.estado == 'devuelto' %}
+                    {% if f.ventana_editable %}
                     <a href="{% url 'indicadores:iced_formulario_retomar' formulario_id=f.pk %}" class="iced-btn iced-btn-primary">
                         Continuar ✎
+                    </a>
+                    {% else %}
+                    <span class="iced-btn iced-btn-outline" style="opacity: .55; cursor: not-allowed;"
+                          title="La ventana de diligenciamiento está cerrada.">
+                        Ventana cerrada
+                    </span>
+                    {% endif %}
+                {% elif f.estado == 'validado' %}
+                    {% if not puede_ver_resultados %}
+                    <a href="{% url 'indicadores:iced_resultado' formulario_id=f.pk %}" class="iced-btn iced-btn-outline">
+                        Ver estado
+                    </a>
+                    {% endif %}
+                {% else %}
+                    <a href="{% url 'indicadores:iced_confirmacion' formulario_id=f.pk %}" class="iced-btn iced-btn-outline">
+                        Ver estado del envío
                     </a>
                 {% endif %}
                 {% if f.puntaje_global and puede_ver_resultados %}

@@ -422,6 +422,7 @@ urlpatterns = [
     path('validacion/iced/<int:formulario_id>/calcular/', views_validacion.validacion_calcular_iced, name='validacion_calcular_iced'),
     path('validacion/iced/<int:formulario_id>/decidir/', views_validacion.validacion_decidir_iced, name='validacion_decidir_iced'),
     path('validacion/iced/conciliar/<int:organismo_id>/<str:periodo>/', views_validacion.validacion_conciliar_iced, name='validacion_conciliar_iced'),
+    path('validacion/iced/<int:formulario_id>/reconsolidar-identidad/', views_validacion.validacion_reconsolidar_identidad_iced, name='validacion_reconsolidar_identidad_iced'),
     path('validacion/iced/producto/<int:formulario_id>/<str:tipo>/', views_validacion.validacion_producto_iced, name='validacion_producto_iced'),
 
     # Catálogo de variables — gestión (solo equipo SIIED)

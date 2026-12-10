@@ -166,12 +166,16 @@ class ICEDWizardView(SessionWizardView):
                     f'Este formulario está en estado '
                     f'"{formulario.get_estado_display()}" y no puede editarse.'
                 )
-                if es_sistema:
-                    return redirect('indicadores:validacion_revisar_iced',
-                                    formulario_id=formulario.pk)
-                return redirect('indicadores:iced_resultado', formulario_id=formulario.pk)
+                return self._destino_fuera_de_edicion(
+                    request, formulario, es_sistema)
 
         # Ventana de diligenciamiento: cerrada = se puede leer, no editar.
+        # La ventana regula el diligenciamiento del organismo; no debe
+        # bloquear la corrección posterior del validador SIIED sobre un
+        # consolidado ya enviado.
+        correccion_siied = bool(
+            formulario_id and es_sistema
+            and formulario.estado in self.ESTADOS_EDITABLES_SIIED)
         from gestion.services.ventanas import ventana_abierta
         if formulario_id:
             v_org = formulario.organismo
@@ -180,13 +184,36 @@ class ICEDWizardView(SessionWizardView):
             v_org = _get_user_organismo(request.user)
             v_periodo = str(timezone.now().year)
         estado_v = ventana_abierta('ficed', v_periodo, v_org)
-        if not estado_v.abierta:
+        if not estado_v.abierta and not correccion_siied:
             messages.warning(request, estado_v.mensaje)
             if formulario_id:
-                return redirect('indicadores:iced_resultado',
-                                formulario_id=formulario.pk)
+                return self._destino_fuera_de_edicion(
+                    request, formulario, es_sistema)
             return redirect('indicadores:iced_landing')
         return super().dispatch(request, *args, **kwargs)
+
+    @staticmethod
+    def _destino_fuera_de_edicion(request, formulario, es_sistema):
+        """Destino cuando el formulario ya no admite edición.
+
+        - SIIED: revisión del consolidado (aquí sí hay acciones).
+        - Equipo técnico con formulario enviado: confirmación del envío,
+          no el template de resultados (los equipos no ven puntajes y la
+          página quedaba sin acciones).
+        - Borrador fuera de ventana: hub FICED con el aviso, porque no hay
+          nada que hacer sobre un formulario que nunca se envió.
+        - Consolidado del organismo: resultado/estado del trámite.
+        """
+        if es_sistema:
+            return redirect('indicadores:validacion_revisar_iced',
+                            formulario_id=formulario.pk)
+        if formulario.estado == 'borrador':
+            return redirect('indicadores:iced_landing')
+        if formulario.equipo:
+            return redirect('indicadores:iced_confirmacion',
+                            formulario_id=formulario.pk)
+        return redirect('indicadores:iced_resultado',
+                        formulario_id=formulario.pk)
 
     @staticmethod
     def _mop_data_json():
@@ -750,10 +777,8 @@ class ICEDWizardView(SessionWizardView):
                     f'Este formulario está en estado '
                     f'"{formulario.get_estado_display()}" y no puede modificarse.'
                 )
-                if es_sistema:
-                    return redirect('indicadores:validacion_revisar_iced',
-                                    formulario_id=formulario.pk)
-                return redirect('indicadores:iced_resultado', formulario_id=formulario.pk)
+                return self._destino_fuera_de_edicion(
+                    self.request, formulario, es_sistema)
         else:
             equipo_user = _get_user_equipo(self.request.user)
             if not self.request.user.is_staff and equipo_user is None:
@@ -773,13 +798,18 @@ class ICEDWizardView(SessionWizardView):
             )
 
         # Ventana de diligenciamiento cerrada: no se guarda ni se envía.
+        # La corrección del validador SIIED sobre un consolidado ya enviado
+        # queda fuera de la ventana (que regula al organismo).
+        correccion_siied = bool(
+            formulario_id and es_sistema
+            and formulario.estado in self.ESTADOS_EDITABLES_SIIED)
         from gestion.services.ventanas import ventana_abierta
         estado_v = ventana_abierta(
             'ficed', formulario.periodo, formulario.organismo)
-        if not estado_v.abierta:
+        if not estado_v.abierta and not correccion_siied:
             messages.warning(self.request, estado_v.mensaje)
-            return redirect('indicadores:iced_resultado',
-                            formulario_id=formulario.pk)
+            return self._destino_fuera_de_edicion(
+                self.request, formulario, es_sistema)
 
         # Guardar respuestas de cada módulo
         # Mapeo de pasos a campos de respuesta (soporta múltiples formularios por módulo)
@@ -1145,6 +1175,14 @@ def iced_landing(request):
         ).exists()
     )
 
+    # Cada tarjeta indica si su formulario es editable ahora mismo: un
+    # borrador fuera de la ventana de diligenciamiento no debe ofrecer un
+    # "Continuar" que rebote con un aviso.
+    from gestion.services.ventanas import ventana_abierta
+    for f in formularios:
+        f.ventana_editable = ventana_abierta(
+            'ficed', f.periodo, f.organismo).abierta
+
     return render(request, 'indicadores/iced/landing.html', {
         'page': 'iced',
         'organismo': organismo,
@@ -1324,11 +1362,16 @@ def iced_guardar_parcial(request):
             }, status=400)
 
     # Ventana de diligenciamiento cerrada: el autoguardado tampoco debe
-    # escribir respuestas fuera de plazo (mismo chequeo que done()).
+    # escribir respuestas fuera de plazo (mismo chequeo que done()). El
+    # validador SIIED corrige el consolidado ya enviado aunque la ventana
+    # esté cerrada: la ventana regula al organismo.
+    correccion_siied = bool(
+        formulario_id and es_sistema
+        and formulario.estado in ICEDWizardView.ESTADOS_EDITABLES_SIIED)
     from gestion.services.ventanas import ventana_abierta
     estado_v = ventana_abierta(
         'ficed', formulario.periodo, formulario.organismo)
-    if not estado_v.abierta:
+    if not estado_v.abierta and not correccion_siied:
         return JsonResponse({
             'error': estado_v.mensaje
             or 'La ventana de diligenciamiento está cerrada.'

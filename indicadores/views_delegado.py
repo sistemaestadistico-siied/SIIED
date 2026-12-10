@@ -1600,6 +1600,16 @@ def delegado_ficed(request):
         equipo = getattr(perfil, 'subrol_ficed', '') or ''
 
     if not equipo:
+        # El equipo SIIED puede diligenciar el formulario completo del
+        # organismo: el hub /iced/ acepta el subrol vacío ("Todos los
+        # equipos"), mientras que este portal exige un equipo concreto.
+        # Sin este desvío el facilitador quedaba atrapado en un callejón
+        # sin salida al llenar un FICED en nombre del organismo.
+        es_sistema = bool(
+            request.user.is_staff
+            or (perfil and perfil.es_validador_sistema()))
+        if es_sistema:
+            return redirect('indicadores:iced_landing')
         messages.error(
             request,
             'Tu usuario no tiene un equipo técnico asignado. '

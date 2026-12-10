@@ -247,15 +247,43 @@ def validacion_dashboard(request):
             estado='devuelto', equipo='',
         ).select_related('organismo').order_by('-fecha_actualizacion')
 
-        iced_validados_recientes = ICEDFormulario.objects.filter(
-            estado='validado'
-        ).select_related('organismo').order_by('-fecha_validacion')[:5]
+        # Validados: siguen accesibles para el paso de publicación (validar
+        # y publicar son distintos). Sin esta lista el consolidado
+        # desaparecía del dashboard al aprobarlo y no había cómo publicarlo.
+        iced_validados_recientes = list(
+            ICEDFormulario.objects.filter(estado='validado', equipo='')
+            .select_related('organismo')
+            .order_by('publicado', '-fecha_validacion')[:20]
+        )
+
+        # Organismos con formularios por equipo enviados pero sin consolidado:
+        # el validador SIIED puede consolidarlos directamente.
+        from collections import defaultdict
+        equipos_por_org_periodo = defaultdict(list)
+        for f in ICEDFormulario.objects.filter(
+            estado__in=('enviado', 'prevalidado')
+        ).exclude(equipo='').select_related('organismo').order_by('organismo__nombre', 'periodo', 'equipo'):
+            equipos_por_org_periodo[(f.organismo, f.periodo)].append(f)
+
+        # Filtrar: solo si no existe consolidado para ese (organismo, periodo)
+        org_ids_con_consolidado = set(
+            ICEDFormulario.objects.filter(
+                equipo='',
+                estado__in=('enviado', 'prevalidado', 'validado')
+            ).values_list('organismo_id', 'periodo')
+        )
+        pendientes_consolidar = [
+            (org, periodo, formularios)
+            for (org, periodo), formularios in equipos_por_org_periodo.items()
+            if (org.id, periodo) not in org_ids_con_consolidado
+        ]
 
         iced_count = len(iced_pendientes)
       except Exception:
         iced_pendientes = []
         iced_devueltos = []
         iced_validados_recientes = []
+        pendientes_consolidar = []
         iced_count = 0
 
     stats = {
@@ -292,6 +320,7 @@ def validacion_dashboard(request):
         'mis_validaciones_conjunto_datos': mis_validaciones_conjunto_datos,
         'iced_devueltos': iced_devueltos,
         'iced_validados_recientes': iced_validados_recientes,
+        'pendientes_consolidar': pendientes_consolidar if not es_org else [],
         'stats': stats,
         'es_validador_organismo': es_org,
         'es_validador_sistema': _es_validador_sistema(request),
@@ -1437,6 +1466,12 @@ def validacion_revisar_iced(request, formulario_id):
             es_sistema and es_consolidado
             and formulario.estado in ('enviado', 'prevalidado',
                                       'devuelto')),
+        # Recupera las personas de contacto de todos los subroles cuando el
+        # consolidado quedó solo con las de uno (p.ej. ETOBS).
+        'puede_reconsolidar_personas': (
+            es_sistema and es_consolidado
+            and formulario.estado in ('enviado', 'prevalidado',
+                                      'devuelto')),
         # Producto de cumplimiento: el del organismo existe desde la
         # pre-validación; el del SIIED solo tras la validación final.
         'puede_producto_org': (
@@ -1495,11 +1530,12 @@ def validacion_decidir_iced(request, formulario_id):
     - 'devolver' (validador del organismo, sobre los formularios por
       equipo de su organismo): los regresa a los delegados para
       corrección; vuelven a ser editables.
-    - 'devolver' (validador SIIED, sobre el consolidado enviado o
-      pre-validado): lo regresa al validador del organismo para
-      corrección; queda 'devuelto' y vuelve a conciliarse/pre-validarse.
-      El SIIED no rechaza: ningún FICED queda en un estado terminal
-      distinto de 'validado'.
+    - 'devolver' (validador SIIED, sobre el consolidado enviado,
+      pre-validado o ya devuelto): lo regresa al validador del organismo
+      para corrección; queda 'devuelto' y vuelve a conciliarse/pre-validarse.
+      Re-devolver un consolidado ya devuelto permite reenviar observaciones
+      sin esperar a que el organismo lo reenvíe. El SIIED no rechaza:
+      ningún FICED queda en un estado terminal distinto de 'validado'.
     - 'aprobar' (validador SIIED, sobre enviado o prevalidado):
       validación final — publica el ICED.
     """
@@ -1573,11 +1609,12 @@ def validacion_decidir_iced(request, formulario_id):
                     'validador del SIIED.')
                 return redirect('indicadores:validacion_revisar_iced',
                                 formulario_id=formulario.pk)
-            if formulario.estado not in ('enviado', 'prevalidado'):
+            if formulario.estado not in ('enviado', 'prevalidado',
+                                         'devuelto'):
                 messages.error(
                     request,
                     'Solo se puede devolver un consolidado en estado '
-                    '"Enviado" o "Pre-validado".')
+                    '"Enviado", "Pre-validado" o "Devuelto".')
                 return redirect('indicadores:validacion_revisar_iced',
                                 formulario_id=formulario.pk)
             formulario.estado = 'devuelto'
@@ -1688,8 +1725,11 @@ def validacion_decidir_iced(request, formulario_id):
                 request,
                 f'ICED de {formulario.organismo.nombre} retirado del '
                 f'módulo público.')
-        return redirect('indicadores:validacion_revisar_iced',
-                        formulario_id=formulario.pk)
+        # Volver al dashboard: la sección "ICED validados" refleja el nuevo
+        # estado y permite publicar los siguientes. Publicar no debe
+        # depender de abrir la revisión (los FICED históricos pueden tener
+        # datos de usuario incompletos).
+        return redirect('indicadores:validacion_dashboard')
 
     # Solo se puede decidir sobre formularios enviados, pre-validados o
     # devueltos por el SIIED (si el organismo no corrige, el SIIED
@@ -1736,7 +1776,11 @@ def validacion_decidir_iced(request, formulario_id):
         return redirect('indicadores:validacion_revisar_iced', formulario_id=formulario.pk)
 
     messages.add_message(request, level, msg)
-    return redirect('indicadores:validacion_dashboard')
+    # Quedarse en la revisión: ahí están el paso de publicación y el
+    # producto del ICED. Antes se volvía al dashboard, donde el consolidado
+    # validado ya no aparecía y no había cómo publicarlo.
+    return redirect('indicadores:validacion_revisar_iced',
+                    formulario_id=formulario.pk)
 
 
 @validador_required
@@ -1829,6 +1873,108 @@ def _respuestas_planas(formulario):
     for attr in _CAMPOS_RESP:
         r.update(_normalizar_respuestas(getattr(formulario, attr) or {}))
     return r
+
+
+def _personas_de_formulario(formulario):
+    """Personas de contacto (lista de dicts) registradas por un formulario.
+
+    La fuente viva es `personas_contacto_json` dentro de `respuestas_a`
+    (puede estar guardada con prefijo de paso). Si el JSON no las trae —por
+    ejemplo, un consolidado antiguo que las perdió al reescribirse— se cae a
+    los registros materializados en `ICEDPersonaContacto`, que sobreviven al
+    formulario y permiten recuperarlas.
+    """
+    raw = None
+    for attr in _CAMPOS_RESP:
+        for k, v in _normalizar_respuestas(getattr(formulario, attr) or {}).items():
+            if k.endswith('personas_contacto_json'):
+                raw = v
+                break
+        if raw is not None:
+            break
+
+    valor = _parse_json_valor(raw)
+    if isinstance(valor, list):
+        personas = [
+            p for p in valor
+            if isinstance(p, dict)
+            and ((p.get('nombre_completo') or '').strip()
+                 or (p.get('correo') or '').strip())]
+        if personas:
+            return personas
+
+    # Respaldo: registros materializados (los conserva el formulario aunque
+    # su JSON se haya reescrito durante una consolidación anterior).
+    try:
+        registros = formulario.personas_contacto.all().order_by('orden', 'id')
+    except Exception:
+        return []
+    return [{
+        'nombre_completo': p.nombre_completo,
+        'cargo': p.cargo,
+        'correo': p.correo,
+        'telefono': p.telefono or '',
+        'orden': p.orden,
+    } for p in registros]
+
+
+def _personas_consolidadas(formularios, consolidado=None):
+    """Une las personas de contacto de todos los equipos, sin duplicados.
+
+    Cada subrol registra sus propias personas en el módulo A; la
+    consolidación debe conservarlas todas (antes se quedaba con la primera
+    que encontraba, típicamente ETOBS). El consolidado existente se incluye
+    como fuente para no perder identidades ya capturadas.
+    """
+    fuentes = list(formularios)
+    if consolidado is not None and not any(
+            f.pk == consolidado.pk for f in fuentes):
+        fuentes.append(consolidado)
+
+    personas, vistos = [], set()
+    for f in fuentes:
+        for p in _personas_de_formulario(f):
+            correo = (p.get('correo') or '').strip().lower()
+            if correo:
+                clave = correo
+            else:
+                clave = (
+                    (p.get('nombre_completo') or '').strip().lower(),
+                    (p.get('cargo') or '').strip().lower(),
+                )
+                if not any(clave):
+                    continue
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            persona = dict(p)
+            persona['nombre_completo'] = (
+                p.get('nombre_completo') or '').strip()
+            persona['cargo'] = (p.get('cargo') or '').strip()
+            persona['correo'] = (p.get('correo') or '').strip()
+            persona['telefono'] = (p.get('telefono') or '').strip()
+            persona['orden'] = len(personas)
+            personas.append(persona)
+    return personas
+
+
+def _materializar_personas_contacto(formulario, personas):
+    """Recrea los registros `ICEDPersonaContacto` desde la lista de dicts."""
+    from .models_iced import ICEDPersonaContacto
+
+    formulario.personas_contacto.all().delete()
+    for i, p in enumerate(personas):
+        nombre = (p.get('nombre_completo') or '').strip()
+        if not nombre:
+            continue
+        ICEDPersonaContacto.objects.create(
+            formulario=formulario,
+            nombre_completo=nombre[:255],
+            cargo=(p.get('cargo') or '')[:150],
+            correo=(p.get('correo') or '')[:254],
+            telefono=(p.get('telefono') or '')[:20],
+            orden=p.get('orden', i),
+        )
 
 
 # --- Clasificación de campos para conciliación -------------------------------
@@ -2023,9 +2169,10 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
     genera/actualiza el formulario consolidado (equipo=''), que es el que
     pasa por validación final SIIED.
 
-    La conciliación la hace únicamente el validador DEL ORGANISMO,
-    acotado a su propio organismo. El validador SIIED no concilia: su
-    revisión y decisión son sobre el consolidado ya pre-validado.
+    La conciliación la hace el validador DEL ORGANISMO, acotado a su propio
+    organismo. El equipo SIIED también puede consolidar (organismos sin
+    validador propio o remediación de consolidados incompletos); su revisión
+    y decisión habituales son sobre el consolidado ya pre-validado.
     """
     import json as _json
     from .models_iced import ICEDPreguntaEquipo
@@ -2033,19 +2180,23 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
 
     organismo = get_object_or_404(Organismo, pk=organismo_id)
 
-    # Solo el validador del organismo concilia, y solo los FICED de SU
-    # organismo.
-    if not _es_validador_organismo(request):
+    # El validador del organismo concilia SU organismo; el validador SIIED
+    # puede consolidar cualquier organismo (cuando el organismo no tiene
+    # validador propio o tras correcciones/reprevalidación).
+    es_org = _es_validador_organismo(request)
+    es_sistema = _es_validador_sistema(request)
+    if not es_org and not es_sistema:
         messages.error(
             request,
-            'La conciliación corresponde al validador del organismo.')
+            'La conciliación corresponde al validador del organismo o al equipo SIIED.')
         return redirect('indicadores:validacion_dashboard')
-    org_perfil = _organismo_perfil(request)
-    if not org_perfil or org_perfil.id != organismo.id:
-        messages.error(
-            request,
-            'Solo puedes conciliar los formularios de tu organismo.')
-        return redirect('indicadores:validacion_dashboard')
+    if es_org:
+        org_perfil = _organismo_perfil(request)
+        if not org_perfil or org_perfil.id != organismo.id:
+            messages.error(
+                request,
+                'Solo puedes conciliar los formularios de tu organismo.')
+            return redirect('indicadores:validacion_dashboard')
     formularios = list(
         ICEDFormulario.objects.filter(organismo=organismo, periodo=periodo)
         .exclude(equipo='')
@@ -2059,11 +2210,13 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
     consolidado = ICEDFormulario.objects.filter(
         organismo=organismo, periodo=periodo, equipo='').first()
 
-    # Un consolidado ya en la cola del SIIED queda congelado: re-conciliar
-    # pisaría sus respuestas y re-sellaría la pre-validación sin aviso.
-    # Desde aquí solo lo corrige el validador SIIED (edicion/decisión).
+    # Un consolidado ya en la cola del SIIED queda congelado para el
+    # validador del organismo: re-conciliar pisaría sus respuestas y
+    # re-sellaría la pre-validación sin aviso. El validador SIIED puede
+    # reconsolidar tras correcciones/reprevalidación (devuelto →
+    # correcciones → reenvío de equipos).
     if consolidado and consolidado.estado in (
-            'en_revision', 'prevalidado', 'validado'):
+            'en_revision', 'prevalidado', 'validado') and es_org:
         messages.info(
             request,
             f'El consolidado ya está {consolidado.get_estado_display().lower()}; '
@@ -2337,33 +2490,49 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
             nuevos['respuestas_d']['p33_tiene_observatorio'] = 'no'
 
         # Campos sin código de pregunta (personas de contacto, campos
-        # display auxiliares): no pasan por elección de equipo; se conserva
-        # el primer valor no vacío encontrado entre los formularios.
+        # display auxiliares): no pasan por elección de equipo. Las
+        # personas se fusionan aparte con `_personas_consolidadas`; el
+        # resto se conserva el primer valor no vacío encontrado.
         for f in formularios:
             for attr in _CAMPOS_RESP:
                 for k, v in _normalizar_respuestas(getattr(f, attr) or {}).items():
-                    if (_codigo_de_campo(k) is None
-                            and v not in (None, '', [], {})
-                            and k not in nuevos[attr]):
-                        nuevos[attr][k] = v
+                    if _codigo_de_campo(k) is None:
+                        if k.endswith('personas_contacto_json'):
+                            continue
+                        if v not in (None, '', [], {}) and k not in nuevos[attr]:
+                            # Otros campos sin código: primer valor no vacío
+                            nuevos[attr][k] = v
+
+        # Módulo A: la identificación del organismo sale del registro
+        # oficial (no dependen del equipo que la haya escrito) y las
+        # personas de contacto de TODOS los subroles se unen sin duplicar.
+        # Así el consolidado no se queda solo con las de ETOBS.
+        nuevos['respuestas_a']['p1_nombre_organismo'] = organismo.nombre
+        personas = _personas_consolidadas(formularios, consolidado=consolidado)
+        nuevos['respuestas_a']['personas_contacto_json'] = (
+            _json.dumps(personas, ensure_ascii=False) if personas else '')
 
         for attr in _CAMPOS_RESP:
             setattr(consolidado, attr, nuevos[attr])
         consolidado.usuario_diligencia = request.user
         consolidado.fecha_envio = consolidado.fecha_envio or timezone.now()
-        if _es_validador_organismo(request):
+        if es_org:
             # El validador del organismo concilia Y pre-valida: el
             # consolidado pasa directo a la cola de validación final SIIED.
             consolidado.estado = 'prevalidado'
             consolidado.prevalidado_por = request.user
             consolidado.fecha_prevalidacion = timezone.now()
         else:
-            # Fallback: lo concilió el equipo SIIED (organismo sin
-            # validador propio) — queda enviado en la cola del SIIED.
-            consolidado.estado = 'enviado'
+            # El validador SIIED consolida y pre-valida automáticamente
+            # para que el consolidado quede disponible para validación final.
+            consolidado.estado = 'prevalidado'
+            consolidado.prevalidado_por = request.user
+            consolidado.fecha_prevalidacion = timezone.now()
         consolidado.save()
+        # Mantener sincronizada la tabla auxiliar con el JSON consolidado.
+        _materializar_personas_contacto(consolidado, personas)
 
-        if _es_validador_organismo(request):
+        if es_org:
             msg = (
                 f'Consolidado pre-validado con {conciliadas} preguntas de '
                 f'{len(formularios)} equipo(s). El facilitador del equipo '
@@ -2379,8 +2548,9 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
                     consolidado.pk)
         else:
             msg = (
-                f'Consolidado generado con {conciliadas} preguntas de '
-                f'{len(formularios)} equipo(s). Ya puede revisarlo y calcular el ICED.'
+                f'Consolidado pre-validado con {conciliadas} preguntas de '
+                f'{len(formularios)} equipo(s). Ya puede revisarlo y '
+                f'proceder con la validación final.'
             )
         messages.success(request, msg)
         return redirect('indicadores:validacion_revisar_iced',
@@ -2392,6 +2562,16 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
         'formularios': formularios,
         'consolidado': consolidado,
         'preguntas': preguntas,
+        # Módulo A: cada subrol registra sus propias personas de contacto;
+        # se muestran todas para que el validador confirme que ninguna se
+        # pierde (antes solo aparecía la primera, típicamente ETOBS).
+        'personas_por_equipo': [
+            {'equipo': f.equipo,
+             'personas': _personas_de_formulario(f)}
+            for f in formularios
+        ],
+        'personas_consolidadas': _personas_consolidadas(
+            formularios, consolidado=consolidado),
         'n_divergentes': sum(1 for p in preguntas if p['divergente']),
         'confirm_pp': confirm_pp,
         'confirm_obs': confirm_obs,
@@ -2400,6 +2580,76 @@ def validacion_conciliar_iced(request, organismo_id, periodo):
         'bloqueo_conciliar': bloqueo_conciliar,
     }
     return render(request, 'validacion/conciliar_iced.html', context)
+
+
+@validador_required
+def validacion_reconsolidar_identidad_iced(request, formulario_id):
+    """Re-consolida el módulo A (personas de contacto) de un consolidado.
+
+    Remedio para consolidados que quedaron solo con las identidades de un
+    subrol (p.ej. ETOBS): toma las personas de contacto de todos los
+    formularios de equipo del mismo organismo/período, más las ya presentes
+    en el consolidado y en la tabla auxiliar, y las fusiona sin duplicar.
+    No toca los módulos B–E ni el estado del formulario.
+
+    Solo lo puede ejecutar el equipo SIIED, sobre el consolidado.
+    """
+    if request.method != 'POST':
+        return redirect('indicadores:validacion_dashboard')
+
+    formulario = get_object_or_404(ICEDFormulario, pk=formulario_id)
+    revisar = redirect(
+        'indicadores:validacion_revisar_iced', formulario_id=formulario.pk)
+
+    if not _es_validador_sistema(request):
+        messages.error(
+            request,
+            'Solo el equipo SIIED puede re-consolidar las identidades del '
+            'consolidado.')
+        return revisar
+    if formulario.equipo:
+        messages.warning(
+            request,
+            'Este formulario es de un equipo técnico: la re-consolidación '
+            'se hace sobre el consolidado del organismo.')
+        return revisar
+    if formulario.estado not in ('enviado', 'prevalidado', 'devuelto'):
+        messages.info(
+            request,
+            f'El consolidado está en estado '
+            f'"{formulario.get_estado_display()}" y ya no admite '
+            f're-consolidación.')
+        return revisar
+
+    formularios = list(
+        ICEDFormulario.objects.filter(
+            organismo=formulario.organismo, periodo=formulario.periodo)
+        .exclude(equipo='')
+        .order_by('equipo')
+    )
+    personas = _personas_consolidadas(
+        formularios, consolidado=formulario)
+    if not personas:
+        messages.info(
+            request,
+            'No se encontraron personas de contacto registradas por los '
+            'equipos ni en el consolidado.')
+        return revisar
+
+    respuestas_a = dict(formulario.respuestas_a or {})
+    respuestas_a.pop('identificacion-personas_contacto_json', None)
+    respuestas_a['p1_nombre_organismo'] = formulario.organismo.nombre
+    respuestas_a['personas_contacto_json'] = json.dumps(
+        personas, ensure_ascii=False)
+    formulario.respuestas_a = respuestas_a
+    formulario.save(update_fields=['respuestas_a'])
+    _materializar_personas_contacto(formulario, personas)
+
+    messages.success(
+        request,
+        f'Se re-consolidaron {len(personas)} persona(s) de contacto de '
+        f'{len(formularios)} equipo(s) en el módulo A del consolidado.')
+    return revisar
 
 
 # ============================================================================
