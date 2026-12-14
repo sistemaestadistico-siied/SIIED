@@ -1,0 +1,30 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block object-tools-items %}
+  {{ block.super }}
+  <li>
+    <form method="post"
+          action="{% url 'admin:indicadores_icedformulario_recalcular' %}"
+          style="display:inline"
+          onsubmit="return confirm('¿Recalcular los puntajes de los {{ n_consolidados_validados }} consolidado(s) validado(s) con la metodología vigente?\n\nEsto reescribe los puntajes guardados de los FICED ya validados. Los formularios por equipo no se tocan.');">
+      {% csrf_token %}
+      <button type="submit" class="button" style="background:#6d28d9;border-color:#6d28d9;">
+        🔄 Recalcular consolidados validados{% if n_consolidados_validados %} ({{ n_consolidados_validados }}){% endif %}
+      </button>
+    </form>
+  </li>
+{% endblock %}
+
+{% block result_list %}
+  <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:12px;color:#4c1d95;">
+    <strong>Recálculo de puntajes:</strong>
+    la validación certifica la consistencia de las <em>respuestas</em>, no la del <em>cálculo</em>.
+    Cuando la metodología de puntajes se corrige, usa el botón
+    <strong>"🔄 Recalcular consolidados validados"</strong> para reaplicarla sobre los FICED ya validados,
+    o selecciona consolidados específicos y ejecuta la acción
+    <em>"Calcular/recalcular puntajes ICED (solo consolidados)"</em>.
+    Los formularios por equipo nunca se recalculan: cada subrol responde solo su parte.
+  </div>
+  {{ block.super }}
+{% endblock %}

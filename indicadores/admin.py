@@ -3318,6 +3318,55 @@ class ICEDFormularioAdmin(admin.ModelAdmin):
     )
     actions = ['calcular_puntajes', 'marcar_validado', 'devolver_correccion',
                'limpiar_respuesta_p23']
+    change_list_template = 'admin/indicadores/icedformulario/change_list.html'
+
+    def get_urls(self):
+        """Vista propia: recálculo masivo de consolidados validados.
+
+        La validación certifica la consistencia de las respuestas, no la
+        del cálculo: cuando la metodología de puntajes se corrige, hay que
+        poder reaplicarla sobre los FICED ya validados sin reabrirlos."""
+        urls = super().get_urls()
+        propias = [
+            path('recalcular-consolidados/',
+                 self.admin_site.admin_view(self.recalcular_consolidados_view),
+                 name='indicadores_icedformulario_recalcular'),
+        ]
+        return propias + urls
+
+    def recalcular_consolidados_view(self, request):
+        """Recalcula puntajes de TODOS los consolidados validados.
+
+        Solo opera sobre formularios consolidados (equipo vacío) en estado
+        'validado': son los únicos cuyo puntaje persistido alimenta los
+        resultados oficiales. Los formularios por equipo no se tocan (su
+        puntaje no tiene sentido: cada subrol responde solo su parte).
+        """
+        from .calcular_iced import aplicar_puntajes
+
+        if request.method != 'POST':
+            return HttpResponseRedirect(
+                reverse('admin:indicadores_icedformulario_changelist'))
+        consolidados = ICEDFormulario.objects.filter(
+            equipo='', estado='validado')
+        n = 0
+        for formulario in consolidados:
+            aplicar_puntajes(formulario)
+            n += 1
+        self.message_user(
+            request,
+            f'Se recalcularon los puntajes de {n} consolidado(s) '
+            f'validado(s) con la metodología vigente.',
+            messages.SUCCESS)
+        return HttpResponseRedirect(
+            reverse('admin:indicadores_icedformulario_changelist'))
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        extra_context['n_consolidados_validados'] = (
+            ICEDFormulario.objects.filter(
+                equipo='', estado='validado').count())
+        return super().changelist_view(request, extra_context=extra_context)
 
     @admin.display(description='Puntaje ICED')
     def puntaje_global_colored(self, obj):
@@ -3336,12 +3385,31 @@ class ICEDFormularioAdmin(admin.ModelAdmin):
             color, pct, obj.nivel_global_display
         )
 
-    @admin.action(description='Calcular/recalcular puntajes ICED')
+    @admin.action(description='Calcular/recalcular puntajes ICED (solo consolidados)')
     def calcular_puntajes(self, request, queryset):
+        """Recalcula puntajes de los consolidados seleccionados.
+
+        Los formularios por equipo se omiten: cada subrol responde solo su
+        parte del FICED, así que su puntaje individual no tiene sentido.
+        El cálculo oficial vive en el consolidado (equipo vacío)."""
         from .calcular_iced import aplicar_puntajes
-        for formulario in queryset:
+
+        consolidados = queryset.filter(equipo='')
+        omitidos = queryset.count() - consolidados.count()
+        for formulario in consolidados:
             aplicar_puntajes(formulario)
-        self.message_user(request, f'Se calcularon puntajes para {queryset.count()} formulario(s).')
+        if consolidados:
+            self.message_user(
+                request,
+                f'Se calcularon puntajes para {consolidados.count()} '
+                f'consolidado(s).',
+                messages.SUCCESS)
+        if omitidos:
+            self.message_user(
+                request,
+                f'{omitidos} formulario(s) por equipo se omitieron: el '
+                f'puntaje ICED solo se calcula sobre el consolidado.',
+                messages.WARNING)
 
     @admin.action(description='Marcar como Validado')
     def marcar_validado(self, request, queryset):

@@ -213,7 +213,7 @@ INDICADOR_PREGUNTA = {
     '3.1.6': ('p25', 'p25_mecanismos_necesidades', 'd'),
     '3.2.1': ('p26', 'p26_estructura_analisis', 'd'),
     '3.2.2': ('p27', 'p27_articulacion', 'd'),
-    '3.2.3': ('p29', 'p29_rol_politicas', 'd'),
+    '3.2.3': ('p28', 'p28_como_articulan', 'd'),
     '3.3.1': ('p30', 'p30_lineamientos_metodologicos', 'd'),
     '3.3.2': ('p31', 'p31_tipo_analitica', 'd'),
     '3.3.3': ('p32', 'p32_analitica_datic', 'd'),
@@ -716,12 +716,17 @@ def _calcular_indicadores(resp_b, resp_c, resp_d, resp_e):
     ind['3.1.6'] = _proporcional_normalizada(resp_d.get('p25_mecanismos_necesidades'), 'ninguno')
     ind['3.2.1'] = _proporcional_normalizada(resp_d.get('p26_estructura_analisis'), 'no_realiza')
 
-    # P27 + P28
+    # P27: existencia del proceso de articulación entre organismos.
+    # Opciones 1-3 puntúan 100 (hay articulación o no se requiere); la 4
+    # ("no existe un proceso de articulación") puntúa 0 y salta a la P29.
     p27_val = resp_d.get('p27_articulacion')
     p27 = _escala_directa(str(p27_val), {'1': 100, '2': 100, '3': 100, '4': 0})
+    ind['3.2.2'] = p27
 
+    # P28: mecanismos de articulación (condicional a P27 ∈ {1,2,3}).
+    # Regla especial documento: si 27.3 marcada ("no es necesario porque el
+    # indicador de resultado no tiene articulación") → P28 = 100%.
     if str(p27_val) == '3':
-        # Regla especial documento: si 27.3 marcada → 28.10 = 100%
         p28 = 100
     else:
         p28_sel = resp_d.get('p28_como_articulan')
@@ -731,37 +736,12 @@ def _calcular_indicadores(resp_b, resp_c, resp_d, resp_e):
             p28 = 100
         else:
             p28 = _proporcional_normalizada(p28_sel, 'no_articulan')
+    ind['3.2.3'] = p28
 
-    ind['3.2.2'] = _promedio([p27, p28])
-
-    # P29 + subpreguntas (opción múltiple: puntúa el rol más alto marcado;
-    # los datos importados de 2024 llegan como escalar y las uniones del
-    # importador/conciliación pueden llegar como string JSON)
-    p29_sel = resp_d.get('p29_rol_politicas')
-    if isinstance(p29_sel, str):
-        try:
-            p29_sel = _cargar_json(p29_sel)
-        except (ValueError, TypeError):
-            pass  # string plano → se envuelve como [p29_sel] abajo
-    if isinstance(p29_sel, (list, tuple)):
-        p29_sel = [str(v) for v in p29_sel]
-    elif p29_sel in (None, '', [], {}):
-        p29_sel = []
-    else:
-        p29_sel = [str(p29_sel)]
-    p29 = max((_escala_directa(v, {'1': 100, '2': 67, '4': 33, '3': 0})
-               for v in p29_sel), default=0)
-    if '1' in p29_sel:
-        sub_scores = [p29]
-        if resp_d.get('p29_1_metodologia'):
-            sub_scores.append(_proporcional_normalizada(resp_d.get('p29_1_metodologia'), None))
-        if resp_d.get('p29_3_medios_divulgacion'):
-            sub_scores.append(_proporcional_normalizada(resp_d.get('p29_3_medios_divulgacion'), None))
-        if resp_d.get('p29_4_acciones'):
-            sub_scores.append(_proporcional_normalizada(resp_d.get('p29_4_acciones'), 'ninguna'))
-        ind['3.2.3'] = _promedio(sub_scores)
-    else:
-        ind['3.2.3'] = p29
+    # P29 (rol en políticas públicas) NO puntúa: el documento metodológico
+    # excluye las preguntas de observatorios y políticas públicas del
+    # cálculo del índice (no son requeridas a todos los organismos dada su
+    # misionalidad). Se indaga en el formulario solo como caracterización.
 
     ind['3.3.1'] = _proporcional_normalizada(resp_d.get('p30_lineamientos_metodologicos'), 'ninguno')
 
