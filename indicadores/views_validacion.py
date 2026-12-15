@@ -1259,13 +1259,27 @@ def validacion_revisar_iced(request, formulario_id):
             indicadores_detalle = {}
             # Preguntas detalle (respuesta real del organismo)
             preguntas_detalle = {}
-            seen_fields = set()
+
+            # Conteo previo: cuántos indicadores de ESTA subdimensión
+            # alimenta cada campo. P23 nutre 3.1.1-3.1.4 con el mismo
+            # field_key: deduplicar por campo mostraba solo el puntaje del
+            # primer indicador y ocultaba los demás — la fila "P23" salía
+            # en 100 aunque la subdimensión fuera menor. Con el conteo se
+            # genera una fila por indicador, rotulada con su sub-ítem
+            # metodológico (23.1 documento, 23.2 ficha, 23.3-5 documentos,
+            # 23.6 acciones).
+            usos_campo = {}
+            for ind_key in ind_keys:
+                info = INDICADOR_PREGUNTA.get(ind_key)
+                if info:
+                    usos_campo[info[1]] = usos_campo.get(info[1], 0) + 1
 
             for ind_key in ind_keys:
                 score = indicadores.get(ind_key, 0)
+                ind_label = INDICADOR_LABELS.get(ind_key, ind_key)
                 indicadores_detalle[ind_key] = {
                     'score': score,
-                    'label': INDICADOR_LABELS.get(ind_key, ind_key),
+                    'label': ind_label,
                 }
 
                 # Enlazar indicador con su pregunta y respuesta real
@@ -1274,14 +1288,18 @@ def validacion_revisar_iced(request, formulario_id):
                     continue
                 preg_id, field_key, modulo = pregunta_info
                 ocurrencias.setdefault(field_key, []).append((dim_key, ind_key))
-                if field_key in seen_fields:
-                    continue
-                seen_fields.add(field_key)
 
                 preg_label, _ = PREGUNTA_LABELS.get(preg_id, (preg_id, field_key))
                 respuesta = modulos.get(modulo, {}).get(field_key, '')
-                preguntas_detalle[field_key] = {
-                    'label': preg_label,
+                if usos_campo.get(field_key, 0) > 1:
+                    # Multi-indicador: rotular con el sub-ítem metodológico
+                    # ("P23 · Existencia de fichas metodológicas de las OOEE")
+                    codigo = preg_label.split('.')[0]
+                    label = f'{codigo} · {ind_label}'
+                else:
+                    label = preg_label
+                preguntas_detalle[ind_key] = {
+                    'label': label,
                     'score': score,
                     'respuesta': respuesta,
                     'field_key': field_key,
