@@ -16,6 +16,7 @@ import re
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django import forms
 from django.urls import reverse
 from django.utils import timezone
 from django.http import JsonResponse, QueryDict
@@ -541,6 +542,16 @@ class ICEDWizardView(SessionWizardView):
                             if 'iced-json-field' in (
                                 fld.widget.attrs.get('class') or '')
                         }
+                        # Multi-opción guardada como string simple (datos
+                        # legacy o fusionados por conciliación: '4' en vez
+                        # de ['4']): sin lista, el widget no marca el
+                        # checkbox y al re-enviar el campo llega vacío.
+                        multi_fields = {
+                            name for name, fld in (
+                                form_cls.base_fields.items()
+                                if form_cls else ())
+                            if isinstance(fld, forms.MultipleChoiceField)
+                        }
                         for key, value in respuestas.items():
                             field_name = (key[len(prefix):]
                                           if key.startswith(prefix)
@@ -549,6 +560,18 @@ class ICEDWizardView(SessionWizardView):
                                     and field_name in json_fields):
                                 value = _json.dumps(
                                     value, ensure_ascii=False)
+                            elif (isinstance(value, str)
+                                    and field_name in multi_fields):
+                                # JSON-list serializada o valor único
+                                if value.startswith('['):
+                                    try:
+                                        parsed = _json.loads(value)
+                                        if isinstance(parsed, list):
+                                            value = parsed
+                                    except (ValueError, TypeError):
+                                        value = [value]
+                                else:
+                                    value = [value]
                             initial[field_name] = value
             except ICEDFormulario.DoesNotExist:
                 pass
@@ -613,9 +636,64 @@ class ICEDWizardView(SessionWizardView):
                     pass
         return initial
 
+    def _en_correccion_leniente(self):
+        """True cuando el validador SIIED corrige un consolidado post-envío.
+
+        En ese contexto la validación estricta del diligenciamiento no
+        debe bloquear la navegación: el consolidado nace de la
+        conciliación (que copia respuestas crudas sin re-validar) y
+        algunas reglas se endurecieron después del guardado, así que el
+        corrector quedaba atrapado en errores de campos que ni siquiera
+        estaba corrigiendo. El control de calidad de la corrección
+        ocurre en la revisión/decisión de validación, no en el wizard.
+        El diligenciamiento del organismo (borrador) sigue estricto.
+        """
+        if hasattr(self, '_leniente_cache'):
+            return self._leniente_cache
+        resultado = False
+        fid = self.kwargs.get('formulario_id')
+        if fid and self._es_validador_sistema(self.request.user):
+            estado = ICEDFormulario.objects.filter(pk=fid).values_list(
+                'estado', flat=True).first()
+            resultado = estado in self.ESTADOS_EDITABLES_SIIED
+        self._leniente_cache = resultado
+        return resultado
+
+    @staticmethod
+    def _hacer_form_leniente(form):
+        """Relaja la validación de un formulario ligado (bound).
+
+        La limpieza por campo se intenta igual (así los valores válidos
+        conservan su tipo correcto: listas para multi-opción, etc.);
+        si un campo no limpia se conserva el valor crudo para no perder
+        la corrección del validador. Se omiten las validaciones cruzadas
+        (clean / clean_<campo>), que son las reglas del diligenciamiento
+        inicial — no aplican a la corrección posterior.
+        """
+        from django.forms.utils import ErrorDict
+
+        def full_clean_leniente(f):
+            f._errors = ErrorDict()
+            f.cleaned_data = {}
+            for name, bf in f.fields.items():
+                value = bf.widget.value_from_datadict(
+                    f.data, f.files, f.add_prefix(name))
+                try:
+                    f.cleaned_data[name] = bf.clean(value)
+                except forms.ValidationError:
+                    f.cleaned_data[name] = (
+                        value if value is not None else '')
+
+        form.full_clean = full_clean_leniente.__get__(form, type(form))
+
     def get_form(self, step=None, data=None, files=None):
         """Obtener formulario con datos iniciales correctamente cargados."""
         form = super().get_form(step, data, files)
+
+        # Modo corrección SIIED sobre consolidado post-envío: validación
+        # leniente (ver _en_correccion_leniente).
+        if data is not None and self._en_correccion_leniente():
+            self._hacer_form_leniente(form)
 
         # Filtrar campos según el equipo técnico del formulario: solo se
         # muestran las preguntas asignadas a ese equipo ('' = todas).
