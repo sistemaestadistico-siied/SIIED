@@ -3317,7 +3317,7 @@ class ICEDFormularioAdmin(admin.ModelAdmin):
         }),
     )
     actions = ['calcular_puntajes', 'marcar_validado', 'devolver_correccion',
-               'limpiar_respuesta_p23']
+               'reversar_validacion', 'limpiar_respuesta_p23']
     change_list_template = 'admin/indicadores/icedformulario/change_list.html'
 
     def get_urls(self):
@@ -3421,6 +3421,35 @@ class ICEDFormularioAdmin(admin.ModelAdmin):
     def devolver_correccion(self, request, queryset):
         queryset.update(estado='devuelto')
         self.message_user(request, f'{queryset.count()} formulario(s) devuelto(s) para corrección.')
+
+    @admin.action(description='Reversar validación (volver a pre-validado)')
+    def reversar_validacion(self, request, queryset):
+        """Revierte formularios validados a pre-validado.
+
+        Caso de uso: la validación se aplicó por error o el facilitador
+        necesita reabrir el trámite sin devolver el formulario al
+        organismo. Si el consolidado estaba publicado, se retira de la
+        publicación: publicar depende de la validación, no pueden
+        coexistir "publicado" y "no validado".
+        """
+        validados = queryset.filter(estado='validado')
+        omitidos = queryset.count() - validados.count()
+        publicados = validados.filter(publicado=True).count()
+        validados.update(
+            estado='prevalidado',
+            fecha_validacion=None,
+            publicado=False,
+            fecha_publicacion=None,
+        )
+        msg = (f'{validados.count()} formulario(s) reversados a '
+               f'pre-validado.')
+        if publicados:
+            msg += (f' {publicados} estaba(n) publicado(s) y se '
+                    f'retiraron de la publicación.')
+        if omitidos:
+            msg += (f' {omitidos} omitido(s): no estaban en estado '
+                    f'validado.')
+        self.message_user(request, msg)
 
     @admin.action(description='Limpiar respuesta P23 (operaciones estadísticas)')
     def limpiar_respuesta_p23(self, request, queryset):
