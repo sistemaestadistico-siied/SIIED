@@ -94,9 +94,9 @@ def _validar_urls_json(valor):
             parte = parte.strip()
             if not parte:
                 continue
-            try:
-                URLValidator()(parte)
-            except forms.ValidationError:
+            # _es_url_valida admite URLs sin esquema (www.ejemplo.com):
+            # es como los usuarios copian los enlaces en la práctica.
+            if not _es_url_valida(parte):
                 invalidas.append(parte)
     if invalidas:
         raise forms.ValidationError(
@@ -159,7 +159,7 @@ _LARGOS_CELDA_JSON = {
     'documento': 2000,
     'documento_seccion': 10000,
 }
-_MAX_FILAS_JSON = 50      # tope de filas por widget dinámico
+_MAX_FILAS_JSON = 100     # tope de filas por widget dinámico (P19 RRHH llega a 100; los demás widgets se acotan por su data-config)
 _MAX_TEXTO = 3000         # textos largos (descripciones, observaciones)
 _MAX_TEXTO_LARGO = 8000   # descripciones extendidas (p6_descripcion)
 _MAX_TEXTO_CORTO = 300    # campos "especifique" / respuestas cortas
@@ -174,11 +174,25 @@ def _es_email(valor):
 
 
 def _es_url_valida(valor):
-    try:
-        URLValidator()(valor.strip())
-        return True
-    except forms.ValidationError:
+    """URL válida con o sin esquema.
+
+    Los usuarios pegan enlaces copiados desde documentos o el navegador
+    sin el prefijo http(s):// ('www.cali.gov.co/ruta'): la URL es válida
+    igual, así que se valida asumiendo https:// cuando no trae esquema.
+    """
+    parte = (valor or '').strip()
+    if not parte:
         return False
+    candidatos = [parte]
+    if '://' not in parte:
+        candidatos.append('https://' + parte)
+    for candidato in candidatos:
+        try:
+            URLValidator()(candidato)
+            return True
+        except forms.ValidationError:
+            continue
+    return False
 
 
 def _err_fecha_iso(valor):
@@ -1306,7 +1320,7 @@ class ICEDModuloC2Form(ICEDBaseForm):
             'data-iced-widget': 'rrhh-tabla',
             'data-config': json.dumps({
                 'min_filas': 0,
-                'max_filas': 50,
+                'max_filas': 100,
                 'categorias_nombrado': [
                     # Cargos directivos nombrados (solicitud Planeación)
                     {'valor': 'DIR', 'texto': 'Director/a Organismo'},

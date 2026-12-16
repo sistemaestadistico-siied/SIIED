@@ -60,14 +60,17 @@
         return e;
     }
 
-    // Valida formato de URL; admite varias separadas por coma
+    // Valida formato de URL; admite varias separadas por coma y URLs sin
+    // esquema (www.ejemplo.com): es como los usuarios copian los enlaces.
     function esUrlValida(v) {
         return v.split(',').every(p => {
             p = p.trim();
             if (!p) return true;
             try {
-                const u = new URL(p);
-                return u.protocol === 'http:' || u.protocol === 'https:';
+                const probe = p.includes('://') ? p : 'https://' + p;
+                const u = new URL(probe);
+                return (u.protocol === 'http:' || u.protocol === 'https:')
+                    && u.hostname.includes('.');
             } catch (e) {
                 return false;
             }
